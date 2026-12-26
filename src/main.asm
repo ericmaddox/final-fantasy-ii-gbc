@@ -1,0 +1,419 @@
+; Final Fantasy II GBC - Core Engine (Bank 0)
+
+INCLUDE "hardware.inc"
+INCLUDE "constants.inc"
+
+; ---------------------------------------------------------------------------
+; WRAM Variables (Bank 0: $C000-$CFFF)
+; ---------------------------------------------------------------------------
+SECTION "ShadowOAM", WRAM0[$C000]
+wOAMBuffer:: ds 160
+
+SECTION "CoreWRAM", WRAM0[$C100]
+wIsCGB::           db ; 1 if booted on CGB hardware
+wGameState::       db ; STATE_TITLE, STATE_OVERWORLD, ...
+wVBlankFlag::      db ; set to 1 by VBlankHandler
+wFrameCounter::    db ; increments every VBlank
+wCurrentROMBank::  db ; active ROMX bank
+wJoypadHeld::      db ; active-high current buttons
+wJoypadPressed::   db ; active-high newly pressed buttons this frame
+wTitleCursor::     db ; 0 = New Game, 1 = Continue
+wTitleConfirmed::  db ; 0 = on title, 1 = New Game chosen, 2 = Continue chosen
+
+; Overworld state variables
+wPlayerX::         db ; 0..255 metatile X
+wPlayerY::         db ; 0..255 metatile Y
+wPlayerDir::       db ; DIR_DOWN, DIR_UP, DIR_LEFT, DIR_RIGHT
+wStepTimer::       db ; 0 = idle, 1..8 = walking frames remaining
+wStepDX::          db ; -1, 0, or +1
+wStepDY::          db ; -1, 0, or +1
+wScrollX::         db ; hardware SCX shadow
+wScrollY::         db ; hardware SCY shadow
+wWalkAnimStep::    db ; toggles 0/1 each step for 2-frame walk cycle
+wEnteredTown::     db ; 0 = none, else FF2 map ID (1 = Altair)
+wOwNeedInit::      db ; 1 = initialize overworld on next loop
+
+; VBlank strip update queue (up to 12 metatiles = 48 bytes of VRAM writes)
+; Each entry: 2B VRAM addr (little-endian), 4B tile IDs (TL, TR, BL, BR), 1B CGB attr = 7 bytes
+wStripCount::      db ; 0 = nothing queued, 1..12 = metatiles to flush in VBlank
+wStripQueue::      ds 12 * 7
+
+wSavedBank:        db
+
+; ---------------------------------------------------------------------------
+; HRAM ($FF80-$FFFE)
+; ---------------------------------------------------------------------------
+SECTION "HRAM", HRAM[$FF80]
+hOAMDMA:: ds 10
+
+; ---------------------------------------------------------------------------
+; Bank 0 Code
+; ---------------------------------------------------------------------------
+SECTION "CoreCode", ROM0[$0150]
+
+EntryPoint::
+    di
+    cp $11
+    ld b, 0
+    jr nz, .notCGB
+    ld b, 1
+.notCGB:
+    ld sp, $DFFF
+    push bc
+
+    xor a
+    ldh [rNR52], a
+
+    call WaitVBlankPoll
+    xor a
+    ldh [rLCDC], a
+
+    ld hl, $C000
+    ld bc, $1000
+    call MemClear
+
+    ld hl, _OAMRAM
+    ld bc, 160
+    call MemClear
+
+    pop bc
+    ld a, b
+    ld [wIsCGB], a
+
+    ; Switch to CGB Double Speed
+    or a
+    jr z, .skipSpeed
+    ldh a, [rKEY1]
+    bit 7, a
+    jr nz, .skipSpeed
+    ld a, 1
+    ldh [rKEY1], a
+    stop
+    nop
+.skipSpeed:
+
+    ld hl, OAMDMATemplate
+    ld de, hOAMDMA
+    ld bc, OAMDMATemplateEnd - OAMDMATemplate
+    call MemCopy
+
+    ld a, 1
+    call SwitchROMBank
+
+    xor a
+    ldh [rSCX], a
+    ldh [rSCY], a
+    ldh [rIF], a
+
+    ld a, IEF_VBLANK
+    ldh [rIE], a
+    ei
+
+    xor a
+    ld [wGameState], a
+    ld a, BANK(TitleScreenInit)
+    call SwitchROMBank
+    call TitleScreenInit
+
+MainLoop::
+    call WaitVBlank
+    call ReadJoypad
+
+    ld a, [wGameState]
+    cp STATE_TITLE
+    jr z, .doTitle
+    cp STATE_OVERWORLD
+    jr z, .doOverworld
+
+    ; Continue placeholder
+    ld a, BANK(TitlePostSelectUpdate)
+    call SwitchROMBank
+    call TitlePostSelectUpdate
+    jr MainLoop
+
+.doTitle:
+    ld a, BANK(TitleScreenUpdate)
+    call SwitchROMBank
+    call TitleScreenUpdate
+    jr MainLoop
+
+.doOverworld:
+    ld a, [wOwNeedInit]
+    or a
+    jr z, .owUpdate
+    xor a
+    ld [wOwNeedInit], a
+    ld a, BANK(OverworldInit)
+    call SwitchROMBank
+    call OverworldInit
+    jr MainLoop
+
+.owUpdate:
+    ld a, BANK(OverworldUpdate)
+    call SwitchROMBank
+    call OverworldUpdate
+    jr MainLoop
+
+; ---------------------------------------------------------------------------
+; VBlank Interrupt Handler
+; ---------------------------------------------------------------------------
+VBlankHandler::
+    push af
+    push bc
+    push de
+    push hl
+
+    ; Apply scroll shadows
+    ld a, [wScrollX]
+    ldh [rSCX], a
+    ld a, [wScrollY]
+    ldh [rSCY], a
+
+    ; Flush queued overworld metatile strip (if any)
+    ld a, [wStripCount]
+    or a
+    call nz, FlushStripQueue
+
+    ; Run OAM DMA from wOAMBuffer ($C000)
+    ld a, HIGH(wOAMBuffer)
+    call hOAMDMA
+
+    ld a, 1
+    ld [wVBlankFlag], a
+    ld hl, wFrameCounter
+    inc [hl]
+
+    pop hl
+    pop de
+    pop bc
+    pop af
+    reti
+
+; ---------------------------------------------------------------------------
+; FlushStripQueue - writes wStripCount metatiles (each 2x2 tiles + attr) to VRAM
+; ---------------------------------------------------------------------------
+FlushStripQueue:
+    ld b, a
+    xor a
+    ld [wStripCount], a
+    ld hl, wStripQueue
+.entryLoop:
+    ; Read VRAM addr into DE
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    inc hl
+
+    ; VRAM Bank 0: write TL, TR at DE, DE+1; BL, BR at DE+32, DE+33
+    xor a
+    ldh [rVBK], a
+    ld a, [hl+] ; TL
+    ld [de], a
+    inc e
+    ld a, [hl+] ; TR
+    ld [de], a
+    ld a, e
+    add 31
+    ld e, a
+    jr nc, .noCarry1
+    inc d
+.noCarry1:
+    ld a, [hl+] ; BL
+    ld [de], a
+    inc e
+    ld a, [hl+] ; BR
+    ld [de], a
+
+    ; Read CGB attr byte into C
+    ld c, [hl]
+    inc hl
+
+    ; VRAM Bank 1: write C to DE (BR), DE-1 (BL), DE-32 (TR), DE-33 (TL)
+    ld a, 1
+    ldh [rVBK], a
+    ld a, c
+    ld [de], a ; BR
+    dec e
+    ld [de], a ; BL
+    ld a, e
+    sub 32
+    ld e, a
+    jr nc, .noBorrow1
+    dec d
+.noBorrow1:
+    ld a, c
+    ld [de], a ; TL
+    inc e
+    ld [de], a ; TR
+
+    dec b
+    jr nz, .entryLoop
+
+    xor a
+    ldh [rVBK], a
+    ret
+
+; ---------------------------------------------------------------------------
+; OAM DMA Template (copied to HRAM $FF80)
+; ---------------------------------------------------------------------------
+OAMDMATemplate:
+    ldh [rDMA], a
+    ld a, 40
+.wait:
+    dec a
+    jr nz, .wait
+    ret
+OAMDMATemplateEnd:
+
+; ---------------------------------------------------------------------------
+; WaitVBlank / WaitVBlankPoll
+; ---------------------------------------------------------------------------
+WaitVBlank::
+    xor a
+    ld [wVBlankFlag], a
+.loop:
+    halt
+    nop
+    ld a, [wVBlankFlag]
+    or a
+    jr z, .loop
+    ret
+
+WaitVBlankPoll::
+    ldh a, [rLCDC]
+    bit 7, a
+    ret z
+.wait:
+    ldh a, [rLY]
+    cp 144
+    jr c, .wait
+    ret
+
+; ---------------------------------------------------------------------------
+; SwitchROMBank - A = bank number (1..31)
+; ---------------------------------------------------------------------------
+SwitchROMBank::
+    ld [wCurrentROMBank], a
+    ld [rROMB0], a
+    ret
+
+; ---------------------------------------------------------------------------
+; ReadOverworldMap - Bank 0 cross-bank O(1) lookup
+;   Input:  B = world Y (0..255), C = world X (0..255)
+;   Output: A = metatile ID (0..127)
+;   Preserves: BC, DE
+; ---------------------------------------------------------------------------
+ReadOverworldMap::
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+
+    ; Bank = 4 + (B >> 6)
+    ld a, b
+    rlca
+    rlca
+    and $03
+    add 4
+    call SwitchROMBank
+
+    ; Addr = $4000 + ((B & $3F) << 8) + C
+    ld a, b
+    and $3F
+    add $40
+    ld h, a
+    ld l, c
+    ld a, [hl]
+
+    push af
+    ld a, [wSavedBank]
+    call SwitchROMBank
+    pop af
+    ret
+
+; ---------------------------------------------------------------------------
+; ReadJoypad
+; ---------------------------------------------------------------------------
+ReadJoypad::
+    ld a, $20
+    ldh [rP1], a
+    ldh a, [rP1]
+    ldh a, [rP1]
+    cpl
+    and $0F
+    swap a
+    ld b, a
+
+    ld a, $10
+    ldh [rP1], a
+    ldh a, [rP1]
+    ldh a, [rP1]
+    ldh a, [rP1]
+    ldh a, [rP1]
+    cpl
+    and $0F
+    or b
+    ld b, a
+
+    ld a, $30
+    ldh [rP1], a
+
+    ld a, [wJoypadHeld]
+    cpl
+    and b
+    ld [wJoypadPressed], a
+    ld a, b
+    ld [wJoypadHeld], a
+    ret
+
+; ---------------------------------------------------------------------------
+; Utilities
+; ---------------------------------------------------------------------------
+MemClear::
+.loop:
+    xor a
+    ld [hl+], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .loop
+    ret
+
+MemCopy::
+.loop:
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    dec bc
+    ld a, b
+    or c
+    jr nz, .loop
+    ret
+
+LoadBGPalettes::
+    or $80
+    ldh [rBCPS], a
+.loop:
+    ld a, [hl+]
+    ldh [rBCPD], a
+    dec b
+    jr nz, .loop
+    ret
+
+LoadOBJPalettes::
+    or $80
+    ldh [rOCPS], a
+.loop:
+    ld a, [hl+]
+    ldh [rOCPD], a
+    dec b
+    jr nz, .loop
+    ret
+
+CopyFromBankToVRAM::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    pop af
+    call SwitchROMBank
+    call MemCopy
+    ld a, [wSavedBank]
+    jp SwitchROMBank

@@ -1,0 +1,23 @@
+# Source & built ROMs (never commit copyrighted ROMs or build outputs)
+*.nes
+*.gbc
+*.gb
+*.sav
+*.srm
+*.ips
+*.bps
+*.ups
+
+# Build outputs
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# macOS / Editor
+.DS_Store
+.vscode/
+.idea/
