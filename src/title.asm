@@ -204,7 +204,19 @@ TitleScreenUpdate::
     ret
 
 .contSelect:
-    ; Draw confirmation banner on row 14
+    ; Attempt to load battery SRAM save!
+    call LoadGameFromSRAM
+    or a
+    jr z, .noSaveFound
+    ; Valid save loaded! Jump straight into Overworld at saved coords!
+    ld a, STATE_OVERWORLD
+    ld [wGameState], a
+    ld a, 1
+    ld [wOwNeedInit], a
+    ret
+
+.noSaveFound:
+    ; Draw "NO SAVE DATA" banner on row 14
     ld hl, _SCRN0 + (14 * 32) + 3
     ld de, StrStartContinue
     ld b, BGPAL_TITLE_TXT

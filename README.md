@@ -39,7 +39,7 @@ See [PROGRESS.md](PROGRESS.md) for detailed status and decoded ROM offsets.
 - [x] **M2** – Overworld Movement (256×256 world map, smooth 160×144 scrolling, collision, Altair entrance)
 - [x] **M3** – Town Exploration & Keyword Dialogue (Altair interior + Ask / Learn / Memorize)
 - [x] **M4** – One Complete Battle & Use-Based Stat Growth
-- [ ] **M5** – Save / Load (Battery SRAM)
+- [x] **M5** – Save / Load (Battery SRAM, verified across cold reboot)
 - [ ] **M6** – Full Menus & Shops
 - [ ] **M7** – Music & SFX Conversion
 - [ ] **M8** – Full Game Content & Story Scripting

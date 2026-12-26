@@ -297,6 +297,14 @@ OverworldUpdate::
     or a
     jp nz, .continueStep
 
+    ; Idle: Start button quick-saves full game state to MBC3 SRAM!
+    ld a, [wJoypadPressed]
+    and PADF_START
+    jr z, .checkSelect
+    call SaveGameToSRAM
+    ret
+
+.checkSelect:
     ; Idle: Select button triggers an immediate test encounter on Overworld
     ld a, [wJoypadPressed]
     and PADF_SELECT

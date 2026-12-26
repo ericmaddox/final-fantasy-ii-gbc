@@ -53,8 +53,9 @@ wGrowthFlags::     db ; bit0=STR up, bit1=INT/MP up, bit2=HP/VIT up
 wBattleAtkCount::  ds 4 ; per-char Fight count this battle
 wBattleMagCount::  ds 4 ; per-char Magic count this battle
 wBattleHPLost::    ds 4 ; per-char HP lost this battle
-wReturnX::         db ; saved Overworld X before battle
-wReturnY::         db ; saved Overworld Y before battle
+wReturnX::         db ; saved Overworld X before battle / from SRAM
+wReturnY::         db ; saved Overworld Y before battle / from SRAM
+wSaveCount::       db ; increments each time SaveGameToSRAM succeeds
 
 ; Town & Keyword Dialogue state
 wTownX::           db ; 0..15 metatile X inside town
