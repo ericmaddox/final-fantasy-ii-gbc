@@ -42,6 +42,12 @@ OwOBJPalettes:
     RGB555 28,  5,  5 ; 2: Firion crimson
     RGB555 31, 26, 20 ; 3: Skin / bright trim
 
+    ; OBJ Pal 1: Overworld Vehicles (Canoe / Ship / Airship warm wood & gold sails)
+    RGB555  0,  0,  0 ; 0: Transparent
+    RGB555  3,  2,  4 ; 1: Hull outline
+    RGB555 22, 13,  5 ; 2: Timber / brass
+    RGB555 31, 30, 24 ; 3: Bright sails / airship balloon
+
 ; ---------------------------------------------------------------------------
 ; OverworldInit - loads overworld tiles, palettes, initial 16x16 screen, sprite
 ; ---------------------------------------------------------------------------
@@ -93,7 +99,7 @@ OverworldInit::
     call LoadBGPalettes
 
     ld hl, OwOBJPalettes
-    ld b, 8
+    ld b, 16
     xor a
     call LoadOBJPalettes
 
@@ -106,13 +112,19 @@ OverworldInit::
     ld bc, OwTilesEnd - OwTiles
     call CopyFromBankToVRAM
 
-    ; Load Firion's 16 walking sprite tiles into VRAM Bank 1 ($8000-$80FF)
+    ; Load Firion ($00..$0F) and Vehicles ($10..$1B: Canoe, Ship, Airship) into VRAM Bank 1
     ld a, 1
     ldh [rVBK], a
     ld a, BANK(FirionOwTiles)
     ld hl, FirionOwTiles
     ld de, _VRAM8000
     ld bc, FirionOwTilesEnd - FirionOwTiles
+    call CopyFromBankToVRAM
+
+    ld a, BANK(VehiclesOwTiles)
+    ld hl, VehiclesOwTiles
+    ld de, _VRAM8000 + ($10 * 16)
+    ld bc, VehiclesOwTilesEnd - VehiclesOwTiles
     call CopyFromBankToVRAM
 
     xor a
@@ -300,6 +312,20 @@ OverworldUpdate::
     or a
     jp nz, .continueStep
 
+    ; Idle: A button cycles Overworld Vehicle (Foot -> Canoe -> Ship -> Airship)
+    ld a, [wJoypadPressed]
+    and PADF_A
+    jr z, .checkB
+    ld a, [wVehicleMode]
+    inc a
+    and 3
+    ld [wVehicleMode], a
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    call UpdateFirionSprite
+    ret
+
+.checkB:
     ; Idle: B button opens FF2 Party Menu
     ld a, [wJoypadPressed]
     and PADF_B
@@ -325,10 +351,12 @@ OverworldUpdate::
     ret
 
 .checkSelect:
-    ; Idle: Select button triggers an immediate test encounter on Overworld
+    ; Idle: Select button triggers an immediate Leg Eater test encounter on Overworld
     ld a, [wJoypadPressed]
     and PADF_SELECT
     jr z, .checkPad
+    xor a ; ENEMY_LEGEATER (deterministic for M4-M7 tests)
+    ld [wEnemyType], a
     ld a, [wPlayerX]
     ld [wReturnX], a
     ld a, [wPlayerY]
@@ -399,9 +427,31 @@ OverworldUpdate::
     ld a, [hl]
     pop de
 
-    ; Bit 0 of Prop0 == 1 means blocked on foot!
-    bit 0, a
-    jr nz, .blocked
+    ; Vehicle-aware FF2 collision using authentic NES Bank 0 OwMetaProp0 bits:
+    ;   VEH_FOOT(0)    -> bit 0 ($01)
+    ;   VEH_CANOE(1)   -> bit 1 ($02) (crosses rivers!)
+    ;   VEH_SHIP(2)    -> bit 2 ($04) (sails ocean!)
+    ;   VEH_AIRSHIP(3) -> flies over all terrain!
+    ld b, a ; save OwMetaProp0
+    ld a, [wVehicleMode]
+    cp VEH_AIRSHIP
+    jr z, .walkable
+    cp VEH_SHIP
+    jr z, .chkShip
+    cp VEH_CANOE
+    jr z, .chkCanoe
+    ; Foot: bit 0
+    bit 0, b
+    jp nz, .blocked
+    jr .walkable
+.chkCanoe:
+    bit 1, b
+    jp nz, .blocked
+    jr .walkable
+.chkShip:
+    bit 2, b
+    jp nz, .blocked
+.walkable:
 
     ; Walkable! Start 8-frame step (2 px/frame = 16 px)
     ld a, d
@@ -436,7 +486,7 @@ OverworldUpdate::
 
     ld hl, wStepTimer
     dec [hl]
-    jr nz, .doneFrame
+    jp nz, .doneFrame
 
     ; Step finished! Commit new world coordinates
     ld a, [wStepDX]
@@ -468,9 +518,32 @@ OverworldUpdate::
 .ncEnt:
     ld a, [hl]
     ld [wEnteredTown], a
-    ; Transition into Altair interior when Map ID == 1
-    cp 1
+    ; Only enter towns when on foot (not flying overhead in Airship!)
+    ld b, a
+    ld a, [wVehicleMode]
+    or a
     jr nz, .doneFrame
+    ld a, b
+    ; Support Towns 1..4 (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft)
+    cp 1
+    jr c, .doneFrame
+    cp 5
+    jr nc, .doneFrame
+    ld [wCurrentTownId], a
+    ; Save return coordinates outside town (Altair keeps 91,118; others return 1 tile south)
+    cp 1
+    jr z, .altairRet
+    ld a, [wPlayerX]
+    ld [wReturnX], a
+    ld a, [wPlayerY]
+    inc a
+    ld [wReturnY], a
+    jr .goTown
+.altairRet:
+    xor a
+    ld [wReturnX], a
+    ld [wReturnY], a
+.goTown:
     ld a, STATE_TOWN
     ld [wGameState], a
     ld a, 1
@@ -480,6 +553,34 @@ OverworldUpdate::
 .notEntrance:
     xor a
     ld [wEnteredTown], a
+    ; Random encounters on foot every 20 steps (cycles Leg Eater / Hornet / Goblin!)
+    ld a, [wVehicleMode]
+    or a
+    jr nz, .doneFrame
+    ld hl, wEncounterSteps
+    inc [hl]
+    ld a, [hl]
+    cp 20
+    jr c, .doneFrame
+    xor a
+    ld [hl], a
+    ld hl, wEncounterCount
+    ld a, [hl]
+    inc a
+    cp 3
+    jr c, .setEType
+    xor a
+.setEType:
+    ld [hl], a
+    ld [wEnemyType], a
+    ld a, [wPlayerX]
+    ld [wReturnX], a
+    ld a, [wPlayerY]
+    ld [wReturnY], a
+    ld a, STATE_BATTLE
+    ld [wGameState], a
+    ld a, 1
+    ld [wBattleNeedInit], a
     jr .doneFrame
 
 .blocked:
@@ -638,6 +739,23 @@ AppendMetatileToQueue:
 ;   Right = X-flipped Left1 / Left2
 ; ---------------------------------------------------------------------------
 UpdateFirionSprite:
+    ; If riding a vehicle (Canoe/Ship/Airship), render vehicle sprite ($10/$14/$18) in OBJ Pal 1!
+    ld a, [wVehicleMode]
+    or a
+    jr z, .onFoot
+    dec a ; 0=Canoe, 1=Ship, 2=Airship
+    add a
+    add a ; *4
+    add $10
+    ld d, a
+    ld e, OAMF_BANK1 | 1 ; OBJ Palette 1 (vehicles)
+    ld a, [wPlayerDir]
+    cp DIR_RIGHT
+    jp nz, .writeOAM
+    ld e, OAMF_BANK1 | OAMF_XFLIP | 1
+    jp .writeOAM
+
+.onFoot:
     ; Determine base tile (D) and flip flag (E: 0 or OAMF_XFLIP)
     ld a, [wStepTimer]
     or a

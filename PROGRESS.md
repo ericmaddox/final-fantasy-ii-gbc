@@ -46,7 +46,10 @@
 - [x] **M5 – Save / Load (Battery SRAM)**: MBC3 SRAM Bank 0 (`$A000–$A07F`) serialization (`src/save.asm`) with `"FF2G"` header, 2-byte additive+XOR checksum, strict SRAM lock/unlock, Overworld **Start** quick-save, and Title Screen **Continue** restore; verified across full cold reboot in PyBoy (`build/m5_loaded_overworld.png`, `build/m5_loaded_battle.png`)
 - [x] **M6 – Full Menus & Shops**: 160×144 FF2 Party Menu (`src/menu.asm`, Bank 10: Item, field Magic Cure, L/R Equip, Status, Front/Back Order, Save, Gil/Potions footer) + Altair Inn & Shop (Inn Rest 15G, Potion 20G, BroadSwd 50G), verified end-to-end in PyBoy (`build/m6_menu_main.png`, `build/m6_menu_status.png`, `build/m6_altair_shop.png`)
 - [x] **M7 – Music & SFX**: 4-channel GBC APU driver (`src/audio.asm`, Bank 11 + interrupt-safe Bank 0 trampolines): CH1/CH2 Pulse melody & harmony, CH3 NES-style 4-bit Triangle Wave bass, CH4 Noise SFX; 5 looping tracks (`Title Prelude`, `Overworld`, `Altair Town`, `Battle`, `Victory Fanfare`) + 6 SFX (`Cursor`, `Confirm`, `Hit`, `Magic`, `Save`, `Keyword`), verified in PyBoy (`NR52=$F7`, `tools/verify_m7.py`)
-- [ ] **M8 – Full Game Content & Event Scripting**: Vehicles, all towns/dungeons, full story scripts, bosses, ending
+- [ ] **M8 – Full Game Content & Event Scripting**:
+  - [x] **M8a – Vehicles, Multi-Town Exploration & Enemy Variety**: Canoe/Ship/Airship sprites (Bank 2) with authentic Bank 0 `OwMetaProp0` vehicle traversal bits, multi-town support (Altair, Gatrea/`Mythril`, Paloom/`Dreadnought`, Poft/Cid `Airship`), 3-enemy variety (Leg Eater, Hornet, Goblin) + 20-step random encounters, verified in PyBoy (`build/m8a_airship.png`, `build/m8a_gatrea_mythril.png`, `build/m8a_hornet_battle.png`)
+  - [ ] **M8b – Full Interior Maps & Dungeons**: Decode all remaining Bank 4/5 town & dungeon maps, chests, stairs/floor transitions, traps
+  - [ ] **M8c – Full Story Scripting, Bosses & Ending**: Opening Black Knights event, Dreadnought, Cyclone, Pandaemonium, Emperor boss, ending & credits
 
 ## Build & Verify
 ```sh

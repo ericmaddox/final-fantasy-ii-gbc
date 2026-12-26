@@ -76,6 +76,15 @@ SaveGameToSRAM::
     ld bc, 64
     call MemCopy
 
+    ; Save M6/M8a inventory & vehicle state at $A04D..$A04F
+    ld hl, SRAM_BASE + $4D
+    ld a, [wItemPotions]
+    ld [hl+], a
+    ld a, [wOwnedGear]
+    ld [hl+], a
+    ld a, [wVehicleMode]
+    ld [hl+], a
+
     ; Compute and write 2-byte checksum at $A07E-$A07F
     call ComputeSRAMChecksum ; B = sum, C = xor^$A5
     ld hl, SRAM_BASE + SRAM_PAYLOAD
@@ -158,6 +167,15 @@ LoadGameFromSRAM::
     ld de, wParty
     ld bc, 64
     call MemCopy
+
+    ; Restore M6/M8a inventory & vehicle state from $A04D..$A04F
+    ld hl, SRAM_BASE + $4D
+    ld a, [hl+]
+    ld [wItemPotions], a
+    ld a, [hl+]
+    ld [wOwnedGear], a
+    ld a, [hl+]
+    ld [wVehicleMode], a
 
     ; Lock MBC3 SRAM and return 1 (success)
     xor a

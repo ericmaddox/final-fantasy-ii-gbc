@@ -66,6 +66,10 @@ wMenuSubMode::     db ; 0=Main, 1=Status view
 wShopCursor::      db ; 0..3 (Inn, Potion, BroadSwd, Leave)
 wItemPotions::     db ; owned Potion count (starts at 3)
 wOwnedGear::       db ; bit0=Knife, bit1=BroadSwd, bit2=Buckler
+wVehicleMode::     db ; VEH_FOOT(0), VEH_CANOE(1), VEH_SHIP(2), VEH_AIRSHIP(3)
+wCurrentTownId::   db ; active town map ID (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft)
+wEnemyType::       db ; ENEMY_LEGEATER(0), ENEMY_HORNET(1), ENEMY_GOBLIN(2)
+wEncounterCount::  db ; cycles enemy variety on random encounters
 
 ; Audio Driver State (M7)
 wCurrentBGM::      db

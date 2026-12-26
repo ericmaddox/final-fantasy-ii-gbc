@@ -118,6 +118,17 @@ DEF SFX_MAGIC       EQU 4
 DEF SFX_SAVE        EQU 5
 DEF SFX_KEYWORD     EQU 6
 
+; Overworld Vehicles (wVehicleMode)
+DEF VEH_FOOT        EQU 0
+DEF VEH_CANOE       EQU 1
+DEF VEH_SHIP        EQU 2
+DEF VEH_AIRSHIP     EQU 3
+
+; Enemy Types (wEnemyType)
+DEF ENEMY_LEGEATER  EQU 0
+DEF ENEMY_HORNET    EQU 1
+DEF ENEMY_GOBLIN    EQU 2
+
 ; OAM Shadow Buffer in WRAM
 DEF wShadowOAM      EQU $C000
 

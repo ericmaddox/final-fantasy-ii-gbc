@@ -192,10 +192,13 @@ def emit_dialogue_inc(prg: bytes, out_path: str):
     dlg_hilda_learn = get_dlg(1)   # "Hilda: The password is 'Wild Rose'."
     dlg_hilda_ask   = get_dlg(2).split("Maria")[0].strip() # "Hilda: The Wild Rose is the insignia of the Kingdom of Fynn."
     dlg_minwu_info  = get_dlg(5)   # "Minwu is a virtuous white wizard. He will help you."
+    dlg_gatrea_myth = get_dlg(4).split("A rebel")[0].strip() # "We lost Fynn because the Empire had weapons made of Mythril."
+    dlg_paloom_drd  = get_dlg(7).split("The Dread")[0].strip() # "The Empire is using the people of Bafsk to build the Dreadnought."
 
     kw_wild_rose    = tokens[0xF1] # "Wild Rose"
     kw_mythril      = tokens[0xF2] # "Mythril"
     kw_dreadnought  = tokens[0xF3] # "Dreadnought"
+    kw_airship      = tokens[0xF5] # "Airship"
 
     entries = [
         ("DlgHildaLearn",  wrap_lines(dlg_hilda_learn, 18, 3)),
@@ -205,6 +208,9 @@ def emit_dialogue_inc(prg: bytes, out_path: str):
         ("DlgGuardAskWR",  wrap_lines(f"Guard: {kw_wild_rose}! Welcome to the rebellion!", 18, 3)),
         ("DlgNoKeywords",  wrap_lines("No keywords learned yet.", 18, 3)),
         ("DlgLearnedWR",   wrap_lines(f"Learned keyword: {kw_wild_rose}!", 18, 3)),
+        ("DlgGatreaInfo",  wrap_lines(dlg_gatrea_myth, 18, 3)),
+        ("DlgPaloomInfo",  wrap_lines(dlg_paloom_drd, 18, 3)),
+        ("DlgPoftCid",     wrap_lines(f"Cid: Need my {kw_airship}? Take it to the skies!", 18, 3)),
     ]
 
     with open(out_path, "w") as f:
@@ -293,19 +299,26 @@ def main():
     # 3. Decoded English dialogue & keywords from Bank 6 / Bank 10 / Bank 15
     emit_dialogue_inc(prg, os.path.join(OUT_DIR, "dialogue_m3.inc"))
 
-    # --- M4 Battle Assets (Bank 7 enemy + Bank 2 party left-facing sprites) ---
-    # 1. Leg Eater enemy sprite (Bank 7: 0x1C000, 16 tiles = 4x4 = 32x32 px)
+    # --- M4 / M8a Battle & Vehicle Assets ---
+    # 1. 3 Early FF2 Enemies (Bank 7: 16 tiles = 4x4 = 32x32 px each)
     open(os.path.join(OUT_DIR, "enemy_legeater.2bpp"), "wb").write(extract_tiles(prg, 0x1C000, 16))
+    open(os.path.join(OUT_DIR, "enemy_hornet.2bpp"), "wb").write(extract_tiles(prg, 0x1C100, 16))
+    open(os.path.join(OUT_DIR, "enemy_goblin.2bpp"), "wb").write(extract_tiles(prg, 0x1C200, 16))
 
-    # 2. 4 Party members left-facing battle sprites (Bank 2 Pose 2 = +0x80 into each 0x100/0x200 character block):
-    #    Firion (0x09B80), Maria (0x09D80), Guy (0x09F80), Leon (0x0A380) + Cursor (1 tile)
+    # 2. Overworld Vehicles (Bank 2): Canoe (0x09300), Ship (0x09100), Airship (0x09600) = 12 tiles
+    veh_spr = bytearray()
+    for off in [0x09300, 0x09100, 0x09600]:
+        veh_spr.extend(extract_tiles(prg, off, 4))
+    open(os.path.join(OUT_DIR, "vehicles_ow.2bpp"), "wb").write(veh_spr)
+
+    # 3. 4 Party members left-facing battle sprites (Bank 2 Pose 2) + Cursor (1 tile)
     party_spr = bytearray()
     for off in [0x09B80, 0x09D80, 0x09F80, 0x0A380]:
         party_spr.extend(extract_tiles(prg, off, 4))
     party_spr.extend(make_cursor_tile()) # tile $10
     open(os.path.join(OUT_DIR, "party_battle.2bpp"), "wb").write(party_spr)
 
-    print(f"Extracted M0-M4 assets to {OUT_DIR} successfully.")
+    print(f"Extracted M0-M8a assets to {OUT_DIR} successfully.")
 
 
 if __name__ == "__main__":

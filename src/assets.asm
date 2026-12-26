@@ -38,6 +38,18 @@ EnemyLegEaterTiles::
     INCBIN "enemy_legeater.2bpp"
 EnemyLegEaterTilesEnd::
 
+EnemyHornetTiles::
+    INCBIN "enemy_hornet.2bpp"
+EnemyHornetTilesEnd::
+
+EnemyGoblinTiles::
+    INCBIN "enemy_goblin.2bpp"
+EnemyGoblinTilesEnd::
+
+VehiclesOwTiles::
+    INCBIN "vehicles_ow.2bpp"
+VehiclesOwTilesEnd::
+
 PartyBattleTiles::
     INCBIN "party_battle.2bpp"
 PartyBattleTilesEnd::

@@ -501,7 +501,15 @@ UpdateDialogueUI:
     jp DrawDialogue3Lines
 
 .talkHilda:
-    ; Show Hilda's password line; if Wild Rose not yet learned, queue DLG_LEARN_PEND!
+    ; Branch NPC 0 dialogue & keyword teaching by wCurrentTownId (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft)
+    ld a, [wCurrentTownId]
+    cp 2
+    jr z, .talkGatrea
+    cp 3
+    jr z, .talkPaloom
+    cp 4
+    jr z, .talkPoft
+    ; Town 1 (Altair): Hilda teaches Wild Rose!
     ld a, [wLearnedKeywords]
     and KWF_WILD_ROSE
     jr nz, .hildaAlreadyLearned
@@ -513,6 +521,36 @@ UpdateDialogueUI:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgHildaLearn
+    jp DrawDialogue3Lines
+
+.talkGatrea:
+    ld a, [wLearnedKeywords]
+    or KWF_MYTHRIL
+    ld [wLearnedKeywords], a
+    ld a, SFX_KEYWORD
+    call PlaySFX
+    ld a, DLG_TEXT
+    ld [wDlgMode], a
+    ld hl, DlgGatreaInfo
+    jp DrawDialogue3Lines
+
+.talkPaloom:
+    ld a, [wLearnedKeywords]
+    or KWF_DREADNOUGHT
+    ld [wLearnedKeywords], a
+    ld a, SFX_KEYWORD
+    call PlaySFX
+    ld a, DLG_TEXT
+    ld [wDlgMode], a
+    ld hl, DlgPaloomInfo
+    jp DrawDialogue3Lines
+
+.talkPoft:
+    ld a, SFX_KEYWORD
+    call PlaySFX
+    ld a, DLG_TEXT
+    ld [wDlgMode], a
+    ld hl, DlgPoftCid
     jp DrawDialogue3Lines
 
 .chooseAsk:

@@ -116,8 +116,20 @@ BattleInit::
     ld bc, 12 ; AtkCount(4) + MagCount(4) + HPLost(4)
     call MemClear
 
-    ; Spawn Leg Eater (45 HP)
+    ; Spawn Enemy based on wEnemyType (0=Leg Eater 45HP, 1=Hornet 38HP, 2=Goblin 55HP)
+    ld a, [wEnemyType]
+    cp ENEMY_HORNET
+    jr z, .hpHornet
+    cp ENEMY_GOBLIN
+    jr z, .hpGoblin
     ld a, 45
+    jr .setEHP
+.hpHornet:
+    ld a, 38
+    jr .setEHP
+.hpGoblin:
+    ld a, 55
+.setEHP:
     ld [wEnemyHP], a
     ld [wEnemyMaxHP], a
 
@@ -146,10 +158,25 @@ BattleInit::
     ld bc, MenuFontTilesEnd - MenuFontTiles
     call CopyFromBankToVRAM
 
+    ; Load selected Enemy 4x4 sprite ($8800 = tiles $80..$8F) based on wEnemyType
+    ld a, [wEnemyType]
+    cp ENEMY_HORNET
+    jr z, .loadHornet
+    cp ENEMY_GOBLIN
+    jr z, .loadGoblin
     ld a, BANK(EnemyLegEaterTiles)
     ld hl, EnemyLegEaterTiles
+    jr .doLoadEnemy
+.loadHornet:
+    ld a, BANK(EnemyHornetTiles)
+    ld hl, EnemyHornetTiles
+    jr .doLoadEnemy
+.loadGoblin:
+    ld a, BANK(EnemyGoblinTiles)
+    ld hl, EnemyGoblinTiles
+.doLoadEnemy:
     ld de, _VRAM8800
-    ld bc, EnemyLegEaterTilesEnd - EnemyLegEaterTiles
+    ld bc, 256
     call CopyFromBankToVRAM
 
     ; VRAM Bank 1: 4 Party Battle Sprites ($00..$0F) + Cursor ($10)
@@ -190,8 +217,20 @@ BattleInit::
     ; Draw 4x4 Leg Eater on BG at (col 3, row 5)
     call DrawLegEaterBG
 
-    ; Draw initial banner message ("Leg Eater appears!")
+    ; Draw initial banner message matching wEnemyType
+    ld a, [wEnemyType]
+    cp ENEMY_HORNET
+    jr z, .msgHornet
+    cp ENEMY_GOBLIN
+    jr z, .msgGoblin
     ld hl, MsgEnemyAppears
+    jr .drawAppear
+.msgHornet:
+    ld hl, MsgHornetAppears
+    jr .drawAppear
+.msgGoblin:
+    ld hl, MsgGoblinAppears
+.drawAppear:
     call DrawBannerText
 
     ; Draw Command Menu labels (Fight / Magic / Item / Flee)
@@ -1065,7 +1104,9 @@ CHARMAP ":", TILE_COLON
 
 SETCHARMAP battle_blue
 
-MsgEnemyAppears: db "Leg Eater appears!"
+MsgEnemyAppears:  db "Leg Eater appears!"
+MsgHornetAppears: db "Hornet appears!   "
+MsgGoblinAppears: db "Goblin appears!   "
 MsgSelectCmd:    db "Select command:   "
 MsgPartyFight:   db "Attack hits enemy!"
 MsgPartyFire:    db "Fire burns enemy! "

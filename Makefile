@@ -21,9 +21,12 @@ ASSETS   := build/assets/menu_font.2bpp \
             build/assets/npc_sprites.2bpp \
             build/assets/dialogue_m3.inc \
             build/assets/enemy_legeater.2bpp \
+            build/assets/enemy_hornet.2bpp \
+            build/assets/enemy_goblin.2bpp \
+            build/assets/vehicles_ow.2bpp \
             build/assets/party_battle.2bpp
 
-.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-all clean
+.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-all clean
 
 all: $(ROM)
 
@@ -62,7 +65,10 @@ test-m6: $(ROM)
 test-m7: $(ROM)
 	$(PYTHON) tools/verify_m7.py
 
-test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7
+test-m8a: $(ROM)
+	$(PYTHON) tools/verify_m8a.py
+
+test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a
 
 clean:
 	rm -rf build
