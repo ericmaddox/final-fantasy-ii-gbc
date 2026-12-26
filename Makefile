@@ -7,7 +7,7 @@ RGBLINK  := rgblink
 RGBFIX   := rgbfix
 PYTHON   := python3
 
-ASM_SRCS := src/header.asm src/main.asm src/save.asm src/audio.asm src/title.asm src/overworld.asm src/town.asm src/battle.asm src/menu.asm src/assets.asm
+ASM_SRCS := src/header.asm src/main.asm src/save.asm src/audio.asm src/title.asm src/overworld.asm src/town.asm src/dungeon.asm src/battle.asm src/menu.asm src/assets.asm
 OBJS     := $(patsubst src/%.asm,build/obj/%.o,$(ASM_SRCS))
 ASSETS   := build/assets/menu_font.2bpp \
             build/assets/title_serif.2bpp \
@@ -26,7 +26,7 @@ ASSETS   := build/assets/menu_font.2bpp \
             build/assets/vehicles_ow.2bpp \
             build/assets/party_battle.2bpp
 
-.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-all clean
+.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-all clean
 
 all: $(ROM)
 
@@ -68,7 +68,10 @@ test-m7: $(ROM)
 test-m8a: $(ROM)
 	$(PYTHON) tools/verify_m8a.py
 
-test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a
+test-m8b: $(ROM)
+	$(PYTHON) tools/verify_m8b.py
+
+test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b
 
 clean:
 	rm -rf build

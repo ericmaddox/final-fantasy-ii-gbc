@@ -357,6 +357,8 @@ OverworldUpdate::
     jr z, .checkPad
     xor a ; ENEMY_LEGEATER (deterministic for M4-M7 tests)
     ld [wEnemyType], a
+    ld a, STATE_OVERWORLD
+    ld [wBattleReturnState], a
     ld a, [wPlayerX]
     ld [wReturnX], a
     ld a, [wPlayerY]
@@ -522,13 +524,13 @@ OverworldUpdate::
     ld b, a
     ld a, [wVehicleMode]
     or a
-    jr nz, .doneFrame
+    jp nz, .doneFrame
     ld a, b
-    ; Support Towns 1..4 (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft)
+    ; Support Towns 1..4 (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft) and Dungeons >= 5!
     cp 1
-    jr c, .doneFrame
+    jp c, .doneFrame
     cp 5
-    jr nc, .doneFrame
+    jr nc, .goDungeon
     ld [wCurrentTownId], a
     ; Save return coordinates outside town (Altair keeps 91,118; others return 1 tile south)
     cp 1
@@ -548,7 +550,25 @@ OverworldUpdate::
     ld [wGameState], a
     ld a, 1
     ld [wTownNeedInit], a
-    jr .doneFrame
+    jp .doneFrame
+
+.goDungeon:
+    ; Any cave/dungeon entrance (prop1 >= 5) enters multi-floor Dungeon!
+    ld [wCurrentTownId], a
+    ld a, [wPlayerX]
+    ld [wReturnX], a
+    ld a, [wPlayerY]
+    inc a
+    ld [wReturnY], a
+    xor a
+    ld [wDungeonFloor], a
+    ld [wDungeonX], a
+    ld [wDungeonY], a
+    ld a, STATE_DUNGEON
+    ld [wGameState], a
+    ld a, 1
+    ld [wDungeonNeedInit], a
+    jp .doneFrame
 
 .notEntrance:
     xor a
@@ -556,12 +576,12 @@ OverworldUpdate::
     ; Random encounters on foot every 20 steps (cycles Leg Eater / Hornet / Goblin!)
     ld a, [wVehicleMode]
     or a
-    jr nz, .doneFrame
+    jp nz, .doneFrame
     ld hl, wEncounterSteps
     inc [hl]
     ld a, [hl]
     cp 20
-    jr c, .doneFrame
+    jp c, .doneFrame
     xor a
     ld [hl], a
     ld hl, wEncounterCount
@@ -573,6 +593,8 @@ OverworldUpdate::
 .setEType:
     ld [hl], a
     ld [wEnemyType], a
+    ld a, STATE_OVERWORLD
+    ld [wBattleReturnState], a
     ld a, [wPlayerX]
     ld [wReturnX], a
     ld a, [wPlayerY]

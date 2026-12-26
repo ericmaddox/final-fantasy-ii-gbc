@@ -25,11 +25,11 @@ BattleBGPalettes:
     RGB555 26, 12,  4 ; 2: Amber/crimson claws
     RGB555 31, 30, 20 ; 3: Ivory fangs & highlights
 
-    ; Pal 2: Arena Floor Accent
-    RGB555  0,  0,  0
-    RGB555  4,  8,  6
-    RGB555  8, 14, 10
-    RGB555 16, 22, 16
+    ; Pal 2: Boss Palette (Royal Crimson & Gold Sergeant/Captain)
+    RGB555  0,  0,  0 ; 0: Dark arena
+    RGB555 24,  4,  4 ; 1: Crimson armor
+    RGB555 28, 22,  6 ; 2: Royal gold trim
+    RGB555 31, 30, 24 ; 3: Bright steel highlight
 
     ; Pal 3: Unused
     RGB555  0,  0,  0
@@ -116,12 +116,14 @@ BattleInit::
     ld bc, 12 ; AtkCount(4) + MagCount(4) + HPLost(4)
     call MemClear
 
-    ; Spawn Enemy based on wEnemyType (0=Leg Eater 45HP, 1=Hornet 38HP, 2=Goblin 55HP)
+    ; Spawn Enemy based on wEnemyType (0=Leg Eater 45HP, 1=Hornet 38HP, 2=Goblin 55HP, 3=Boss 80HP)
     ld a, [wEnemyType]
     cp ENEMY_HORNET
     jr z, .hpHornet
     cp ENEMY_GOBLIN
     jr z, .hpGoblin
+    cp ENEMY_BOSS
+    jr z, .hpBoss
     ld a, 45
     jr .setEHP
 .hpHornet:
@@ -129,6 +131,9 @@ BattleInit::
     jr .setEHP
 .hpGoblin:
     ld a, 55
+    jr .setEHP
+.hpBoss:
+    ld a, 80
 .setEHP:
     ld [wEnemyHP], a
     ld [wEnemyMaxHP], a
@@ -164,6 +169,8 @@ BattleInit::
     jr z, .loadHornet
     cp ENEMY_GOBLIN
     jr z, .loadGoblin
+    cp ENEMY_BOSS
+    jr z, .loadGoblin ; Sergeant Boss uses Goblin warrior sprite with crimson/gold Pal 2
     ld a, BANK(EnemyLegEaterTiles)
     ld hl, EnemyLegEaterTiles
     jr .doLoadEnemy
@@ -223,6 +230,8 @@ BattleInit::
     jr z, .msgHornet
     cp ENEMY_GOBLIN
     jr z, .msgGoblin
+    cp ENEMY_BOSS
+    jr z, .msgBoss
     ld hl, MsgEnemyAppears
     jr .drawAppear
 .msgHornet:
@@ -230,6 +239,9 @@ BattleInit::
     jr .drawAppear
 .msgGoblin:
     ld hl, MsgGoblinAppears
+    jr .drawAppear
+.msgBoss:
+    ld hl, MsgBossAppears
 .drawAppear:
     call DrawBannerText
 
@@ -294,7 +306,21 @@ BattleUpdate::
     jr nz, .notDeadYet
     call EraseLegEaterBG
     call ApplyUseBasedGrowth
-    ; Award +35 Gil
+    ; Award Gil (+35 normal, +150 Boss) and set Boss Defeated flag!
+    ld a, [wEnemyType]
+    cp ENEMY_BOSS
+    jr nz, .normGil
+    ld a, [wStoryFlags]
+    or STORYF_BOSS_DEFEATED
+    ld [wStoryFlags], a
+    ld a, [wGil]
+    add 150
+    ld [wGil], a
+    jr nc, .ncGil
+    ld hl, wGil + 1
+    inc [hl]
+    jr .ncGil
+.normGil:
     ld a, [wGil]
     add 35
     ld [wGil], a
@@ -660,10 +686,19 @@ ApplyUseBasedGrowth:
 ExitBattleToOverworld:
     xor a
     ld [wBattleExit], a
+    ld a, [wBattleReturnState]
+    cp STATE_DUNGEON
+    jr z, .retDungeon
     ld a, STATE_OVERWORLD
     ld [wGameState], a
     ld a, 1
     ld [wOwNeedInit], a
+    ret
+.retDungeon:
+    ld a, STATE_DUNGEON
+    ld [wGameState], a
+    ld a, 1
+    ld [wDungeonNeedInit], a
     ret
 
 ; Returns HL = &wParty[wActiveChar * 16]
@@ -697,7 +732,12 @@ DrawLegEaterBG:
     inc d
     ld a, 1
     ldh [rVBK], a
-    ld a, 1 ; BG Palette 1 (Leg Eater)
+    ld a, [wEnemyType]
+    cp ENEMY_BOSS
+    ld a, 1 ; BG Palette 1 (normal enemies)
+    jr nz, .setEPal
+    ld a, 2 ; BG Palette 2 (crimson/gold Boss)
+.setEPal:
     ld [hl+], a
     dec b
     jr nz, .cLp
@@ -1107,6 +1147,7 @@ SETCHARMAP battle_blue
 MsgEnemyAppears:  db "Leg Eater appears!"
 MsgHornetAppears: db "Hornet appears!   "
 MsgGoblinAppears: db "Goblin appears!   "
+MsgBossAppears:   db "Sergeant appears! "
 MsgSelectCmd:    db "Select command:   "
 MsgPartyFight:   db "Attack hits enemy!"
 MsgPartyFire:    db "Fire burns enemy! "

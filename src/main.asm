@@ -68,8 +68,14 @@ wItemPotions::     db ; owned Potion count (starts at 3)
 wOwnedGear::       db ; bit0=Knife, bit1=BroadSwd, bit2=Buckler
 wVehicleMode::     db ; VEH_FOOT(0), VEH_CANOE(1), VEH_SHIP(2), VEH_AIRSHIP(3)
 wCurrentTownId::   db ; active town map ID (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft)
-wEnemyType::       db ; ENEMY_LEGEATER(0), ENEMY_HORNET(1), ENEMY_GOBLIN(2)
+wEnemyType::       db ; ENEMY_LEGEATER(0), ENEMY_HORNET(1), ENEMY_GOBLIN(2), ENEMY_BOSS(3)
 wEncounterCount::  db ; cycles enemy variety on random encounters
+wDungeonNeedInit:: db ; 1 = init dungeon on next loop
+wDungeonFloor::    db ; 0 = B1F, 1 = B2F (Boss Chamber)
+wDungeonX::        db ; 0..15 player X in dungeon
+wDungeonY::        db ; 0..15 player Y in dungeon
+wChestsOpened::    db ; bitfield of opened dungeon chests (persisted in SRAM)
+wBattleReturnState:: db ; STATE_OVERWORLD (1) or STATE_DUNGEON (7)
 
 ; Audio Driver State (M7)
 wCurrentBGM::      db
@@ -197,11 +203,29 @@ MainLoop::
     jp z, .doMenu
     cp STATE_SHOP
     jp z, .doShop
+    cp STATE_DUNGEON
+    jp z, .doDungeon
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doDungeon:
+    ld a, [wDungeonNeedInit]
+    or a
+    jr z, .dungeonUpdate
+    xor a
+    ld [wDungeonNeedInit], a
+    ld a, BANK(DungeonInit)
+    call SwitchROMBank
+    call DungeonInit
+    jp MainLoop
+.dungeonUpdate:
+    ld a, BANK(DungeonUpdate)
+    call SwitchROMBank
+    call DungeonUpdate
     jp MainLoop
 
 .doMenu:

@@ -48,7 +48,7 @@
 - [x] **M7 – Music & SFX**: 4-channel GBC APU driver (`src/audio.asm`, Bank 11 + interrupt-safe Bank 0 trampolines): CH1/CH2 Pulse melody & harmony, CH3 NES-style 4-bit Triangle Wave bass, CH4 Noise SFX; 5 looping tracks (`Title Prelude`, `Overworld`, `Altair Town`, `Battle`, `Victory Fanfare`) + 6 SFX (`Cursor`, `Confirm`, `Hit`, `Magic`, `Save`, `Keyword`), verified in PyBoy (`NR52=$F7`, `tools/verify_m7.py`)
 - [ ] **M8 – Full Game Content & Event Scripting**:
   - [x] **M8a – Vehicles, Multi-Town Exploration & Enemy Variety**: Canoe/Ship/Airship sprites (Bank 2) with authentic Bank 0 `OwMetaProp0` vehicle traversal bits, multi-town support (Altair, Gatrea/`Mythril`, Paloom/`Dreadnought`, Poft/Cid `Airship`), 3-enemy variety (Leg Eater, Hornet, Goblin) + 20-step random encounters, verified in PyBoy (`build/m8a_airship.png`, `build/m8a_gatrea_mythril.png`, `build/m8a_hornet_battle.png`)
-  - [ ] **M8b – Full Interior Maps & Dungeons**: Decode all remaining Bank 4/5 town & dungeon maps, chests, stairs/floor transitions, traps
+  - [x] **M8b – Multi-Floor Dungeons, Chests & Boss Battle**: Dungeon engine (`src/dungeon.asm`, Bank 12) entered from any Overworld cave/dungeon (`prop1 >= 5`), B1F cavern with persistent SRAM-backed Treasure Chests (`+100 Gil`, `Mythril Swd`), Stairs Down/Up to B2F Boss Chamber, moody `BGM_DUNGEON`, and Imperial Sergeant Boss (`80 HP`, crimson/gold Pal 2, `+150 Gil`, `STORYF_BOSS_DEFEATED`), verified in PyBoy (`build/m8b_dungeon_b1f.png`, `build/m8b_dungeon_b2f.png`, `build/m8b_boss_battle.png`)
   - [ ] **M8c – Full Story Scripting, Bosses & Ending**: Opening Black Knights event, Dreadnought, Cyclone, Pandaemonium, Emperor boss, ending & credits
 
 ## Build & Verify

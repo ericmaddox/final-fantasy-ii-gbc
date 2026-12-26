@@ -428,6 +428,9 @@ BGMTrackTable:
     ; 4: BGM_VICTORY (Victory Fanfare, upbeat 7 frames/step)
     db 7, 0
     dw TrackVictory_Ch1, TrackVictory_Ch2, TrackVictory_Ch3
+    ; 5: BGM_DUNGEON (Cavern theme, moody 12 frames/step)
+    db 12, 0
+    dw TrackDungeon_Ch1, TrackDungeon_Ch2, TrackDungeon_Ch3
 
 ; --- Track 0: Title (FF Prelude Arpeggios) ---
 TrackTitle_Ch1:
@@ -503,4 +506,18 @@ TrackVictory_Ch2:
     db N_LOOP
 TrackVictory_Ch3:
     db N_C3,3, N_C3,3, N_GS3,3, N_AS3,3, N_C4,8, N_RST,4
+    db N_LOOP
+
+; --- Track 5: Dungeon Cavern ---
+TrackDungeon_Ch1:
+    db N_D4,3, N_F4,1, N_E4,2, N_D4,2, N_CS4,4, N_A3,4
+    db N_D4,3, N_G4,1, N_F4,2, N_E4,2, N_D4,6, N_RST,2
+    db N_LOOP
+TrackDungeon_Ch2:
+    db N_A3,4, N_AS3,4, N_A3,4, N_G3,4
+    db N_F3,4, N_G3,4, N_F3,6, N_RST,2
+    db N_LOOP
+TrackDungeon_Ch3:
+    db N_D3,4, N_A3,4, N_A3,4, N_E3,4
+    db N_D3,4, N_G3,4, N_D3,6, N_RST,2
     db N_LOOP

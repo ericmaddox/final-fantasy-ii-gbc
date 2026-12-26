@@ -76,13 +76,15 @@ SaveGameToSRAM::
     ld bc, 64
     call MemCopy
 
-    ; Save M6/M8a inventory & vehicle state at $A04D..$A04F
+    ; Save M6/M8a/M8b inventory, vehicle & chests state at $A04D..$A050
     ld hl, SRAM_BASE + $4D
     ld a, [wItemPotions]
     ld [hl+], a
     ld a, [wOwnedGear]
     ld [hl+], a
     ld a, [wVehicleMode]
+    ld [hl+], a
+    ld a, [wChestsOpened]
     ld [hl+], a
 
     ; Compute and write 2-byte checksum at $A07E-$A07F
@@ -168,7 +170,7 @@ LoadGameFromSRAM::
     ld bc, 64
     call MemCopy
 
-    ; Restore M6/M8a inventory & vehicle state from $A04D..$A04F
+    ; Restore M6/M8a/M8b inventory, vehicle & chests state from $A04D..$A050
     ld hl, SRAM_BASE + $4D
     ld a, [hl+]
     ld [wItemPotions], a
@@ -176,6 +178,8 @@ LoadGameFromSRAM::
     ld [wOwnedGear], a
     ld a, [hl+]
     ld [wVehicleMode], a
+    ld a, [hl+]
+    ld [wChestsOpened], a
 
     ; Lock MBC3 SRAM and return 1 (success)
     xor a
