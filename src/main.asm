@@ -76,6 +76,7 @@ wDungeonX::        db ; 0..15 player X in dungeon
 wDungeonY::        db ; 0..15 player Y in dungeon
 wChestsOpened::    db ; bitfield of opened dungeon chests (persisted in SRAM)
 wBattleReturnState:: db ; STATE_OVERWORLD (1) or STATE_DUNGEON (7)
+wEndingNeedInit::  db ; 1 = init ending/credits on next loop
 
 ; Audio Driver State (M7)
 wCurrentBGM::      db
@@ -205,11 +206,29 @@ MainLoop::
     jp z, .doShop
     cp STATE_DUNGEON
     jp z, .doDungeon
+    cp STATE_ENDING
+    jp z, .doEnding
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doEnding:
+    ld a, [wEndingNeedInit]
+    or a
+    jr z, .endingUpdate
+    xor a
+    ld [wEndingNeedInit], a
+    ld a, BANK(EndingInit)
+    call SwitchROMBank
+    call EndingInit
+    jp MainLoop
+.endingUpdate:
+    ld a, BANK(EndingUpdate)
+    call SwitchROMBank
+    call EndingUpdate
     jp MainLoop
 
 .doDungeon:

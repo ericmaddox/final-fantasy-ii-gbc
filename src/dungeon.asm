@@ -444,6 +444,10 @@ TryDungeonInteract:
     jp ShowDungeonMsg
 
 .tryBoss:
+    ; If inside Pandaemonium / late-game castle (wCurrentTownId >= $10), challenge The Emperor!
+    ld a, [wCurrentTownId]
+    cp $10
+    jr nc, .launchEmperor
     ld a, [wStoryFlags]
     and STORYF_BOSS_DEFEATED
     ret nz
@@ -451,6 +455,17 @@ TryDungeonInteract:
     ld a, ENEMY_BOSS
     ld [wEnemyType], a
     ld a, STATE_DUNGEON
+    ld [wBattleReturnState], a
+    ld a, STATE_BATTLE
+    ld [wGameState], a
+    ld a, 1
+    ld [wBattleNeedInit], a
+    ret
+
+.launchEmperor:
+    ld a, ENEMY_EMPEROR
+    ld [wEnemyType], a
+    ld a, STATE_ENDING
     ld [wBattleReturnState], a
     ld a, STATE_BATTLE
     ld [wGameState], a

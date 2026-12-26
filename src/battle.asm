@@ -31,11 +31,11 @@ BattleBGPalettes:
     RGB555 28, 22,  6 ; 2: Royal gold trim
     RGB555 31, 30, 24 ; 3: Bright steel highlight
 
-    ; Pal 3: Unused
-    RGB555  0,  0,  0
-    RGB555 10, 10, 10
-    RGB555 20, 20, 20
-    RGB555 31, 31, 31
+    ; Pal 3: Emperor Final Boss Palette (Royal Violet, Gold & Crimson)
+    RGB555  0,  0,  0 ; 0: Dark throne arena
+    RGB555 20,  4, 24 ; 1: Imperial violet aura
+    RGB555 31, 24,  4 ; 2: Crown gold
+    RGB555 31, 31, 31 ; 3: Blinding light
 
 BattleOBJPalettes:
     ; OBJ Pal 0: Firion (crimson) + White Cursor
@@ -116,7 +116,7 @@ BattleInit::
     ld bc, 12 ; AtkCount(4) + MagCount(4) + HPLost(4)
     call MemClear
 
-    ; Spawn Enemy based on wEnemyType (0=Leg Eater 45HP, 1=Hornet 38HP, 2=Goblin 55HP, 3=Boss 80HP)
+    ; Spawn Enemy based on wEnemyType (0=Leg Eater 45, 1=Hornet 38, 2=Goblin 55, 3=Sergeant 80, 4=Emperor 120)
     ld a, [wEnemyType]
     cp ENEMY_HORNET
     jr z, .hpHornet
@@ -124,6 +124,8 @@ BattleInit::
     jr z, .hpGoblin
     cp ENEMY_BOSS
     jr z, .hpBoss
+    cp ENEMY_EMPEROR
+    jr z, .hpEmperor
     ld a, 45
     jr .setEHP
 .hpHornet:
@@ -134,6 +136,9 @@ BattleInit::
     jr .setEHP
 .hpBoss:
     ld a, 80
+    jr .setEHP
+.hpEmperor:
+    ld a, 120
 .setEHP:
     ld [wEnemyHP], a
     ld [wEnemyMaxHP], a
@@ -171,6 +176,8 @@ BattleInit::
     jr z, .loadGoblin
     cp ENEMY_BOSS
     jr z, .loadGoblin ; Sergeant Boss uses Goblin warrior sprite with crimson/gold Pal 2
+    cp ENEMY_EMPEROR
+    jr z, .loadGoblin ; Emperor Final Boss uses royal violet/gold Pal 3
     ld a, BANK(EnemyLegEaterTiles)
     ld hl, EnemyLegEaterTiles
     jr .doLoadEnemy
@@ -232,6 +239,8 @@ BattleInit::
     jr z, .msgGoblin
     cp ENEMY_BOSS
     jr z, .msgBoss
+    cp ENEMY_EMPEROR
+    jr z, .msgEmperor
     ld hl, MsgEnemyAppears
     jr .drawAppear
 .msgHornet:
@@ -242,6 +251,9 @@ BattleInit::
     jr .drawAppear
 .msgBoss:
     ld hl, MsgBossAppears
+    jr .drawAppear
+.msgEmperor:
+    ld hl, MsgEmperorAppears
 .drawAppear:
     call DrawBannerText
 
@@ -306,8 +318,10 @@ BattleUpdate::
     jr nz, .notDeadYet
     call EraseLegEaterBG
     call ApplyUseBasedGrowth
-    ; Award Gil (+35 normal, +150 Boss) and set Boss Defeated flag!
+    ; Award Gil (+35 normal, +150 Sergeant Boss, +250 Emperor) & story flags!
     ld a, [wEnemyType]
+    cp ENEMY_EMPEROR
+    jr z, .empGil
     cp ENEMY_BOSS
     jr nz, .normGil
     ld a, [wStoryFlags]
@@ -315,6 +329,17 @@ BattleUpdate::
     ld [wStoryFlags], a
     ld a, [wGil]
     add 150
+    ld [wGil], a
+    jr nc, .ncGil
+    ld hl, wGil + 1
+    inc [hl]
+    jr .ncGil
+.empGil:
+    ld a, [wStoryFlags]
+    or STORYF_EMPEROR_DEFEATED
+    ld [wStoryFlags], a
+    ld a, [wGil]
+    add 250
     ld [wGil], a
     jr nc, .ncGil
     ld hl, wGil + 1
@@ -687,6 +712,8 @@ ExitBattleToOverworld:
     xor a
     ld [wBattleExit], a
     ld a, [wBattleReturnState]
+    cp STATE_ENDING
+    jr z, .goEnding
     cp STATE_DUNGEON
     jr z, .retDungeon
     ld a, STATE_OVERWORLD
@@ -699,6 +726,12 @@ ExitBattleToOverworld:
     ld [wGameState], a
     ld a, 1
     ld [wDungeonNeedInit], a
+    ret
+.goEnding:
+    ld a, STATE_ENDING
+    ld [wGameState], a
+    ld a, 1
+    ld [wEndingNeedInit], a
     ret
 
 ; Returns HL = &wParty[wActiveChar * 16]
@@ -733,10 +766,15 @@ DrawLegEaterBG:
     ld a, 1
     ldh [rVBK], a
     ld a, [wEnemyType]
+    cp ENEMY_EMPEROR
+    jr z, .palEmp
     cp ENEMY_BOSS
     ld a, 1 ; BG Palette 1 (normal enemies)
     jr nz, .setEPal
-    ld a, 2 ; BG Palette 2 (crimson/gold Boss)
+    ld a, 2 ; BG Palette 2 (crimson/gold Sergeant Boss)
+    jr .setEPal
+.palEmp:
+    ld a, 3 ; BG Palette 3 (royal violet/gold Emperor)
 .setEPal:
     ld [hl+], a
     dec b
@@ -1147,7 +1185,8 @@ SETCHARMAP battle_blue
 MsgEnemyAppears:  db "Leg Eater appears!"
 MsgHornetAppears: db "Hornet appears!   "
 MsgGoblinAppears: db "Goblin appears!   "
-MsgBossAppears:   db "Sergeant appears! "
+MsgBossAppears:    db "Sergeant appears! "
+MsgEmperorAppears: db "Emperor appears!  "
 MsgSelectCmd:    db "Select command:   "
 MsgPartyFight:   db "Attack hits enemy!"
 MsgPartyFire:    db "Fire burns enemy! "
