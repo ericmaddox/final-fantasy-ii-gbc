@@ -167,7 +167,10 @@ TownInit::
     ; Turn LCD ON: BG ($9800), Window ($9C00), BG8000, OBJ ON
     ld a, LCDCF_ON | LCDCF_WIN9C00 | LCDCF_WINON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
     ldh [rLCDC], a
-    ret
+
+    ; Start Altair Town BGM
+    ld a, BGM_TOWN
+    jp PlayBGM
 
 ; ---------------------------------------------------------------------------
 ; TownUpdate - per-frame town movement, NPC interaction, and Keyword UI
@@ -426,6 +429,8 @@ UpdateDialogueUI:
     ld a, [wLearnedKeywords]
     or KWF_WILD_ROSE
     ld [wLearnedKeywords], a
+    ld a, SFX_KEYWORD
+    call PlaySFX
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgLearnedWR

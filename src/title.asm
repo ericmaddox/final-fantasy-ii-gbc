@@ -171,7 +171,10 @@ TitleScreenInit::
     ; Turn LCD ON: BG ON, OBJ ON, BG tile data at $8000, BG map at $9800
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
     ldh [rLCDC], a
-    ret
+
+    ; Start Title Screen Prelude BGM
+    ld a, BGM_TITLE
+    jp PlayBGM
 
 ; ---------------------------------------------------------------------------
 ; TitleScreenUpdate - called once per frame in STATE_TITLE
@@ -186,6 +189,8 @@ TitleScreenUpdate::
     ld a, [wTitleCursor]
     xor 1
     ld [wTitleCursor], a
+    ld a, SFX_CURSOR
+    call PlaySFX
 
 .checkConfirm:
     ld a, b

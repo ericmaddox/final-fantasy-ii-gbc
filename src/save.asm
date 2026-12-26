@@ -88,10 +88,11 @@ SaveGameToSRAM::
     xor a
     ld [rRAMG], a
 
-    ; Increment save counter for verification/UI feedback
+    ; Increment save counter & play save chime SFX
     ld hl, wSaveCount
     inc [hl]
-    ret
+    ld a, SFX_SAVE
+    jp PlaySFX
 
 ; ---------------------------------------------------------------------------
 ; LoadGameFromSRAM - validates signature & checksum, restores state

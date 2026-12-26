@@ -67,6 +67,22 @@ wShopCursor::      db ; 0..3 (Inn, Potion, BroadSwd, Leave)
 wItemPotions::     db ; owned Potion count (starts at 3)
 wOwnedGear::       db ; bit0=Knife, bit1=BroadSwd, bit2=Buckler
 
+; Audio Driver State (M7)
+wCurrentBGM::      db
+wBgmTempo::        db
+wCh1Base::         dw
+wCh1Ptr::          dw
+wCh1Timer::        db
+wCh2Base::         dw
+wCh2Ptr::          dw
+wCh2Timer::        db
+wCh3Base::         dw
+wCh3Ptr::          dw
+wCh3Timer::        db
+wSfxActive::       db
+wAudioTickCount::  db
+wAudioSavedBank:   db
+
 ; Town & Keyword Dialogue state
 wTownX::           db ; 0..15 metatile X inside town
 wTownY::           db ; 0..15 metatile Y inside town
@@ -151,6 +167,7 @@ EntryPoint::
 
     ld a, IEF_VBLANK
     ldh [rIE], a
+    call AudioInit
     ei
 
     xor a
@@ -297,6 +314,9 @@ VBlankHandler::
     ; Run OAM DMA from wOAMBuffer ($C000)
     ld a, HIGH(wOAMBuffer)
     call hOAMDMA
+
+    ; Tick GBC APU music sequencer (interrupt-safe bank save/restore)
+    call AudioTickVBlank
 
     ld a, 1
     ld [wVBlankFlag], a
@@ -536,4 +556,47 @@ CopyFromBankToVRAM::
     call SwitchROMBank
     call MemCopy
     ld a, [wSavedBank]
+    jp SwitchROMBank
+
+; ---------------------------------------------------------------------------
+; Bank 0 Audio Trampolines (safe across ROM banks & VBlank)
+; ---------------------------------------------------------------------------
+AudioInit::
+    ld a, [wCurrentROMBank]
+    ld [wAudioSavedBank], a
+    ld a, BANK(AudioInitImpl)
+    call SwitchROMBank
+    call AudioInitImpl
+    ld a, [wAudioSavedBank]
+    jp SwitchROMBank
+
+PlayBGM::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wAudioSavedBank], a
+    ld a, BANK(AudioPlayBGMImpl)
+    call SwitchROMBank
+    pop af
+    call AudioPlayBGMImpl
+    ld a, [wAudioSavedBank]
+    jp SwitchROMBank
+
+PlaySFX::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wAudioSavedBank], a
+    ld a, BANK(AudioPlaySFXImpl)
+    call SwitchROMBank
+    pop af
+    call AudioPlaySFXImpl
+    ld a, [wAudioSavedBank]
+    jp SwitchROMBank
+
+AudioTickVBlank::
+    ld a, [wCurrentROMBank]
+    ld [wAudioSavedBank], a
+    ld a, BANK(AudioUpdateImpl)
+    call SwitchROMBank
+    call AudioUpdateImpl
+    ld a, [wAudioSavedBank]
     jp SwitchROMBank

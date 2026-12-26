@@ -142,7 +142,10 @@ OverworldInit::
     ; Turn LCD ON (BG8000 so all 256 BG tiles $00..$FF map 1:1)
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
     ldh [rLCDC], a
-    ret
+
+    ; Start Overworld Main Theme BGM
+    ld a, BGM_OVERWORLD
+    jp PlayBGM
 
 ; ---------------------------------------------------------------------------
 ; DrawFullOverworldScreen - draws 16x16 metatiles centered on camera (LCD OFF)

@@ -206,7 +206,10 @@ BattleInit::
     ; Turn LCD ON (Window OFF, BG8000, BG9800, OBJ ON)
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
     ldh [rLCDC], a
-    ret
+
+    ; Start FF2 Battle Theme BGM
+    ld a, BGM_BATTLE
+    jp PlayBGM
 
 ; ---------------------------------------------------------------------------
 ; BattleUpdate - per-frame battle command & turn state machine
@@ -262,6 +265,8 @@ BattleUpdate::
 .ncGil:
     ld a, BSTATE_VICTORY
     ld [wBattleState], a
+    ld a, BGM_VICTORY
+    call PlayBGM
     ld hl, MsgVictoryGil
     call DrawBannerText
     call RefreshPartyHPDisplay
@@ -373,6 +378,8 @@ DoFightAction:
     call ScheduleEnemyIfDue
     ld a, BSTATE_MSG
     ld [wBattleState], a
+    ld a, SFX_HIT
+    call PlaySFX
     ld hl, MsgPartyFight
     jp DrawBannerText
 
@@ -419,6 +426,8 @@ DoMagicAction:
     call ScheduleEnemyIfDue
     ld a, BSTATE_MSG
     ld [wBattleState], a
+    ld a, SFX_MAGIC
+    call PlaySFX
     ld hl, MsgPartyFire
     jp DrawBannerText
 

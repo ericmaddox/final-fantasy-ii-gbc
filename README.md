@@ -41,5 +41,5 @@ See [PROGRESS.md](PROGRESS.md) for detailed status and decoded ROM offsets.
 - [x] **M4** – One Complete Battle & Use-Based Stat Growth
 - [x] **M5** – Save / Load (Battery SRAM, verified across cold reboot)
 - [x] **M6** – Full Menus & Shops (Party Menu, Field Magic, Equip, Status, Row/Order, Altair Inn & Shop)
-- [ ] **M7** – Music & SFX Conversion
+- [x] **M7** – Music & SFX (4-channel GBC APU driver: Prelude, Overworld, Town, Battle, Victory + 6 SFX)
 - [ ] **M8** – Full Game Content & Story Scripting
