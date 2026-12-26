@@ -40,6 +40,6 @@ See [PROGRESS.md](PROGRESS.md) for detailed status and decoded ROM offsets.
 - [x] **M3** – Town Exploration & Keyword Dialogue (Altair interior + Ask / Learn / Memorize)
 - [x] **M4** – One Complete Battle & Use-Based Stat Growth
 - [x] **M5** – Save / Load (Battery SRAM, verified across cold reboot)
-- [ ] **M6** – Full Menus & Shops
+- [x] **M6** – Full Menus & Shops (Party Menu, Field Magic, Equip, Status, Row/Order, Altair Inn & Shop)
 - [ ] **M7** – Music & SFX Conversion
 - [ ] **M8** – Full Game Content & Story Scripting

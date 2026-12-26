@@ -68,11 +68,15 @@ TownInit::
     xor a
     ldh [rLCDC], a
 
-    ; Spawn Firion at Altair south gate (7, 14) facing Up
+    ; Spawn Firion at Altair south gate (7, 14) unless returning from Shop/Menu
+    ld a, [wTownX]
+    or a
+    jr nz, .keepTownPos
     ld a, 7
     ld [wTownX], a
     ld a, 14
     ld [wTownY], a
+.keepTownPos:
     ld a, DIR_UP
     ld [wPlayerDir], a
     xor a
@@ -297,6 +301,8 @@ TownUpdate::
     jr nz, .updateView
     xor a
     ld [wEnteredTown], a
+    ld [wTownX], a
+    ld [wTownY], a
     ld a, 144
     ld [wWinY], a
     ld a, STATE_OVERWORLD
@@ -339,7 +345,7 @@ TryInteractNPC:
 .check:
     call FindNPCAt
     cp $FF
-    ret z
+    jr z, .checkInnDoor
 
     ; Found NPC A (0=Hilda, 1=Guard, 2=Minwu)! Open FF2 Action Menu (Talk / Ask / Leave)
     ld [wDlgNPC], a
@@ -351,6 +357,20 @@ TryInteractNPC:
     ld [wWinY], a
     call DrawActionMenu
     call UpdateDlgCursorSprite
+    ret
+
+.checkInnDoor:
+    ; Check if facing Altair Inn door at (13, 5) -> open Altair Inn & Shop!
+    ld a, c
+    cp 13
+    ret nz
+    ld a, b
+    cp 5
+    ret nz
+    ld a, STATE_SHOP
+    ld [wGameState], a
+    ld a, 1
+    ld [wShopNeedInit], a
     ret
 
 ; ---------------------------------------------------------------------------

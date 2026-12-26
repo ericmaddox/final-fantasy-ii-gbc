@@ -297,6 +297,23 @@ OverworldUpdate::
     or a
     jp nz, .continueStep
 
+    ; Idle: B button opens FF2 Party Menu
+    ld a, [wJoypadPressed]
+    and PADF_B
+    jr z, .checkStart
+    ld a, [wPlayerX]
+    ld [wReturnX], a
+    ld a, [wPlayerY]
+    ld [wReturnY], a
+    ld a, STATE_OVERWORLD
+    ld [wMenuReturnState], a
+    ld a, STATE_MENU
+    ld [wGameState], a
+    ld a, 1
+    ld [wMenuNeedInit], a
+    ret
+
+.checkStart:
     ; Idle: Start button quick-saves full game state to MBC3 SRAM!
     ld a, [wJoypadPressed]
     and PADF_START

@@ -9,6 +9,8 @@ DEF STATE_OVERWORLD EQU 1
 DEF STATE_CONTINUE  EQU 2
 DEF STATE_TOWN      EQU 3
 DEF STATE_BATTLE    EQU 4
+DEF STATE_MENU      EQU 5
+DEF STATE_SHOP      EQU 6
 
 ; Facing Directions
 DEF DIR_DOWN        EQU 0
@@ -89,6 +91,10 @@ DEF CHAR_WPN_LV     EQU 7
 DEF CHAR_WPN_XP     EQU 8
 DEF CHAR_MAG_LV     EQU 9
 DEF CHAR_MAG_XP     EQU 10
+DEF CHAR_ROW        EQU 11 ; 0=Front, 1=Back
+DEF CHAR_RHAND      EQU 12 ; 0=Knife, 1=BroadSwd
+DEF CHAR_LHAND      EQU 13 ; 0=None, 1=Buckler
+DEF CHAR_ARMOR      EQU 14 ; 0=Cloth, 1=Leather
 
 ; Battle Sub-states (wBattleState)
 DEF BSTATE_CMD      EQU 0

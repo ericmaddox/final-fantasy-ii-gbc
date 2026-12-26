@@ -57,6 +57,16 @@ wReturnX::         db ; saved Overworld X before battle / from SRAM
 wReturnY::         db ; saved Overworld Y before battle / from SRAM
 wSaveCount::       db ; increments each time SaveGameToSRAM succeeds
 
+; Menu, Inventory & Shop State (M6)
+wMenuNeedInit::    db ; 1 = init menu on next loop
+wShopNeedInit::    db ; 1 = init shop on next loop
+wMenuReturnState:: db ; STATE_OVERWORLD or STATE_TOWN
+wMenuCursor::      db ; 0..5 (Item, Magic, Equip, Status, Order, Save)
+wMenuSubMode::     db ; 0=Main, 1=Status view
+wShopCursor::      db ; 0..3 (Inn, Potion, BroadSwd, Leave)
+wItemPotions::     db ; owned Potion count (starts at 3)
+wOwnedGear::       db ; bit0=Knife, bit1=BroadSwd, bit2=Buckler
+
 ; Town & Keyword Dialogue state
 wTownX::           db ; 0..15 metatile X inside town
 wTownY::           db ; 0..15 metatile Y inside town
@@ -155,19 +165,55 @@ MainLoop::
 
     ld a, [wGameState]
     cp STATE_TITLE
-    jr z, .doTitle
+    jp z, .doTitle
     cp STATE_OVERWORLD
-    jr z, .doOverworld
+    jp z, .doOverworld
     cp STATE_TOWN
-    jr z, .doTown
+    jp z, .doTown
     cp STATE_BATTLE
-    jr z, .doBattle
+    jp z, .doBattle
+    cp STATE_MENU
+    jp z, .doMenu
+    cp STATE_SHOP
+    jp z, .doShop
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
-    jr MainLoop
+    jp MainLoop
+
+.doMenu:
+    ld a, [wMenuNeedInit]
+    or a
+    jr z, .menuUpdate
+    xor a
+    ld [wMenuNeedInit], a
+    ld a, BANK(MenuInit)
+    call SwitchROMBank
+    call MenuInit
+    jp MainLoop
+.menuUpdate:
+    ld a, BANK(MenuUpdate)
+    call SwitchROMBank
+    call MenuUpdate
+    jp MainLoop
+
+.doShop:
+    ld a, [wShopNeedInit]
+    or a
+    jr z, .shopUpdate
+    xor a
+    ld [wShopNeedInit], a
+    ld a, BANK(ShopInit)
+    call SwitchROMBank
+    call ShopInit
+    jp MainLoop
+.shopUpdate:
+    ld a, BANK(ShopUpdate)
+    call SwitchROMBank
+    call ShopUpdate
+    jp MainLoop
 
 .doBattle:
     ld a, [wBattleNeedInit]
@@ -178,7 +224,7 @@ MainLoop::
     ld a, BANK(BattleInit)
     call SwitchROMBank
     call BattleInit
-    jr MainLoop
+    jp MainLoop
 
 .battleUpdate:
     ld a, BANK(BattleUpdate)
@@ -195,19 +241,19 @@ MainLoop::
     ld a, BANK(TownInit)
     call SwitchROMBank
     call TownInit
-    jr MainLoop
+    jp MainLoop
 
 .townUpdate:
     ld a, BANK(TownUpdate)
     call SwitchROMBank
     call TownUpdate
-    jr MainLoop
+    jp MainLoop
 
 .doTitle:
     ld a, BANK(TitleScreenUpdate)
     call SwitchROMBank
     call TitleScreenUpdate
-    jr MainLoop
+    jp MainLoop
 
 .doOverworld:
     ld a, [wOwNeedInit]
@@ -218,7 +264,7 @@ MainLoop::
     ld a, BANK(OverworldInit)
     call SwitchROMBank
     call OverworldInit
-    jr MainLoop
+    jp MainLoop
 
 .owUpdate:
     ld a, BANK(OverworldUpdate)
