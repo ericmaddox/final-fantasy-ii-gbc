@@ -37,8 +37,8 @@ See [PROGRESS.md](PROGRESS.md) for detailed status and decoded ROM offsets.
 - [x] **M0** – Toolchain, ROM map & initial asset extractor
 - [x] **M1** – Boot & Title Screen (512 KB MBC3 CGB-only, double-speed, verified in PyBoy)
 - [x] **M2** – Overworld Movement (256×256 world map, smooth 160×144 scrolling, collision, Altair entrance)
-- [ ] **M3** – Town Exploration & Keyword Dialogue (Altair interior + Ask / Learn / Memorize)
-- [ ] **M4** – One Complete Battle & Use-Based Stat Growth
+- [x] **M3** – Town Exploration & Keyword Dialogue (Altair interior + Ask / Learn / Memorize)
+- [x] **M4** – One Complete Battle & Use-Based Stat Growth
 - [ ] **M5** – Save / Load (Battery SRAM)
 - [ ] **M6** – Full Menus & Shops
 - [ ] **M7** – Music & SFX Conversion

@@ -50,11 +50,27 @@ OverworldInit::
     xor a
     ldh [rLCDC], a
 
-    ; Initialize player outside Altair south gate (91, 118)
+    ; Initialize player outside Altair south gate (91, 118) unless returning from battle
+    ld a, [wReturnX]
+    or a
+    jr nz, .useReturnPos
     ld a, OW_SPAWN_X
     ld [wPlayerX], a
     ld a, OW_SPAWN_Y
     ld [wPlayerY], a
+    jr .posDone
+.useReturnPos:
+    ld [wPlayerX], a
+    ld a, [wReturnY]
+    ld [wPlayerY], a
+    xor a
+    ld [wReturnX], a
+    ld [wReturnY], a
+.posDone:
+    ; Ensure Window is hidden on Overworld
+    ld a, 144
+    ld [wWinY], a
+    ldh [rWY], a
     ld a, DIR_DOWN
     ld [wPlayerDir], a
     xor a
@@ -279,8 +295,23 @@ CalcMetatileVRAMAddr:
 OverworldUpdate::
     ld a, [wStepTimer]
     or a
-    jr nz, .continueStep
+    jp nz, .continueStep
 
+    ; Idle: Select button triggers an immediate test encounter on Overworld
+    ld a, [wJoypadPressed]
+    and PADF_SELECT
+    jr z, .checkPad
+    ld a, [wPlayerX]
+    ld [wReturnX], a
+    ld a, [wPlayerY]
+    ld [wReturnY], a
+    ld a, STATE_BATTLE
+    ld [wGameState], a
+    ld a, 1
+    ld [wBattleNeedInit], a
+    ret
+
+.checkPad:
     ; Idle: check D-pad held for movement
     ld a, [wJoypadHeld]
     bit 7, a ; Down
@@ -409,6 +440,13 @@ OverworldUpdate::
 .ncEnt:
     ld a, [hl]
     ld [wEnteredTown], a
+    ; Transition into Altair interior when Map ID == 1
+    cp 1
+    jr nz, .doneFrame
+    ld a, STATE_TOWN
+    ld [wGameState], a
+    ld a, 1
+    ld [wTownNeedInit], a
     jr .doneFrame
 
 .notEntrance:

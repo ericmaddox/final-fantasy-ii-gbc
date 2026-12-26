@@ -7,7 +7,7 @@ RGBLINK  := rgblink
 RGBFIX   := rgbfix
 PYTHON   := python3
 
-ASM_SRCS := src/header.asm src/main.asm src/title.asm src/overworld.asm src/assets.asm
+ASM_SRCS := src/header.asm src/main.asm src/title.asm src/overworld.asm src/town.asm src/battle.asm src/assets.asm
 OBJS     := $(patsubst src/%.asm,build/obj/%.o,$(ASM_SRCS))
 ASSETS   := build/assets/menu_font.2bpp \
             build/assets/title_serif.2bpp \
@@ -16,9 +16,14 @@ ASSETS   := build/assets/menu_font.2bpp \
             build/assets/ow_tiles.2bpp \
             build/assets/firion_ow.2bpp \
             build/assets/ow_meta_tl.bin \
-            build/assets/ow_map_q0.bin
+            build/assets/ow_map_q0.bin \
+            build/assets/town_tiles.2bpp \
+            build/assets/npc_sprites.2bpp \
+            build/assets/dialogue_m3.inc \
+            build/assets/enemy_legeater.2bpp \
+            build/assets/party_battle.2bpp
 
-.PHONY: all assets test-m1 test-m2 clean
+.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-all clean
 
 all: $(ROM)
 
@@ -41,6 +46,14 @@ test-m1: $(ROM)
 
 test-m2: $(ROM)
 	$(PYTHON) tools/verify_m2.py
+
+test-m3: $(ROM)
+	$(PYTHON) tools/verify_m3.py
+
+test-m4: $(ROM)
+	$(PYTHON) tools/verify_m4.py
+
+test-all: test-m1 test-m2 test-m3 test-m4
 
 clean:
 	rm -rf build

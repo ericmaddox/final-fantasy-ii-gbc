@@ -20,7 +20,11 @@
   - `0x08000–0x08FFF`: Overworld BG tileset (256 tiles, 2bpp NES planar)
   - `0x09000–0x0BFFF`: Overworld vehicles & character/NPC walking sprites (`0x09B00` = Firion 16 tiles)
 - **Bank 03 (`0x0C000–0x0FFFF`)**: Town/dungeon BG tilesets (rows 0–15)
+- **Bank 04–05 (`0x10000–0x17FFF`)**: Interior RLE maps (96 maps in Bank 4, 64 in Bank 5)
+- **Bank 06 (`0x18000–0x1BFFF`)**: English dialogue pointer table (`$8000`, 256 entries) + DTE-compressed dialogue (`Dlg 01` = Hilda Wild Rose password, `Dlg 02` = Wild Rose explanation, `Dlg 05` = Minwu)
 - **Bank 07 (`0x1C000–0x1FFFF`)**: Monster / battle graphics
+- **Bank 10 (`0x28000–0x2BFFF`)**: Keyword & name token table (`0x2ADAB`: `Hilda`, `Emperor`, `Wild Rose`, `Mythril`, `Dreadnought`, `Palamecia`, `Airship`, ...)
+- **Bank 15 (`0x3C000–0x3FFFF`)**: Split DTE lookup table (`0x3EEE3` char1, `0x3EF16` char2, 51 pairs for bytes `$3C..$6E`)
 - **Bank 08 (`0x20000–0x23FFF`)**: Overworld / monster graphics
 - **Bank 09 (`0x24000–0x27FFF`)**:
   - `0x24000–0x247FF`: Character portraits & UI arrows/cursors
@@ -37,8 +41,8 @@
 - [x] **M0 – Toolchain, ROM Map & Asset Extractor**: RGBDS v1.0.4 installed, Bank 9 font/border/title extractor (`tools/extract_assets.py`), 512 KB MBC3+RAM+BATTERY CGB-only ROM skeleton
 - [x] **M1 – Boot & Title Screen**: CGB init (double-speed `KEY1=$80`, palettes, VRAM banks, OAM DMA), FF2 Title Screen + New Game / Continue cursor & confirmation, verified in PyBoy (`build/m1_title.png`, `build/m1_cursor_continue.png`, `build/m1_confirmed.png`)
 - [x] **M2 – Overworld Movement**: Full 256×256 FF2 overworld decompressed across Banks 4–7 (O(1) lookup), 256 BG tiles in VRAM Bank 0 + Firion 16-tile walking sprite in VRAM Bank 1, smooth 60 FPS scrolling (`SCX`/`SCY` + VBlank edge-strip streaming), Bank 0 collision + Altair town entrance trigger (`wEnteredTown=1`), verified in PyBoy (`build/m2_overworld_start.png`, `build/m2_overworld_moved.png`, `build/m2_altair_gate.png`)
-- [ ] **M3 – Town Exploration & Keyword Dialogue**: Altair map, NPCs, dialogue box, Ask/Learn/Memorize keyword flow
-- [ ] **M4 – One Complete Battle**: 160×144 battle UI, 1 formation + 4 party members, commands, damage/evasion, use-based stat growth
+- [x] **M3 – Town Exploration & Keyword Dialogue**: Altair interior (`src/town.asm`, Bank 8) with Bank 3 town tiles, Bank 2 NPC sprites (Princess Hilda, Rebel Guard, Minwu), GBC Window-layer FF2 dialogue box, Bank 6/10/15 DTE text decoder, working **Talk / Ask / Learn** keyword system (`Wild Rose` -> `wLearnedKeywords=$01`, Rebel Guard Ask -> `wStoryFlags=$01`), and seamless Overworld <-> Altair transitions, verified in PyBoy (`build/m3_altair_town.png`, `build/m3_learn_keyword.png`, `build/m3_ask_keyword.png`)
+- [x] **M4 – One Complete Battle**: 160×144 battle UI (`src/battle.asm`, Bank 9) with Bank 7 Leg Eater 32×32 BG sprite + 4 Bank 2 party OBJ sprites (Firion/Maria/Guy/Leon stepping forward when active), Fight/Magic/Item/Flee commands, enemy counter-attack, live 4-char HP display, +35 Gil reward, and authentic **FF2 use-based stat growth** (`STR`, `INT`, `MaxMP`, `MaxHP`, `VIT`, `WeaponXP`, `MagicXP`), verified end-to-end in PyBoy (`build/m4_battle_start.png`, `build/m4_battle_action.png`, `build/m4_battle_victory.png`)
 - [ ] **M5 – Save / Load (Battery SRAM)**: MBC3 SRAM save/load with checksum, verified across cold reboot
 - [ ] **M6 – Full Menus & Shops**: Equip L/R, Magic, Items, Status, Row/Order, Shops, 4th-member swaps
 - [ ] **M7 – Music & SFX**: NES APU -> GBC APU soundtrack & SFX conversion

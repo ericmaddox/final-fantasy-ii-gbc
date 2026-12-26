@@ -34,7 +34,6 @@ def make_solid_tile(color_index: int) -> bytes:
 
 
 def make_cursor_tile() -> bytes:
-    """Clean 8x8 pointing cursor in GBC 2bpp (color 0=trans, 1=outline, 3=white)."""
     rows = [
         "..111...",
         ".13331..",
@@ -80,10 +79,153 @@ def decode_overworld_map(prg: bytes) -> bytes:
                 row.extend([b & 0x7F] * cnt)
             else:
                 row.append(b)
-        assert len(row) == 256, f"Row {y} decoded to {len(row)} tiles"
+        assert len(row) == 256
         out.extend(row)
     assert len(out) == 65536
     return bytes(out)
+
+
+def build_dte_decoder(prg: bytes):
+    """Build exact FF2 English v2.2b DTE decoder from Bank 15 (0x3EEE3 / 0x3EF16)."""
+    idx1, idx2, stride = 0x3EEE3, 0x3EF16, 51
+
+    def ch(x):
+        if 0x80 <= x <= 0x89: return chr(ord("0") + x - 0x80)
+        if 0x8A <= x <= 0xA3: return chr(ord("A") + x - 0x8A)
+        if 0xA4 <= x <= 0xBD: return chr(ord("a") + x - 0xA4)
+        if x == 0xFF: return " "
+        p = {0xBE: "'", 0xBF: ",", 0xC0: ".", 0xC1: ":", 0xC2: "-", 0xC3: "!", 0xC4: "?", 0xC5: "."}
+        return p.get(x, "")
+
+    dte = {0x3C + i: ch(prg[idx1 + i]) + ch(prg[idx2 + i]) for i in range(stride)}
+
+    # Decode Bank 10 keyword/name tokens starting at 0x2ADAB
+    # Token $EF=Hilda, $F0=Emperor, $F1=Wild Rose, $F2=Mythril, $F3=Dreadnought, ...
+    tokens = {0x2F: "Fynn"}
+    off = 0x2ADAB
+    for tok_id in range(0xEF, 0xFF):
+        end = prg.find(b"\x00", off)
+        raw = prg[off:end]
+        s = []
+        for b in raw:
+            if b in dte: s.append(dte[b])
+            elif b == 0xDE: s.append("'s")
+            else: s.append(ch(b))
+        tokens[tok_id] = "".join(s)
+        off = end + 1
+
+    def decode_str(bs: bytes) -> str:
+        out = []
+        i = 0
+        while i < len(bs):
+            x = bs[i]; i += 1
+            if x == 0x00: break
+            elif x == 0x01: out.append(" ")
+            elif x in dte: out.append(dte[x])
+            elif x == 0x18 and i < len(bs):
+                tok = bs[i]; i += 1
+                out.append(tokens.get(tok, ""))
+            elif x == 0xFF: out.append(" ")
+            elif x == 0xC0: out.append(". ")
+            elif x == 0xC1: out.append(": ")
+            elif x == 0xC3: out.append("! ")
+            elif x == 0xC4: out.append("? ")
+            elif x == 0xBF: out.append(", ")
+            elif x == 0xDE: out.append("'s")
+            elif x in (0x78, 0x79): out.append("'")
+            elif x == 0x16: pass # keyword highlight control code
+            else: out.append(ch(x))
+        return " ".join("".join(out).split())
+
+    return decode_str, tokens
+
+
+def encode_menu_blue(text: str, max_len: int = 18) -> list:
+    """Encode ASCII string into our menu_font tile IDs (space = TILE_BLUE 0x01)."""
+    out = []
+    for c in text[:max_len]:
+        if c == " ": out.append(0x01)
+        elif "0" <= c <= "9": out.append(0x10 + ord(c) - ord("0"))
+        elif "A" <= c <= "Z": out.append(0x1A + ord(c) - ord("A"))
+        elif "a" <= c <= "z": out.append(0x34 + ord(c) - ord("a"))
+        elif c == "'": out.append(0x4E)
+        elif c == ",": out.append(0x4F)
+        elif c == ".": out.append(0x50)
+        elif c == ":": out.append(0x51)
+        elif c == "-": out.append(0x52)
+        elif c == "!": out.append(0x54)
+        elif c == "?": out.append(0x55)
+        elif c == "%": out.append(0x56)
+        else: out.append(0x01)
+    return out
+
+
+def wrap_lines(text: str, width: int = 18, max_lines: int = 3) -> list:
+    words = text.split()
+    lines = []
+    cur = ""
+    for w in words:
+        if not cur:
+            cur = w
+        elif len(cur) + 1 + len(w) <= width:
+            cur += " " + w
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    while len(lines) < max_lines:
+        lines.append("")
+    return [l.ljust(width) for l in lines[:max_lines]]
+
+
+def emit_dialogue_inc(prg: bytes, out_path: str):
+    decode_str, tokens = build_dte_decoder(prg)
+    b6 = prg[6 * 0x4000 : 7 * 0x4000]
+    ptrs6 = [int.from_bytes(b6[i * 2 : i * 2 + 2], "little") for i in range(256)]
+
+    def get_dlg(idx: int) -> str:
+        off = ptrs6[idx] - 0x8000
+        end = b6.find(b"\x00", off)
+        return decode_str(b6[off : end + 1])
+
+    dlg_hilda_learn = get_dlg(1)   # "Hilda: The password is 'Wild Rose'."
+    dlg_hilda_ask   = get_dlg(2).split("Maria")[0].strip() # "Hilda: The Wild Rose is the insignia of the Kingdom of Fynn."
+    dlg_minwu_info  = get_dlg(5)   # "Minwu is a virtuous white wizard. He will help you."
+
+    kw_wild_rose    = tokens[0xF1] # "Wild Rose"
+    kw_mythril      = tokens[0xF2] # "Mythril"
+    kw_dreadnought  = tokens[0xF3] # "Dreadnought"
+
+    entries = [
+        ("DlgHildaLearn",  wrap_lines(dlg_hilda_learn, 18, 3)),
+        ("DlgHildaAskWR",  wrap_lines(dlg_hilda_ask, 18, 3)),
+        ("DlgMinwuInfo",   wrap_lines(dlg_minwu_info, 18, 3)),
+        ("DlgGuardNormal", wrap_lines("Guard: State the password to enter Rebel HQ.", 18, 3)),
+        ("DlgGuardAskWR",  wrap_lines(f"Guard: {kw_wild_rose}! Welcome to the rebellion!", 18, 3)),
+        ("DlgNoKeywords",  wrap_lines("No keywords learned yet.", 18, 3)),
+        ("DlgLearnedWR",   wrap_lines(f"Learned keyword: {kw_wild_rose}!", 18, 3)),
+    ]
+
+    with open(out_path, "w") as f:
+        f.write("; Auto-generated from FF2 NES Bank 6 dialogue & Bank 10 keywords\n\n")
+        for label, lines in entries:
+            f.write(f"{label}:\n")
+            for ln in lines:
+                enc = encode_menu_blue(ln, 18)
+                f.write(f"    ; \"{ln}\"\n")
+                f.write("    db " + ", ".join(f"${b:02X}" for b in enc) + "\n")
+            f.write("\n")
+
+        # Keyword names (12 chars each, space-padded)
+        f.write("KeywordNameTable:\n")
+        for kw in [kw_wild_rose, kw_mythril, kw_dreadnought]:
+            ln = kw.ljust(12)
+            enc = encode_menu_blue(ln, 12)
+            f.write(f"    ; \"{ln}\"\n")
+            f.write("    db " + ", ".join(f"${b:02X}" for b in enc) + "\n")
+
+    print(f"  dialogue_m3.inc  : decoded '{dlg_hilda_learn}' / KW='{kw_wild_rose}'")
 
 
 def main():
@@ -116,41 +258,54 @@ def main():
     open(os.path.join(OUT_DIR, "cursor.2bpp"), "wb").write(make_cursor_tile())
 
     # --- M2 Overworld Assets (Banks 0, 1, 2) ---
-    # 1. Overworld 256 BG tiles (Bank 2: PRG 0x08000..0x08FFF)
-    ow_tiles = extract_tiles(prg, 0x08000, 256)
-    open(os.path.join(OUT_DIR, "ow_tiles.2bpp"), "wb").write(ow_tiles)
+    open(os.path.join(OUT_DIR, "ow_tiles.2bpp"), "wb").write(extract_tiles(prg, 0x08000, 256))
+    open(os.path.join(OUT_DIR, "firion_ow.2bpp"), "wb").write(extract_tiles(prg, 0x09B00, 16))
+    open(os.path.join(OUT_DIR, "ow_meta_tl.bin"), "wb").write(prg[0x0100:0x0180])
+    open(os.path.join(OUT_DIR, "ow_meta_tr.bin"), "wb").write(prg[0x0180:0x0200])
+    open(os.path.join(OUT_DIR, "ow_meta_bl.bin"), "wb").write(prg[0x0200:0x0280])
+    open(os.path.join(OUT_DIR, "ow_meta_br.bin"), "wb").write(prg[0x0280:0x0300])
+    open(os.path.join(OUT_DIR, "ow_meta_attr.bin"), "wb").write(bytes(b & 0x03 for b in prg[0x0300:0x0380]))
+    open(os.path.join(OUT_DIR, "ow_meta_prop0.bin"), "wb").write(bytes(prg[i * 2] for i in range(128)))
+    open(os.path.join(OUT_DIR, "ow_meta_prop1.bin"), "wb").write(bytes(prg[i * 2 + 1] for i in range(128)))
 
-    # 2. Firion overworld walking sprite (Bank 2: PRG 0x09B00, 16 tiles = 4 poses)
-    firion_spr = extract_tiles(prg, 0x09B00, 16)
-    open(os.path.join(OUT_DIR, "firion_ow.2bpp"), "wb").write(firion_spr)
-
-    # 3. Overworld metatile tables (Bank 0: PRG 0x00000..0x0037F)
-    #    TL/TR/BL/BR (4 x 128B), Attr (128B, masked to 0..3), Prop0 (128B), Prop1 (128B)
-    ow_meta_tl = prg[0x0100:0x0180]
-    ow_meta_tr = prg[0x0180:0x0200]
-    ow_meta_bl = prg[0x0200:0x0280]
-    ow_meta_br = prg[0x0280:0x0300]
-    ow_meta_attr = bytes(b & 0x03 for b in prg[0x0300:0x0380])
-    ow_meta_prop0 = bytes(prg[i * 2] for i in range(128))
-    ow_meta_prop1 = bytes(prg[i * 2 + 1] for i in range(128))
-
-    open(os.path.join(OUT_DIR, "ow_meta_tl.bin"), "wb").write(ow_meta_tl)
-    open(os.path.join(OUT_DIR, "ow_meta_tr.bin"), "wb").write(ow_meta_tr)
-    open(os.path.join(OUT_DIR, "ow_meta_bl.bin"), "wb").write(ow_meta_bl)
-    open(os.path.join(OUT_DIR, "ow_meta_br.bin"), "wb").write(ow_meta_br)
-    open(os.path.join(OUT_DIR, "ow_meta_attr.bin"), "wb").write(ow_meta_attr)
-    open(os.path.join(OUT_DIR, "ow_meta_prop0.bin"), "wb").write(ow_meta_prop0)
-    open(os.path.join(OUT_DIR, "ow_meta_prop1.bin"), "wb").write(ow_meta_prop1)
-
-    # 4. Decompressed 256x256 Overworld Map split into 4 x 16 KB banks (rows 0-63, 64-127, 128-191, 192-255)
     ow_map = decode_overworld_map(prg)
     for q in range(4):
         open(os.path.join(OUT_DIR, f"ow_map_q{q}.bin"), "wb").write(ow_map[q * 16384 : (q + 1) * 16384])
 
-    print(f"Extracted M0/M1/M2 assets to {OUT_DIR}:")
-    print(f"  ow_tiles.2bpp    : {len(ow_tiles)} bytes (256 tiles)")
-    print(f"  firion_ow.2bpp   : {len(firion_spr)} bytes (16 tiles)")
-    print(f"  ow_map_q0..q3    : 4 x 16384 bytes (256x256 overworld)")
+    # --- M3 Town & Dialogue Assets (Banks 2, 3, 6, 10, 15) ---
+    # 1. Town BG tiles (Bank 3: 0x0C000, 128 tiles -> loaded at VRAM Bank 0 $8800, tile IDs $80..$FF)
+    #    Let's extract 128 tiles from Bank 3 (rows 0..3 of bank_03_top256: walls, bricks, cobble, grass, roofs, doors)
+    #    plus rows 6..7 (trees, INN/PUB signs, bridges)! Actually let's pick 128 clean tiles from Bank 3:
+    #    0x0C000..0x0C5FF (96 tiles: walls, floors, cobble, grass, bricks) + 0x0CC00..0x0CDFF (32 tiles: trees, signs, bridge)
+    town_chr = bytearray()
+    town_chr.extend(extract_tiles(prg, 0x0C000, 96))  # tiles $80..$DF
+    town_chr.extend(extract_tiles(prg, 0x0CC00, 32))  # tiles $E0..$FF (trees, bridge, INN/PUB signs)
+    open(os.path.join(OUT_DIR, "town_tiles.2bpp"), "wb").write(town_chr)
+
+    # 2. NPC Sprites (Bank 2): Hilda (0x09C00, 4t) + Rebel Guard (0x0A200, 4t) + Minwu (0x0A100, 4t) + Cursor (1t)
+    npc_spr = bytearray()
+    npc_spr.extend(extract_tiles(prg, 0x09C00, 4))  # VRAM Bank 1 $10..$13: Princess Hilda
+    npc_spr.extend(extract_tiles(prg, 0x0A200, 4))  # VRAM Bank 1 $14..$17: Rebel Guard
+    npc_spr.extend(extract_tiles(prg, 0x0A100, 4))  # VRAM Bank 1 $18..$1B: Minwu
+    npc_spr.extend(make_cursor_tile())              # VRAM Bank 1 $1C: Menu cursor
+    open(os.path.join(OUT_DIR, "npc_sprites.2bpp"), "wb").write(npc_spr)
+
+    # 3. Decoded English dialogue & keywords from Bank 6 / Bank 10 / Bank 15
+    emit_dialogue_inc(prg, os.path.join(OUT_DIR, "dialogue_m3.inc"))
+
+    # --- M4 Battle Assets (Bank 7 enemy + Bank 2 party left-facing sprites) ---
+    # 1. Leg Eater enemy sprite (Bank 7: 0x1C000, 16 tiles = 4x4 = 32x32 px)
+    open(os.path.join(OUT_DIR, "enemy_legeater.2bpp"), "wb").write(extract_tiles(prg, 0x1C000, 16))
+
+    # 2. 4 Party members left-facing battle sprites (Bank 2 Pose 2 = +0x80 into each 0x100/0x200 character block):
+    #    Firion (0x09B80), Maria (0x09D80), Guy (0x09F80), Leon (0x0A380) + Cursor (1 tile)
+    party_spr = bytearray()
+    for off in [0x09B80, 0x09D80, 0x09F80, 0x0A380]:
+        party_spr.extend(extract_tiles(prg, off, 4))
+    party_spr.extend(make_cursor_tile()) # tile $10
+    open(os.path.join(OUT_DIR, "party_battle.2bpp"), "wb").write(party_spr)
+
+    print(f"Extracted M0-M4 assets to {OUT_DIR} successfully.")
 
 
 if __name__ == "__main__":

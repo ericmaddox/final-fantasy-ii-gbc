@@ -26,6 +26,22 @@ FirionOwTiles::
     INCBIN "firion_ow.2bpp"
 FirionOwTilesEnd::
 
+TownTiles::
+    INCBIN "town_tiles.2bpp"
+TownTilesEnd::
+
+NpcSpriteTiles::
+    INCBIN "npc_sprites.2bpp"
+NpcSpriteTilesEnd::
+
+EnemyLegEaterTiles::
+    INCBIN "enemy_legeater.2bpp"
+EnemyLegEaterTilesEnd::
+
+PartyBattleTiles::
+    INCBIN "party_battle.2bpp"
+PartyBattleTilesEnd::
+
 ; 256x256 Overworld Map (4 x 16 KB banks = 64 rows per bank)
 SECTION "OverworldMapQ0", ROMX[$4000], BANK[4]
 OwMapQ0::

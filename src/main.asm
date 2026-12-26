@@ -32,6 +32,39 @@ wScrollY::         db ; hardware SCY shadow
 wWalkAnimStep::    db ; toggles 0/1 each step for 2-frame walk cycle
 wEnteredTown::     db ; 0 = none, else FF2 map ID (1 = Altair)
 wOwNeedInit::      db ; 1 = initialize overworld on next loop
+wTownNeedInit::    db ; 1 = initialize town on next loop
+wBattleNeedInit::  db ; 1 = initialize battle on next loop
+wPartyInited::     db ; 1 = party stats initialized
+wEncounterSteps::  db ; overworld step counter for random encounters
+
+; Party Data (4 characters x 16 bytes = 64 bytes)
+wParty::           ds 64
+wGil::             dw ; 16-bit Gil
+
+; Battle State & Use-Based Growth Counters
+wBattleState::     db ; BSTATE_CMD, BSTATE_MSG, BSTATE_VICTORY, BSTATE_GROWTH
+wBattleCursor::    db ; 0=Fight, 1=Magic, 2=Item, 3=Flee
+wActiveChar::      db ; 0=Firion, 1=Maria, 2=Guy, 3=Leon
+wEnemyHP::         db ; current enemy HP
+wEnemyMaxHP::      db ; enemy max HP
+wBattleExit::      db ; 1 = exit to overworld after current message
+wBattlePendEnemy:: db ; 1 = enemy counter-attacks after current message
+wGrowthFlags::     db ; bit0=STR up, bit1=INT/MP up, bit2=HP/VIT up
+wBattleAtkCount::  ds 4 ; per-char Fight count this battle
+wBattleMagCount::  ds 4 ; per-char Magic count this battle
+wBattleHPLost::    ds 4 ; per-char HP lost this battle
+wReturnX::         db ; saved Overworld X before battle
+wReturnY::         db ; saved Overworld Y before battle
+
+; Town & Keyword Dialogue state
+wTownX::           db ; 0..15 metatile X inside town
+wTownY::           db ; 0..15 metatile Y inside town
+wDlgMode::         db ; DLG_NONE, DLG_ACTION_MENU, DLG_TEXT, DLG_ASK_MENU, DLG_LEARN_PEND
+wDlgCursor::       db ; menu cursor inside dialogue window
+wDlgNPC::          db ; active NPC index (0=Hilda, 1=Guard, 2=Minwu)
+wLearnedKeywords:: db ; bitfield: bit0=Wild Rose, bit1=Mythril, bit2=Dreadnought
+wStoryFlags::      db ; bitfield: bit0=Gave Wild Rose to Altair Rebel Guard
+wWinY::            db ; hardware rWY shadow (144=hidden, 96=visible)
 
 ; VBlank strip update queue (up to 12 metatiles = 48 bytes of VRAM writes)
 ; Each entry: 2B VRAM addr (little-endian), 4B tile IDs (TL, TR, BL, BR), 1B CGB attr = 7 bytes
@@ -124,11 +157,49 @@ MainLoop::
     jr z, .doTitle
     cp STATE_OVERWORLD
     jr z, .doOverworld
+    cp STATE_TOWN
+    jr z, .doTown
+    cp STATE_BATTLE
+    jr z, .doBattle
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jr MainLoop
+
+.doBattle:
+    ld a, [wBattleNeedInit]
+    or a
+    jr z, .battleUpdate
+    xor a
+    ld [wBattleNeedInit], a
+    ld a, BANK(BattleInit)
+    call SwitchROMBank
+    call BattleInit
+    jr MainLoop
+
+.battleUpdate:
+    ld a, BANK(BattleUpdate)
+    call SwitchROMBank
+    call BattleUpdate
+    jp MainLoop
+
+.doTown:
+    ld a, [wTownNeedInit]
+    or a
+    jr z, .townUpdate
+    xor a
+    ld [wTownNeedInit], a
+    ld a, BANK(TownInit)
+    call SwitchROMBank
+    call TownInit
+    jr MainLoop
+
+.townUpdate:
+    ld a, BANK(TownUpdate)
+    call SwitchROMBank
+    call TownUpdate
     jr MainLoop
 
 .doTitle:
@@ -152,7 +223,7 @@ MainLoop::
     ld a, BANK(OverworldUpdate)
     call SwitchROMBank
     call OverworldUpdate
-    jr MainLoop
+    jp MainLoop
 
 ; ---------------------------------------------------------------------------
 ; VBlank Interrupt Handler
@@ -163,11 +234,13 @@ VBlankHandler::
     push de
     push hl
 
-    ; Apply scroll shadows
+    ; Apply scroll & window shadows
     ld a, [wScrollX]
     ldh [rSCX], a
     ld a, [wScrollY]
     ldh [rSCY], a
+    ld a, [wWinY]
+    ldh [rWY], a
 
     ; Flush queued overworld metatile strip (if any)
     ld a, [wStripCount]
