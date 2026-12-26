@@ -6,9 +6,42 @@
 - **Mapper:** Mapper 1 (MMC1 / SNROM), 16×16 KB PRG, 8 KB CHR-RAM, Battery SRAM
 - **PRG CRC32:** `42095c30` | **File CRC32:** `27a69ae7`
 
-## Target Hardware
-- **Cartridge:** 512 KB ROM (32 × 16 KB banks), **MBC3 + RAM + BATTERY** (`$13`), **32 KB SRAM** (`$03`), **CGB-only** (`$C0`)
+## Target Hardware & 1:1 Hardware Budgets
+- **Cartridge:** 512 KB ROM (32 × 16 KB banks), **MBC3 + RAM + BATTERY** (`$13`), **32 KB SRAM** (`$03`), **CGB-only** (`$C0`), Double-Speed CPU (`8.388 MHz`)
 - **Toolchain:** RGBDS (`rgbasm`, `rgblink`, `rgbfix`) + Python 3 asset extractor + PyBoy automated verification
+
+### 1. OAM Sprite Budget (40 total sprites, 10 per scanline)
+- **Overworld:** 4 OBJs player/vehicle + up to 8 OBJs docked vehicles + 1 OBJ cursor = ≤ 13 OBJs (max 4/scanline).
+- **Town / Dungeon:** 4 OBJs player + 1 OBJ dialogue cursor + up to 8 visible 16×16 NPCs (32 OBJs) = 37/40 OBJs. **Crowded towns:** off-screen NPCs are viewport-culled before OAM write; when >5 NPCs (10 OBJs) share a scanline band, per-frame round-robin OAM slot rotation cycles sprite priority so sprites flicker cleanly instead of permanently disappearing.
+- **Battle:** Enemies render on the **BG layer** (0 OBJs). The 4 party members are stacked vertically on the right (`2 OBJs/scanline` max) + up to 4 OBJs active weapon/spell FX + 2 OBJs cursors = **22 OBJs total, max 6–8 per scanline** (strictly within the 10/scanline hardware limit).
+- **Menus / Title:** 1–4 OBJs (cursors / mini-icons); portraits render on BG.
+
+### 2. VRAM Tile Budget (384 tiles per VRAM bank = 768 tiles across VBK 0 + VBK 1)
+- **Overworld:** `VBK 0 $8000–$8FFF` = 256 NES Overworld BG tiles (1:1); `VBK 0 $9000–$956F` = 87 font/window tiles; `VBK 1 $8000–$81FF` = 32 OBJ tiles (Firion + Canoe/Ship/Airship/Snowcraft/Chocobo).
+- **Town / Dungeon (unified for Altair, Fynn, Semitt Falls, Pandaemonium):**
+  - `VBK 0 $8000–$856F` (`$00–$56`, 87 tiles): Menu/Dialogue Font + 8 FF2 Window Borders (Window Layer `_SCRN1`).
+  - `VBK 0 $8800–$8FFF` (`$80–$FF`, 128 tiles): Active Interior Tileset from NES Bank 3 (each NES interior tileset is 64–128 tiles, fitting cleanly with zero overlap).
+  - `VBK 1 $8000–$87FF` (`$00–$7F`, 128 OBJ tiles): Firion (16) + up to 6 distinct 16-tile NPC sprite sheets (96) + cursor/FX (16).
+- **Battle:** `VBK 0 $8000–$856F` (87 font/window tiles) + `VBK 0 $8800–$97FF` (up to 192 BG tiles for enemy formation sprites + battle backdrop); `VBK 1 $8000–$85FF` (96 OBJ tiles: 4 party members + weapon/spell FX + cursors).
+- **Menus / Title:** `VBK 0` ≤ 180 tiles (font, borders, item/spell icons, portraits, title serif); `VBK 1` ≤ 16 OBJ tiles.
+
+### 3. Palette Strategy (8 BG + 8 OBJ RGB555 Palettes)
+- **Overworld:** BG `0–3` = 4 NES Overworld palettes (Grass/Towns, Desert/Caves, Ocean/Snow, Forests); BG `4` = FF2 Blue UI Window; BG `5–7` = dynamic world landmarks (Cyclone/Palamecia). OBJ `0` = Firion, OBJ `1–3` = Vehicles.
+- **Town / Dungeon:** BG `0` = FF2 Blue Dialogue/Window (fixed for `_SCRN1`); BG `1–4` = 4 NES Interior Map palettes (`NES attr 0..3 -> CGB BGPAL 1..4`); BG `5–7` = Chest/Torch/Crystal accents. OBJ `0` = Firion, OBJ `1–6` = distinct NPC/Boss palettes, OBJ `7` = White Cursor.
+- **Battle:** BG `0` = FF2 Blue Battle Windows; BG `1–4` = up to 4 simultaneous enemy palettes; BG `5–6` = battle backdrop; OBJ `0–3` = 4 individual party member palettes; OBJ `4–6` = elemental/spell FX; OBJ `7` = Cursors.
+- **Menus / Title:** BG `0` = FF2 Blue Window, BG `1–3` = Title accents, BG `4–7` = Character Portraits.
+
+### 4. WRAM Bank Map (`SVBK`, 8 × 4 KB = 32 KB)
+- `WRAM0 ($C000–$CFFF)`: Shadow OAM, core state, full 1:1 `wParty`, inventory, key items, keywords, 256-chest & story flags, audio state.
+- `WRAM1 ($D000–$DFFF)`: Stack (`$DFFF` down) + VBlank transfer buffers.
+- `WRAM2 ($D000–$DFFF)`: Active decompressed NES interior map (`16×16` to `64×64`, up to 4 KB) — keeps all 160 maps RLE-compressed in ~2 ROM banks.
+- `WRAM3 ($D000–$DFFF)`: Active battle state (8 enemy structs, turn queue, buffs/statuses, growth counters).
+- `WRAM4 ($D000–$DFFF)`: Active room NPCs (16 × 16 B) + 1,024-byte runtime dialogue pagination buffer.
+
+### 5. Explicit 1:1 Design Decisions
+- **Dialogue Strategy:** Keep FF2's DTE-compressed English dialogue in ROM (~16 KB = 1 bank) and **expand at runtime into WRAM4 (`$D000–$D3FF`, 1,024-byte pagination buffer)** wrapped to 18 chars/line (holds ~18 full 3×18 GBC pages per conversation).
+- **Encounter Step Counter & RNG (for P5):** Extract FF2 NES's exact 256-byte RNG permutation table and per-tile/zone encounter rates (64×64 overworld encounter grid + per-dungeon-floor danger rates). Seed `wRngIndex` deterministically on boot for reproducible PyBoy tests while advancing per-frame/step in normal play.
+- **SRAM v2 Invalidation (accepted):** Upgrading `SRAM_VERSION` from `$01` → `$02` in P3 (3 × 1 KB save slots for full 1:1 structs) intentionally invalidates M5 v1 test saves; old v1 `.ram` files are rejected cleanly and not treated as regressions.
 
 ## Discovered NES PRG Offsets (PRG-only, subtract `0x10` from iNES file offset)
 - **Bank 00 (`0x00000–0x03FFF`)**:
@@ -50,6 +83,19 @@
   - [x] **M8a – Vehicles, Multi-Town Exploration & Enemy Variety**: Canoe/Ship/Airship sprites (Bank 2) with authentic Bank 0 `OwMetaProp0` vehicle traversal bits, multi-town support (Altair, Gatrea/`Mythril`, Paloom/`Dreadnought`, Poft/Cid `Airship`), 3-enemy variety (Leg Eater, Hornet, Goblin) + 20-step random encounters, verified in PyBoy (`build/m8a_airship.png`, `build/m8a_gatrea_mythril.png`, `build/m8a_hornet_battle.png`)
   - [x] **M8b – Multi-Floor Dungeons, Chests & Boss Battle**: Dungeon engine (`src/dungeon.asm`, Bank 12) entered from any Overworld cave/dungeon (`prop1 >= 5`), B1F cavern with persistent SRAM-backed Treasure Chests (`+100 Gil`, `Mythril Swd`), Stairs Down/Up to B2F Boss Chamber, moody `BGM_DUNGEON`, and Imperial Sergeant Boss (`80 HP`, crimson/gold Pal 2, `+150 Gil`, `STORYF_BOSS_DEFEATED`), verified in PyBoy (`build/m8b_dungeon_b1f.png`, `build/m8b_dungeon_b2f.png`, `build/m8b_boss_battle.png`)
   - [x] **M8c – Pandaemonium, Emperor Final Boss & Ending/Credits**: Pandaemonium (`Map ID $15` at `(107, 43)`) B2F Emperor Final Boss (`120 HP`, royal violet/gold Pal 3, `STORYF_EMPEROR_DEFEATED`), automatic transition to Ending & Credits (`src/ending.asm`, Bank 13) over Prelude reprise, and clean return to Title Screen, verified in PyBoy (`build/m8c_emperor_battle.png`, `build/m8c_ending.png`)
+
+## 1:1 Parity Phases (P1–P8)
+- [x] **P1 – Full 1:1 NES Interior Map Engine (Checkpoints 1 & 2 Complete)**:
+  - **Checkpoint 1**: Extracted all 160 raw RLE NES interior rooms (NES Banks 4 & 5 → GBC Banks 14 & 15), Bank 0 tables, and interrupt-safe `DecompressNESRoomToWRAM2` into CGB WRAM Bank 2.
+  - **Checkpoint 2**: Implemented full 2-level **16×16 super-metatile → 32×32 metatile** expansion (`Bank 0 $8400–$8BFF`, `$9D52`, `$9E3B`, `$9F06/$9F0F` overrides, `$9DDB` `$39..$3F` door/stair/chest tagging) in WRAM Bank 2 (`$D000–$D8FF`), runtime **4-slice Bank 3 CHR compositor** (`Bank 15 $E528`) from full 16 KB `NESInteriorBank3CHR` in Bank 17, real **NES 2C02 → RGB555 interior palette LUTs** (`Bank 0 $8E00/$8E80/$8F00`), smooth 32×32 scrolling (`SCX`/`SCY` + VBlank edge-strip streaming), authentic `$8B00` collision, and `$A000`/`$B000`/`$B100`/`$B4C0` door/stair/overworld-exit warps.
+  - **Verified in PyBoy (`make test-all`, 11/11 suites, 0 warnings)**: 256/256 raw + 1,024/1,024 expanded WRAM2 byte-exact match on Altair (`$05`), Map `$04` (Bank 5 cross-bank), and Semitt Falls B1F (`$2F`); walking collision tests (trees, buildings, walls, water, cavern walls, roads); ALL 7/7 Altair doors + ALL 2/2 Semitt Falls B1F warps (door + stairs) verified to exact NES destination Map ID & `(X, Y)`; clean Overworld exits to exact NES `(91, 116)` and `(171, 52)` (`build/p1_nes_altair.png`, `build/p1_nes_semitt.png`).
+- [ ] **P2 – Full NES Dialogue, Keywords & NPC Script Engine** (runtime DTE -> WRAM4 1 KB pagination buffer, `Talk/Ask/Item/Leave`, Naming Screen)
+- [ ] **P3 – Full 1:1 Party, Inventory, Equipment, 16-Spell Magic & SRAM v2** (3 × 1 KB save slots)
+- [ ] **P4 – Full 1:1 Battle Engine & Restored v1.0d Growth** (Banks 7–8 monsters, up to 8 enemies on BG, 48 spells, Back Row/handedness, Game Over)
+- [ ] **P5 – Authentic Overworld Systems & Vehicles** (256B RNG table, 64×64 encounter zones, Ship/Snowcraft/Chocobo, `B+Select` World Map)
+- [ ] **P6 – 1:1 NES Music & SFX Transpiler** (Bank 14 `$8200` -> GBC 4-channel APU)
+- [ ] **P7 – Complete Story Event Scripting** (4 Black Knights intro -> Emperor + Full Ending)
+- [ ] **P8 – Hardware Polish & Playtesting** (SameBoy/mGBA strict timing audit)
 
 ## Build & Verify
 ```sh

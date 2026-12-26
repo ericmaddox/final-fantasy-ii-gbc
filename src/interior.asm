@@ -1,0 +1,1486 @@
+; Final Fantasy II GBC - Data-Driven 1:1 NES Interior Map Engine (Bank 16)
+; Loads ANY of FF2's 128 real NES interior maps (160 RLE rooms across GBC Banks 14 & 15)
+; into CGB WRAM Bank 2:
+;   $D000-$D3FF : Expanded 32x32 metatile grid (1,024 B, with $39..$3F tagged)
+;   $D400-$D4FF : Raw decompressed 16x16 super-metatile room (256 B, NES $7400)
+;   $D500-$D5FF : Active 128 x 2B prop0/prop1 table (256 B, NES $0400)
+;   $D600-$D60F : Active 16-byte Map Header (NES $0780)
+;   $D610-$D68F : Active 128-entry CGB attribute table (BGPAL 1..4)
+;   $D700-$D8FF : Active 128-entry TL/TR/BL/BR metatile tables (512 B)
+; Composites authentic 110-tile Bank 3 CHR at runtime (NES Bank 15 $E528) from GBC Bank 17
+; and converts real NES Bank 0 $8E00/$8E80/$8F00 palettes to CGB RGB555.
+
+INCLUDE "hardware.inc"
+INCLUDE "constants.inc"
+
+SECTION "NESInteriorEngine", ROMX, BANK[16]
+
+; ---------------------------------------------------------------------------
+; Fixed Palettes (BGPAL 0 = FF2 Blue Window, BGPAL 4 = NES BG Pal 3, OBJPAL 0 = Firion)
+; ---------------------------------------------------------------------------
+IntWinPal0:
+    RGB555  0,  0,  0
+    RGB555 16, 20, 26
+    RGB555  0,  4, 20
+    RGB555 31, 31, 31
+
+IntFixedPal4:
+    ; NES BG Pal 3 ($0F, $00, $02, $30)
+    RGB555  0,  0,  0
+    RGB555 10, 10, 10
+    RGB555  1,  2, 18
+    RGB555 29, 29, 29
+
+IntOBJPalettes:
+    ; OBJ Pal 0: Firion (crimson)
+    RGB555  0,  0,  0
+    RGB555  2,  2,  4
+    RGB555 28,  5,  5
+    RGB555 31, 26, 20
+
+; ---------------------------------------------------------------------------
+; InteriorInit - decompresses wIntMapId -> WRAM2, expands 32x32, composites CHR & palettes
+; ---------------------------------------------------------------------------
+InteriorInit::
+    call WaitVBlankPoll
+    xor a
+    ldh [rLCDC], a
+
+    ; Look up per-map Bank 0 tables ($B000, $B200, $B300)
+    ld a, [wIntMapId]
+    ld c, a
+    ld b, 0
+    ld hl, IntMapB0
+    add hl, bc
+    ld a, [hl]
+    ld [wIntWFlags], a
+
+    ld hl, IntMapB2
+    add hl, bc
+    ld a, [hl]
+    ld [wIntRoomByte], a
+
+    ld hl, IntMapB3
+    add hl, bc
+    ld a, [hl]
+    ld [wIntTFlags], a
+
+    ; 1. Decompress 16x16 raw super-metatiles into WRAM2 $D400-$D4FF
+    ld a, [wIntRoomByte]
+    call DecompressNESRoomToWRAM2
+
+    ; 2. Load Map Header, Props ($8B00 + hdr[6] override), Metatiles, and Attrs into WRAM2
+    call LoadActiveInteriorTables
+
+    ; 3. Expand 16x16 super-metatiles ($D400) -> 32x32 metatiles ($D000) & tag $39..$3F warps
+    call ExpandSuperMetatiles32x32
+    call TagSpecialTiles32x32
+
+    ; Reset movement & window state
+    ld a, DIR_UP
+    ld [wPlayerDir], a
+    xor a
+    ld [wStepTimer], a
+    ld [wStepDX], a
+    ld [wStepDY], a
+    ld [wStripCount], a
+    ld a, 144
+    ld [wWinY], a
+    ldh [rWY], a
+
+    ld hl, wOAMBuffer
+    ld bc, 160
+    call MemClear
+
+    ; 4. Load real NES interior BG palettes (BGPAL 0..4) and Firion OBJ palette
+    call LoadNESInteriorPalettes
+    ld hl, IntOBJPalettes
+    ld b, 8
+    xor a
+    call LoadOBJPalettes
+
+    ; 5. Load Menu Font ($8000) + Runtime 4-Slice Bank 3 CHR ($8800) + Firion Sprite (VBK1)
+    call LoadNESInteriorCHR
+
+    ; 6. Compute clamped 32x32 camera & render initial viewport to _SCRN0
+    call ComputeInteriorCamera
+    call RenderInteriorViewport
+
+    ld a, [wIntCamX]
+    swap a
+    and $F0
+    ld [wScrollX], a
+    ldh [rSCX], a
+    ld a, [wIntCamY]
+    swap a
+    and $F0
+    ld [wScrollY], a
+    ldh [rSCY], a
+    call UpdateInteriorSprite
+
+    ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
+    ldh [rLCDC], a
+
+    ; Play Town BGM (tflags bit 0 == 0) or Dungeon BGM (tflags bit 0 == 1)
+    ld a, [wIntTFlags]
+    bit 0, a
+    ld a, BGM_TOWN
+    jr z, .playM
+    ld a, BGM_DUNGEON
+.playM:
+    jp PlayBGM
+
+; ---------------------------------------------------------------------------
+; LoadActiveInteriorTables - copies Header, Props, Metatiles, Attrs into WRAM2
+; ---------------------------------------------------------------------------
+LoadActiveInteriorTables:
+    ; Header: IntHeaders + (wIntMapId & $7F) * 16 -> WRAM2 $D600 (16 B)
+    ld a, [wIntMapId]
+    and $7F
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, IntHeaders
+    add hl, de
+    ld de, $D600
+    ld bc, 16
+    call CopyToWRAM2
+
+    ; Base Properties: IntProps (256 B) -> WRAM2 $D500
+    ld hl, IntProps
+    ld de, $D500
+    ld bc, 256
+    call CopyToWRAM2
+
+    ; Exact NES Bank 0 $9F06 override: hdr[6] -> prop1 of tile $26 ($D54D) & tile $37 ($D56F)
+    ld hl, $D606
+    call ReadWRAM2HL
+    ld hl, $D54D
+    call WriteWRAM2HL
+    ld hl, $D56F
+    call WriteWRAM2HL
+
+    ; Lower-64 Metatiles (Town if tflags bit 0 == 0, else Cave) -> $D700/$D780/$D800/$D880
+    ld a, [wIntTFlags]
+    bit 0, a
+    jr nz, .metaCave
+    ld hl, IntMetaTown
+    jr .copyMetaLo
+.metaCave:
+    ld hl, IntMetaCave
+.copyMetaLo:
+    ; TL (0..63) -> $D700
+    push hl
+    ld de, $D700
+    ld bc, 64
+    call CopyToWRAM2
+    pop hl
+    ld bc, 64
+    add hl, bc
+    ; TR (0..63) -> $D780
+    push hl
+    ld de, $D780
+    ld bc, 64
+    call CopyToWRAM2
+    pop hl
+    ld bc, 64
+    add hl, bc
+    ; BL (0..63) -> $D800
+    push hl
+    ld de, $D800
+    ld bc, 64
+    call CopyToWRAM2
+    pop hl
+    ld bc, 64
+    add hl, bc
+    ; BR (0..63) -> $D880
+    ld de, $D880
+    ld bc, 64
+    call CopyToWRAM2
+
+    ; Upper-64 Shared Metatiles (IntMetaHi) -> $D740/$D7C0/$D840/$D8C0
+    ld hl, IntMetaHi
+    ld de, $D740
+    ld bc, 64
+    call CopyToWRAM2
+    ld hl, IntMetaHi + 64
+    ld de, $D7C0
+    ld bc, 64
+    call CopyToWRAM2
+    ld hl, IntMetaHi + 128
+    ld de, $D840
+    ld bc, 64
+    call CopyToWRAM2
+    ld hl, IntMetaHi + 192
+    ld de, $D8C0
+    ld bc, 64
+    call CopyToWRAM2
+
+    ; Attributes: lower-64 (Town or Cave) -> $D610, upper-64 -> $D650
+    ld a, [wIntTFlags]
+    bit 0, a
+    jr nz, .attrCave
+    ld hl, IntAttrTown
+    jr .copyAttrLo
+.attrCave:
+    ld hl, IntAttrCave
+.copyAttrLo:
+    ld de, $D610
+    ld bc, 64
+    call CopyToWRAM2
+    ld hl, IntAttrHi
+    ld de, $D650
+    ld bc, 64
+    call CopyToWRAM2
+
+    ; Exact NES Bank 0 $9F0F water attribute override -> attr[$16] & attr[$38]
+    ld a, [wIntWFlags]
+    rlca
+    rlca
+    rlca
+    and $07
+    ld hl, IntWaterAttr
+    add l
+    ld l, a
+    jr nc, .waNc
+    inc h
+.waNc:
+    ld a, [hl]
+    ld hl, $D610 + $16
+    call WriteWRAM2HL
+    ld hl, $D610 + $38
+    call WriteWRAM2HL
+    ret
+
+; ---------------------------------------------------------------------------
+; ExpandSuperMetatiles32x32 - expands WRAM2 $D400 (16x16) -> $D000 (32x32)
+; ---------------------------------------------------------------------------
+ExpandSuperMetatiles32x32:
+    xor a
+    ld [wIntExpIdx], a ; 0..255 super-metatile index
+.loop:
+    ; Read super-metatile ID from WRAM2 $D400 + idx
+    ld a, [wIntExpIdx]
+    ld l, a
+    ld h, $D4
+    call ReadWRAM2HL
+    and $7F
+    ld [wIntTmpSM], a
+
+    ; Compute destination top-left address in WRAM2 $D000..$D3FF:
+    ; sy = idx >> 4 (0..15), sx = idx & $0F (0..15)
+    ; offset = (sy * 64) + (sx * 2) = ((idx & $F0) << 2) + ((idx & $0F) << 1)
+    ld a, [wIntExpIdx]
+    and $F0
+    ld l, a
+    ld h, 0
+    add hl, hl ; << 1
+    add hl, hl ; << 2 -> sy * 64
+    ld a, [wIntExpIdx]
+    and $0F
+    add a      ; sx * 2
+    add l
+    ld l, a
+    ld a, h
+    add $D0
+    ld h, a    ; HL = dest TL in WRAM2
+    ld d, h
+    ld e, l    ; DE = dest TL
+
+    ; Select Super-Metatile table base (IntSuperHi if sm >= 64, else Town/Cave)
+    ld a, [wIntTmpSM]
+    cp 64
+    jr c, .smLo
+    sub 64
+    ld c, a
+    ld b, 0
+    ld hl, IntSuperHi
+    jr .smWrite
+.smLo:
+    ld c, a
+    ld b, 0
+    ld a, [wIntTFlags]
+    bit 0, a
+    jr nz, .smCave
+    ld hl, IntSuperTown
+    jr .smWrite
+.smCave:
+    ld hl, IntSuperCave
+.smWrite:
+    add hl, bc ; HL = &super_tl[sm]
+    ; Write TL -> [DE]
+    ld a, [hl]
+    push hl
+    ld h, d
+    ld l, e
+    call WriteWRAM2HL
+    pop hl
+    ; Write TR -> [DE + 1]
+    ld bc, 64
+    add hl, bc
+    ld a, [hl]
+    push hl
+    ld h, d
+    ld l, e
+    inc hl
+    call WriteWRAM2HL
+    pop hl
+    ; Write BL -> [DE + 32]
+    ld bc, 64
+    add hl, bc
+    ld a, [hl]
+    push hl
+    ld h, d
+    ld l, e
+    ld bc, 32
+    add hl, bc
+    call WriteWRAM2HL
+    pop hl
+    ; Write BR -> [DE + 33]
+    ld bc, 64
+    add hl, bc
+    ld a, [hl]
+    ld h, d
+    ld l, e
+    ld bc, 33
+    add hl, bc
+    call WriteWRAM2HL
+
+    ld a, [wIntExpIdx]
+    inc a
+    ld [wIntExpIdx], a
+    jp nz, .loop
+    ret
+
+; ---------------------------------------------------------------------------
+; TagSpecialTiles32x32 - exact NES Bank 0 $9DDB scan over $D000-$D3FF
+; Assigns unique tile IDs ($40..$7E) to $39..$3F and writes hdr[7+hidx] to prop1!
+; ---------------------------------------------------------------------------
+TagSpecialTiles32x32:
+    ld a, $80
+    ld [wIntTagCnt + 0], a ; $39 chests -> $40..$4F
+    ld a, $A0
+    ld [wIntTagCnt + 1], a ; $3A doors  -> $50..$57
+    ld a, $B0
+    ld [wIntTagCnt + 2], a ; $3B doors2 -> $58..$5F
+    ld a, $C0
+    ld [wIntTagCnt + 3], a ; $3C stairs -> $60..$67
+    ld a, $D0
+    ld [wIntTagCnt + 4], a ; $3D stairs -> $68..$6F
+    ld a, $E0
+    ld [wIntTagCnt + 5], a ; $3E stairs -> $70..$77
+    ld a, $F0
+    ld [wIntTagCnt + 6], a ; $3F stairs -> $78..$7F
+    xor a
+    ld [wIntTagHIdx], a
+
+    ld hl, $D000
+.scan:
+    call ReadWRAM2HL
+    cp $39
+    jr c, .next
+    cp $40
+    jr nc, .next
+
+    ; Special tile ($39..$3F) found!
+    sub $39
+    ld c, a ; kind = 0..6
+
+    ; Read next header warp byte: dest = WRAM2[$D607 + wIntTagHIdx]
+    push hl
+    ld a, [wIntTagHIdx]
+    ld b, a
+    inc a
+    ld [wIntTagHIdx], a
+    ld a, $07
+    add b
+    ld l, a
+    ld h, $D6
+    call ReadWRAM2HL
+    ld d, a ; D = dest map ID
+
+    ; Fetch & advance counter for this kind (by 2)
+    ld hl, wIntTagCnt
+    ld a, l
+    add c
+    ld l, a
+    jr nc, .cNc
+    inc h
+.cNc:
+    ld e, [hl] ; E = prop byte index ($80, $A0, ...)
+    ld a, e
+    add 2
+    ld [hl], a
+
+    ; Write dest into WRAM2[$D500 + E + 1] (prop1 of tagged tile!)
+    ld a, e
+    inc a
+    ld l, a
+    ld h, $D5
+    ld a, d
+    call WriteWRAM2HL
+
+    ; New tile ID = E >> 1; write back to WRAM2[grid HL]
+    pop hl
+    ld a, e
+    srl a
+    call WriteWRAM2HL
+
+.next:
+    inc hl
+    ld a, h
+    cp $D4
+    jr nz, .scan
+    ret
+
+; ---------------------------------------------------------------------------
+; LoadNESInteriorPalettes - builds BGPAL 0..4 from real NES Bank 0 $8E00/$8E80/$8F00
+; ---------------------------------------------------------------------------
+LoadNESInteriorPalettes:
+    ; Copy BGPAL 0 (FF2 Blue Window) -> wIntPalBuf[0..7]
+    ld hl, IntWinPal0
+    ld de, wIntPalBuf
+    ld bc, 8
+    call MemCopy
+
+    ; Build BGPAL 1..3 from hdr[1..3] (WRAM2 $D601..$D603)
+    ld b, 0 ; pal index 0..2
+    ld de, wIntPalBuf + 8
+.palLp:
+    push bc
+    ; Color 0 = black ($0000)
+    xor a
+    ld [de], a
+    inc de
+    ld [de], a
+    inc de
+
+    ; Read palette idx from WRAM2[$D601 + B]
+    ld a, b
+    inc a
+    ld l, a
+    ld h, $D6
+    call ReadWRAM2HL
+    and $7F
+    ld [wIntTmpPalIdx], a
+
+    ; Color 1 = NesPalRGB555[IntPalC1[idx]]
+    ld hl, IntPalC1
+    call .appendNesColor
+    ; Color 2 = NesPalRGB555[IntPalC2[idx]]
+    ld hl, IntPalC2
+    call .appendNesColor
+    ; Color 3 = NesPalRGB555[IntPalC3[idx]]
+    ld hl, IntPalC3
+    call .appendNesColor
+
+    pop bc
+    inc b
+    ld a, b
+    cp 3
+    jr nz, .palLp
+
+    ; Copy BGPAL 4 (Fixed NES BG Pal 3) -> wIntPalBuf[32..39]
+    ld hl, IntFixedPal4
+    ld de, wIntPalBuf + 32
+    ld bc, 8
+    call MemCopy
+
+    ; Upload all 5 BG palettes (40 bytes) to CGB hardware
+    ld hl, wIntPalBuf
+    ld b, 40
+    xor a
+    jp LoadBGPalettes
+
+.appendNesColor:
+    ld a, [wIntTmpPalIdx]
+    add l
+    ld l, a
+    jr nc, .acNc1
+    inc h
+.acNc1:
+    ld a, [hl] ; NES color index 0..63
+    add a      ; *2 bytes per RGB555
+    ld hl, NesPalRGB555
+    add l
+    ld l, a
+    jr nc, .acNc2
+    inc h
+.acNc2:
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    ld a, [hl]
+    ld [de], a
+    inc de
+    ret
+
+; ---------------------------------------------------------------------------
+; LoadNESInteriorCHR - runtime exact NES Bank 15 $E528 4-slice compositor
+; ---------------------------------------------------------------------------
+LoadNESInteriorCHR:
+    ; VRAM Bank 0: Menu Font ($8000)
+    xor a
+    ldh [rVBK], a
+    ld a, BANK(MenuFontTiles)
+    ld hl, MenuFontTiles
+    ld de, _VRAM8000
+    ld bc, MenuFontTilesEnd - MenuFontTiles
+    call CopyFromBankToVRAM
+
+    ; Slice 1 (2 tiles = $0020 B -> $8800): Bank 17 $4000 + $1EC0 + (wIntWFlags & $E0)
+    ld a, [wIntWFlags]
+    and $E0
+    ld l, a
+    ld h, 0
+    ld de, $4000 + $1EC0
+    add hl, de
+    ld a, BANK(NESInteriorBank3CHR)
+    ld de, _VRAM8800
+    ld bc, $0020
+    call CopyFromBankToVRAM
+
+    ; Slice 2 (36 tiles = $0240 B -> $8820): Bank 17 $4000 + ($0240 if tflags&1 else 0)
+    ld a, [wIntTFlags]
+    bit 0, a
+    ld hl, $4000
+    jr z, .s2Town
+    ld hl, $4000 + $0240
+.s2Town:
+    ld a, BANK(NESInteriorBank3CHR)
+    ld de, _VRAM8800 + $0020
+    ld bc, $0240
+    call CopyFromBankToVRAM
+
+    ; Slice 3 (12 tiles = $00C0 B -> $8A60): Bank 17 $4480 + IntChrS3Tbl[(tflags>>1)&$0F]*16
+    ld a, [wIntTFlags]
+    srl a
+    and $0F
+    ld hl, IntChrS3Tbl
+    add l
+    ld l, a
+    jr nc, .s3Nc
+    inc h
+.s3Nc:
+    ld l, [hl]
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl ; *16
+    ld de, $4000 + $0480
+    add hl, de
+    ld a, BANK(NESInteriorBank3CHR)
+    ld de, _VRAM8800 + $0260
+    ld bc, $00C0
+    call CopyFromBankToVRAM
+
+    ; Slice 4 (60 tiles = $03C0 B -> $8B20): Bank 17 $4C00 + IntChrS4Tbl[(tflags>>5)&7]*16
+    ld a, [wIntTFlags]
+    rlca
+    rlca
+    rlca
+    and $07
+    ld hl, IntChrS4Tbl
+    add l
+    ld l, a
+    jr nc, .s4Nc
+    inc h
+.s4Nc:
+    ld l, [hl]
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl ; *16
+    ld de, $4000 + $0C00
+    add hl, de
+    ld a, BANK(NESInteriorBank3CHR)
+    ld de, _VRAM8800 + $0320
+    ld bc, $03C0
+    call CopyFromBankToVRAM
+
+    ; VRAM Bank 1: Firion walking sprite ($00..$0F)
+    ld a, 1
+    ldh [rVBK], a
+    ld a, BANK(FirionOwTiles)
+    ld hl, FirionOwTiles
+    ld de, _VRAM8000
+    ld bc, FirionOwTilesEnd - FirionOwTiles
+    call CopyFromBankToVRAM
+    xor a
+    ldh [rVBK], a
+    ret
+
+; ---------------------------------------------------------------------------
+; ComputeInteriorCamera - clamps camera to [0..22] x [0..23] around (wIntX, wIntY)
+; ---------------------------------------------------------------------------
+ComputeInteriorCamera:
+    ld a, [wIntX]
+    cp 4
+    jr nc, .cxMinOk
+    xor a
+    jr .cxSet
+.cxMinOk:
+    sub 4
+    cp 23
+    jr c, .cxSet
+    ld a, 22
+.cxSet:
+    ld [wIntCamX], a
+
+    ld a, [wIntY]
+    cp 4
+    jr nc, .cyMinOk
+    xor a
+    jr .cySet
+.cyMinOk:
+    sub 4
+    cp 24
+    jr c, .cySet
+    ld a, 23
+.cySet:
+    ld [wIntCamY], a
+    ret
+
+; ---------------------------------------------------------------------------
+; RenderInteriorViewport - renders 12x11 metatiles around (wIntCamX, wIntCamY)
+; LCD is OFF during InteriorInit so direct VRAM writes are 100% safe.
+; ---------------------------------------------------------------------------
+RenderInteriorViewport:
+    ld a, [wIntCamY]
+    ld [wIntDrawY], a
+    ld b, 11 ; 11 rows (covers 9 visible + 2 margin)
+.rowLp:
+    push bc
+    ld a, [wIntDrawY]
+    cp 32
+    jr nc, .skipRow
+    ld a, [wIntCamX]
+    ld [wIntDrawX], a
+    ld c, 12 ; 12 cols (covers 10 visible + 2 margin)
+.colLp:
+    push bc
+    ld a, [wIntDrawX]
+    cp 32
+    jr nc, .skipCol
+    call DrawInteriorMetatileDirect
+.skipCol:
+    ld a, [wIntDrawX]
+    inc a
+    ld [wIntDrawX], a
+    pop bc
+    dec c
+    jr nz, .colLp
+.skipRow:
+    ld a, [wIntDrawY]
+    inc a
+    ld [wIntDrawY], a
+    pop bc
+    dec b
+    jr nz, .rowLp
+    ret
+
+; Draws metatile at (wIntDrawX, wIntDrawY) directly to _SCRN0 at ((x&15)*2, (y&15)*2)
+DrawInteriorMetatileDirect:
+    ; Read metatile ID from WRAM2 $D000 + y*32 + x
+    ld a, [wIntDrawY]
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl ; y * 32
+    ld a, [wIntDrawX]
+    add l
+    ld l, a
+    ld a, h
+    add $D0
+    ld h, a
+    call ReadWRAM2HL
+    and $7F
+    ld [wIntTmpMeta], a
+
+    ; Compute _SCRN0 addr DE = $9800 + ((y & 15) * 64) + ((x & 15) * 2)
+    ld a, [wIntDrawY]
+    and $0F
+    ld d, a
+    srl d
+    srl d
+    ld a, d
+    add $98
+    ld d, a
+    ld a, [wIntDrawY]
+    and $03
+    rrca
+    rrca
+    ld e, a
+    ld a, [wIntDrawX]
+    and $0F
+    add a
+    or e
+    ld e, a
+
+    ; Read TL, TR, BL, BR from WRAM2 $D700/$D780/$D800/$D880 and write to VBK 0
+    xor a
+    ldh [rVBK], a
+    ld a, [wIntTmpMeta]
+    ld l, a
+    ld h, $D7
+    call ReadWRAM2HL
+    ld [de], a ; TL
+
+    ld a, [wIntTmpMeta]
+    add $80
+    ld l, a
+    ld h, $D7
+    call ReadWRAM2HL
+    inc de
+    ld [de], a ; TR
+
+    ld a, [wIntTmpMeta]
+    ld l, a
+    ld h, $D8
+    call ReadWRAM2HL
+    ld hl, 31
+    add hl, de
+    ld d, h
+    ld e, l
+    ld [de], a ; BL
+
+    ld a, [wIntTmpMeta]
+    add $80
+    ld l, a
+    ld h, $D8
+    call ReadWRAM2HL
+    inc de
+    ld [de], a ; BR
+
+    ; Rewind DE to TL (-33) and write CGB attr from WRAM2[$D610 + meta] to VBK 1
+    ld hl, -33
+    add hl, de
+    ld d, h
+    ld e, l
+    ld a, [wIntTmpMeta]
+    add $10
+    ld l, a
+    ld h, $D6
+    call ReadWRAM2HL
+    ld b, a
+    ld a, 1
+    ldh [rVBK], a
+    ld a, b
+    ld [de], a
+    inc de
+    ld [de], a
+    ld hl, 31
+    add hl, de
+    ld [hl+], a
+    ld [hl], a
+    xor a
+    ldh [rVBK], a
+    ret
+
+; ---------------------------------------------------------------------------
+; QueueInteriorStrip - queues 1 row (C=0) or 1 col (C=1) into wStripQueue
+; ---------------------------------------------------------------------------
+QueueInteriorCol:
+    ; Input: A = map column X (0..31)
+    cp 32
+    ret nc
+    ld [wIntDrawX], a
+    ld a, [wIntCamY]
+    ld [wIntDrawY], a
+    ld de, wStripQueue
+    xor a
+    ld [wStripCount], a
+    ld b, 10 ; 10 metatiles tall
+.lp:
+    push bc
+    ld a, [wIntDrawY]
+    cp 32
+    jr nc, .skip
+    call AppendInteriorStripEntry
+.skip:
+    ld a, [wIntDrawY]
+    inc a
+    ld [wIntDrawY], a
+    pop bc
+    dec b
+    jr nz, .lp
+    ret
+
+QueueInteriorRow:
+    ; Input: A = map row Y (0..31)
+    cp 32
+    ret nc
+    ld [wIntDrawY], a
+    ld a, [wIntCamX]
+    ld [wIntDrawX], a
+    ld de, wStripQueue
+    xor a
+    ld [wStripCount], a
+    ld b, 11 ; 11 metatiles wide
+.lp:
+    push bc
+    ld a, [wIntDrawX]
+    cp 32
+    jr nc, .skip
+    call AppendInteriorStripEntry
+.skip:
+    ld a, [wIntDrawX]
+    inc a
+    ld [wIntDrawX], a
+    pop bc
+    dec b
+    jr nz, .lp
+    ret
+
+; Appends 7-byte strip entry at [DE] for (wIntDrawX, wIntDrawY), advances DE & wStripCount
+AppendInteriorStripEntry:
+    ; Read metatile ID from WRAM2 $D000 + y*32 + x
+    ld a, [wIntDrawY]
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, [wIntDrawX]
+    add l
+    ld l, a
+    ld a, h
+    add $D0
+    ld h, a
+    call ReadWRAM2HL
+    and $7F
+    ld [wIntTmpMeta], a
+
+    ; Compute _SCRN0 addr BC = $9800 + ((y&15)*64) + ((x&15)*2)
+    ld a, [wIntDrawY]
+    and $0F
+    ld b, a
+    srl b
+    srl b
+    ld a, b
+    add $98
+    ld b, a
+    ld a, [wIntDrawY]
+    and $03
+    rrca
+    rrca
+    ld c, a
+    ld a, [wIntDrawX]
+    and $0F
+    add a
+    or c
+    ld c, a
+
+    ; Write little-endian VRAM addr
+    ld a, c
+    ld [de], a
+    inc de
+    ld a, b
+    ld [de], a
+    inc de
+
+    ; TL, TR, BL, BR
+    ld a, [wIntTmpMeta]
+    ld l, a
+    ld h, $D7
+    call ReadWRAM2HL
+    ld [de], a
+    inc de
+
+    ld a, [wIntTmpMeta]
+    add $80
+    ld l, a
+    ld h, $D7
+    call ReadWRAM2HL
+    ld [de], a
+    inc de
+
+    ld a, [wIntTmpMeta]
+    ld l, a
+    ld h, $D8
+    call ReadWRAM2HL
+    ld [de], a
+    inc de
+
+    ld a, [wIntTmpMeta]
+    add $80
+    ld l, a
+    ld h, $D8
+    call ReadWRAM2HL
+    ld [de], a
+    inc de
+
+    ; CGB attr
+    ld a, [wIntTmpMeta]
+    add $10
+    ld l, a
+    ld h, $D6
+    call ReadWRAM2HL
+    ld [de], a
+    inc de
+
+    ld a, [wStripCount]
+    inc a
+    ld [wStripCount], a
+    ret
+
+; ---------------------------------------------------------------------------
+; InteriorUpdate - smooth 32x32 walking + authentic Bank 0 $8B00 collision & warps
+; ---------------------------------------------------------------------------
+InteriorUpdate::
+    ld a, [wStepTimer]
+    or a
+    jp z, .checkInput
+
+    dec a
+    ld [wStepTimer], a
+    or a
+    jr nz, .midStep
+
+    ; Finish step: commit new (wIntX, wIntY) & stream newly entered camera edge
+    ld a, [wIntCamX]
+    ld [wIntOldCamX], a
+    ld a, [wIntCamY]
+    ld [wIntOldCamY], a
+
+    ld a, [wStepDX]
+    ld b, a
+    ld a, [wIntX]
+    add b
+    ld [wIntX], a
+
+    ld a, [wStepDY]
+    ld b, a
+    ld a, [wIntY]
+    add b
+    ld [wIntY], a
+
+    xor a
+    ld [wStepDX], a
+    ld [wStepDY], a
+
+    call ComputeInteriorCamera
+
+    ; Stream new edge column or row if camera moved
+    ld a, [wIntCamX]
+    ld b, a
+    ld a, [wIntOldCamX]
+    cp b
+    jr z, .chkCamY
+    jr c, .camRight
+    ; Camera moved left -> stream wIntCamX
+    ld a, b
+    call QueueInteriorCol
+    jr .camDone
+.camRight:
+    ; Camera moved right -> stream wIntCamX + 10
+    ld a, b
+    add 10
+    call QueueInteriorCol
+    jr .camDone
+.chkCamY:
+    ld a, [wIntCamY]
+    ld b, a
+    ld a, [wIntOldCamY]
+    cp b
+    jr z, .camDone
+    jr c, .camDown
+    ; Camera moved up -> stream wIntCamY
+    ld a, b
+    call QueueInteriorRow
+    jr .camDone
+.camDown:
+    ; Camera moved down -> stream wIntCamY + 9
+    ld a, b
+    add 9
+    call QueueInteriorRow
+.camDone:
+    ld a, [wIntCamX]
+    swap a
+    and $F0
+    ld [wScrollX], a
+    ld a, [wIntCamY]
+    swap a
+    and $F0
+    ld [wScrollY], a
+    jp UpdateInteriorSprite
+
+.midStep:
+    ; Smoothly interpolate scroll & sprite during the 8-frame step
+    call UpdateInteriorScrollAndSpriteMidStep
+    ret
+
+.checkInput:
+    ld a, [wJoypadHeld]
+    bit 6, a ; Up
+    jr nz, .tryUp
+    bit 7, a ; Down
+    jr nz, .tryDown
+    bit 5, a ; Left
+    jr nz, .tryLeft
+    bit 4, a ; Right
+    jr nz, .tryRight
+    jp UpdateInteriorSprite
+
+.tryUp:
+    ld a, DIR_UP
+    ld [wPlayerDir], a
+    ld b, 0
+    ld c, -1
+    jr .tryMove
+.tryDown:
+    ld a, DIR_DOWN
+    ld [wPlayerDir], a
+    ld b, 0
+    ld c, 1
+    jr .tryMove
+.tryLeft:
+    ld a, DIR_LEFT
+    ld [wPlayerDir], a
+    ld b, -1
+    ld c, 0
+    jr .tryMove
+.tryRight:
+    ld a, DIR_RIGHT
+    ld [wPlayerDir], a
+    ld b, 1
+    ld c, 0
+
+.tryMove:
+    ; Compute target (D = X + B, E = Y + C)
+    ld a, [wIntX]
+    add b
+    cp 32
+    jp nc, UpdateInteriorSprite ; out of bounds -> blocked
+    ld d, a
+
+    ld a, [wIntY]
+    add c
+    cp 32
+    jp nc, UpdateInteriorSprite ; out of bounds -> blocked
+    ld e, a
+
+    ; Look up target metatile in WRAM2 $D000 + E*32 + D
+    push bc
+    ld l, e
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl ; E * 32
+    ld a, l
+    add d
+    ld l, a
+    ld a, h
+    add $D0
+    ld h, a
+    call ReadWRAM2HL
+    and $7F
+
+    ; Read prop0 = WRAM2[$D500 + tile*2], prop1 = WRAM2[$D501 + tile*2]
+    add a
+    ld l, a
+    ld h, $D5
+    call ReadWRAM2HL
+    ld d, a ; D = prop0
+    inc hl
+    call ReadWRAM2HL
+    ld e, a ; E = prop1
+    pop bc
+
+    ; Case 1: prop0 == $C0 -> Exit to Overworld at (OwExitX[prop1], OwExitY[prop1])!
+    ld a, d
+    cp $C0
+    jr z, .doExitToOverworld
+
+    ; Case 2: (prop0 & $A0) != 0 -> Door ($21/$31) or Stair ($81) Warp to map prop1!
+    and $A0
+    jr nz, .doInteriorWarp
+
+    ; Case 3: (prop0 & $41) != 0 -> Solid Wall/Tree/Building ($01), Chest ($11), or Water ($40/$46)
+    ld a, d
+    and $41
+    jp nz, UpdateInteriorSprite ; BLOCKED!
+
+    ; Case 4: Walkable! Start smooth 8-frame step
+    ld a, b
+    ld [wStepDX], a
+    ld a, c
+    ld [wStepDY], a
+    ld a, 8
+    ld [wStepTimer], a
+    ret
+
+.doExitToOverworld:
+    ; Look up authentic NES Overworld exit coordinates from Bank 0 $B4C0/$B4E0
+    ld a, e
+    and $1F
+    ld c, a
+    ld b, 0
+    ld hl, OwExitX
+    add hl, bc
+    ld a, [hl]
+    ld [wReturnX], a
+    ld hl, OwExitY
+    add hl, bc
+    ld a, [hl]
+    ld [wReturnY], a
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    ld a, 1
+    ld [wOwNeedInit], a
+    ld a, STATE_OVERWORLD
+    ld [wGameState], a
+    ret
+
+.doInteriorWarp:
+    ; Destination Map ID = E (prop1)
+    ; Destination Spawn X = IntMapB0[dest] & $1F, Spawn Y = IntMapB1[dest]
+    ld a, e
+    ld [wIntMapId], a
+    ld c, a
+    ld b, 0
+    ld hl, IntMapB0
+    add hl, bc
+    ld a, [hl]
+    and $1F
+    ld [wIntX], a
+    ld hl, IntMapB1
+    add hl, bc
+    ld a, [hl]
+    ld [wIntY], a
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    ld a, 1
+    ld [wIntNeedInit], a
+    ret
+
+; ---------------------------------------------------------------------------
+; UpdateInteriorScrollAndSpriteMidStep - smooth 2px/frame step interpolation
+; ---------------------------------------------------------------------------
+UpdateInteriorScrollAndSpriteMidStep:
+    ; Progress pixels = (8 - wStepTimer) * 2
+    ld a, [wStepTimer]
+    ld b, a
+    ld a, 8
+    sub b
+    add a
+    ld c, a ; C = 2..14 px moved
+
+    ; Check if camera will move on X (i.e. target camX != current camX)
+    ld a, [wIntCamX]
+    swap a
+    and $F0
+    ld d, a ; base SCX
+    ld a, [wStepDX]
+    or a
+    jr z, .noCamDX
+    ld a, [wIntX]
+    ld b, a
+    ld a, [wStepDX]
+    add b ; target X
+    cp 4
+    jr c, .noCamDX
+    cp 27
+    jr nc, .noCamDX
+    ; Check if current X was also in scrolling zone or entering it
+    ld a, [wStepDX]
+    bit 7, a
+    jr nz, .scxSub
+    ld a, d
+    add c
+    ld d, a
+    jr .noCamDX
+.scxSub:
+    ld a, d
+    sub c
+    ld d, a
+.noCamDX:
+    ld a, d
+    ld [wScrollX], a
+
+    ; Same for Y
+    ld a, [wIntCamY]
+    swap a
+    and $F0
+    ld e, a ; base SCY
+    ld a, [wStepDY]
+    or a
+    jr z, .noCamDY
+    ld a, [wIntY]
+    ld b, a
+    ld a, [wStepDY]
+    add b ; target Y
+    cp 4
+    jr c, .noCamDY
+    cp 28
+    jr nc, .noCamDY
+    ld a, [wStepDY]
+    bit 7, a
+    jr nz, .scySub
+    ld a, e
+    add c
+    ld e, a
+    jr .noCamDY
+.scySub:
+    ld a, e
+    sub c
+    ld e, a
+.noCamDY:
+    ld a, e
+    ld [wScrollY], a
+
+    ; Compute sprite screen pos = ((wIntX*16 + dx*c) - wScrollX) + 8
+    ld a, [wIntX]
+    swap a
+    and $F0
+    ld b, a
+    ld a, [wStepDX]
+    or a
+    jr z, .sprXDone
+    bit 7, a
+    jr nz, .sprXSub
+    ld a, b
+    add c
+    ld b, a
+    jr .sprXDone
+.sprXSub:
+    ld a, b
+    sub c
+    ld b, a
+.sprXDone:
+    ld a, [wScrollX]
+    ld d, a
+    ld a, b
+    sub d
+    add 8
+    ld d, a ; D = screen X
+
+    ld a, [wIntY]
+    swap a
+    and $F0
+    ld b, a
+    ld a, [wStepDY]
+    or a
+    jr z, .sprYDone
+    bit 7, a
+    jr nz, .sprYSub
+    ld a, b
+    add c
+    ld b, a
+    jr .sprYDone
+.sprYSub:
+    ld a, b
+    sub c
+    ld b, a
+.sprYDone:
+    ld a, [wScrollY]
+    ld e, a
+    ld a, b
+    sub e
+    add 16
+    ld e, a ; E = screen Y
+    jp WriteFirionOAMAtDE
+
+; ---------------------------------------------------------------------------
+; UpdateInteriorSprite - places Firion 16x16 OAM sprite at grid (wIntX, wIntY)
+; ---------------------------------------------------------------------------
+UpdateInteriorSprite:
+    ld a, [wIntX]
+    ld b, a
+    ld a, [wIntCamX]
+    ld c, a
+    ld a, b
+    sub c
+    swap a
+    and $F0
+    add 8
+    ld d, a
+
+    ld a, [wIntY]
+    ld b, a
+    ld a, [wIntCamY]
+    ld c, a
+    ld a, b
+    sub c
+    swap a
+    and $F0
+    add 16
+    ld e, a
+
+WriteFirionOAMAtDE:
+    ld a, [wPlayerDir]
+    cp DIR_DOWN
+    jr z, .dirDown
+    cp DIR_UP
+    jr z, .dirUp
+    cp DIR_LEFT
+    jr z, .dirLeft
+    ld a, 8
+    ld c, OAMF_BANK1 | OAMF_XFLIP
+    jr .drawOAM
+.dirDown:
+    xor a
+    ld c, OAMF_BANK1
+    jr .drawOAM
+.dirUp:
+    ld a, 4
+    ld c, OAMF_BANK1
+    jr .drawOAM
+.dirLeft:
+    ld a, 8
+    ld c, OAMF_BANK1
+
+.drawOAM:
+    ld b, a
+    ld hl, wOAMBuffer
+    bit 5, c
+    jr nz, .flipped
+
+    ld a, e
+    ld [hl+], a
+    ld a, d
+    ld [hl+], a
+    ld a, b
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, e
+    ld [hl+], a
+    ld a, d
+    add 8
+    ld [hl+], a
+    ld a, b
+    inc a
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, e
+    add 8
+    ld [hl+], a
+    ld a, d
+    ld [hl+], a
+    ld a, b
+    add 2
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, e
+    add 8
+    ld [hl+], a
+    ld a, d
+    add 8
+    ld [hl+], a
+    ld a, b
+    add 3
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+    ret
+
+.flipped:
+    ld a, e
+    ld [hl+], a
+    ld a, d
+    ld [hl+], a
+    ld a, b
+    inc a
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, e
+    ld [hl+], a
+    ld a, d
+    add 8
+    ld [hl+], a
+    ld a, b
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, e
+    add 8
+    ld [hl+], a
+    ld a, d
+    ld [hl+], a
+    ld a, b
+    add 3
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, e
+    add 8
+    ld [hl+], a
+    ld a, d
+    add 8
+    ld [hl+], a
+    ld a, b
+    add 2
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+    ret
+
+; ---------------------------------------------------------------------------
+; Authentic NES Bank 0 Interior Tables (Extracted 1:1 from Source ROM)
+; ---------------------------------------------------------------------------
+IntHeaders::    INCBIN "int_headers.bin"     ; 2,048 B ($A000: 128 x 16 B)
+IntMapB0::      INCBIN "int_map_b0.bin"      ; 256 B ($B000: wflags + spawnX)
+IntMapB1::      INCBIN "int_map_b1.bin"      ; 256 B ($B100: spawnY)
+IntMapB2::      INCBIN "int_map_b2.bin"      ; 256 B ($B200: room_byte)
+IntMapB3::      INCBIN "int_map_b3.bin"      ; 256 B ($B300: tflags)
+
+OwEntX::        INCBIN "ow_ent_x.bin"        ; 32 B ($B400)
+OwEntY::        INCBIN "ow_ent_y.bin"        ; 32 B ($B440)
+OwEntMap::      INCBIN "ow_ent_map.bin"      ; 32 B ($B480)
+OwExitX::       INCBIN "ow_exit_x.bin"       ; 32 B ($B4C0)
+OwExitY::       INCBIN "ow_exit_y.bin"       ; 32 B ($B4E0)
+
+IntMetaTown::   INCBIN "int_meta_town.bin"   ; 256 B ($8400)
+IntMetaCave::   INCBIN "int_meta_cave.bin"   ; 256 B ($8500)
+IntMetaHi::     INCBIN "int_meta_hi.bin"     ; 256 B ($8600)
+IntSuperTown::  INCBIN "int_super_town.bin"  ; 256 B ($8700)
+IntSuperCave::  INCBIN "int_super_cave.bin"  ; 256 B ($8800)
+IntSuperHi::    INCBIN "int_super_hi.bin"    ; 256 B ($8900)
+IntAttrTown::   INCBIN "int_attr_town.bin"   ; 64 B  ($8A00)
+IntAttrCave::   INCBIN "int_attr_cave.bin"   ; 64 B  ($8A40)
+IntAttrHi::     INCBIN "int_attr_hi.bin"     ; 64 B  ($8A80)
+IntWaterAttr::  INCBIN "int_water_attr.bin"  ; 8 B   ($83C2)
+IntProps::      INCBIN "int_props.bin"       ; 256 B ($8B00)
+
+NesPalRGB555::  INCBIN "nes_pal_rgb555.bin"  ; 128 B (64 NES colors -> RGB555)
+IntPalC1::      INCBIN "int_pal_c1.bin"      ; 128 B ($8E00)
+IntPalC2::      INCBIN "int_pal_c2.bin"      ; 128 B ($8E80)
+IntPalC3::      INCBIN "int_pal_c3.bin"      ; 128 B ($8F00)
+
+IntChrS3Tbl::   INCBIN "int_chr_s3_tbl.bin"  ; 16 B  (Bank 15 $E5F8)
+IntChrS4Tbl::   INCBIN "int_chr_s4_tbl.bin"  ; 8 B   (Bank 15 $E602)
+
+SECTION "NESInteriorWRAMScratch", WRAM0
+wIntTmpMeta:    db
+wIntTmpSM:      db
+wIntExpIdx:     db
+wIntTagHIdx:    db
+wIntTagCnt:     ds 7
+wIntTmpPalIdx:  db
+wIntPalBuf:     ds 40
+wIntDrawX:      db
+wIntDrawY:      db
+wIntOldCamX:    db
+wIntOldCamY:    db

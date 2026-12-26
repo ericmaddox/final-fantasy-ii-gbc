@@ -318,7 +318,79 @@ def main():
     party_spr.extend(make_cursor_tile()) # tile $10
     open(os.path.join(OUT_DIR, "party_battle.2bpp"), "wb").write(party_spr)
 
-    print(f"Extracted M0-M8a assets to {OUT_DIR} successfully.")
+    # --- P1: All 160 Real NES Interior Maps, Headers, 32x32 Tables, Palettes & Bank 3 CHR ---
+    b0 = prg[0x0000:0x4000]
+    b3 = prg[3 * 0x4000 : 4 * 0x4000]
+    b4 = prg[4 * 0x4000 : 5 * 0x4000]
+    b5 = prg[5 * 0x4000 : 6 * 0x4000]
+    b15 = prg[15 * 0x4000 :]
+
+    # Raw RLE-compressed NES interior banks (96 rooms in Bank 4 + 64 rooms in Bank 5)
+    open(os.path.join(OUT_DIR, "interior_bank4.bin"), "wb").write(b4)
+    open(os.path.join(OUT_DIR, "interior_bank5.bin"), "wb").write(b5)
+
+    # Full NES Bank 3 Interior CHR (1,024 tiles = 16,384 B) converted to GBC 2BPP for runtime $E528 compositing
+    open(os.path.join(OUT_DIR, "int_bank3_chr.2bpp"), "wb").write(extract_tiles(prg, 3 * 0x4000, 1024))
+    # Bank 15 $E5F8 (Slice 3 offsets, 16 bytes) and $E602 (Slice 4 offsets, 8 bytes)
+    open(os.path.join(OUT_DIR, "int_chr_s3_tbl.bin"), "wb").write(b15[0x25F8:0x2608])
+    open(os.path.join(OUT_DIR, "int_chr_s4_tbl.bin"), "wb").write(b15[0x2602:0x260A])
+
+    # Bank 0 $A000: 128 x 16-byte Interior Map Headers (2,048 B)
+    open(os.path.join(OUT_DIR, "int_headers.bin"), "wb").write(b0[0x2000:0x2800])
+
+    # Bank 0 $B000..$B3FF: per-map flags, spawn coords, room indices, tileset flags (256 B each)
+    open(os.path.join(OUT_DIR, "int_map_b0.bin"), "wb").write(b0[0x3000:0x3100])
+    open(os.path.join(OUT_DIR, "int_map_b1.bin"), "wb").write(b0[0x3100:0x3200])
+    open(os.path.join(OUT_DIR, "int_map_b2.bin"), "wb").write(b0[0x3200:0x3300])
+    open(os.path.join(OUT_DIR, "int_map_b3.bin"), "wb").write(b0[0x3300:0x3400])
+
+    # Bank 0 $B400..$B4FF: Overworld entrance -> interior & interior -> overworld exit tables (32 entries each)
+    open(os.path.join(OUT_DIR, "ow_ent_x.bin"), "wb").write(b0[0x3400:0x3420])
+    open(os.path.join(OUT_DIR, "ow_ent_y.bin"), "wb").write(b0[0x3440:0x3460])
+    open(os.path.join(OUT_DIR, "ow_ent_map.bin"), "wb").write(b0[0x3480:0x34A0])
+    open(os.path.join(OUT_DIR, "ow_exit_x.bin"), "wb").write(b0[0x34C0:0x34E0])
+    open(os.path.join(OUT_DIR, "ow_exit_y.bin"), "wb").write(b0[0x34E0:0x3500])
+
+    # Bank 0 $8400/$8500/$8600: Interior Metatiles (TL/TR/BL/BR, pre-offset by +$80 for VBK0 $8800-$8FFF)
+    open(os.path.join(OUT_DIR, "int_meta_town.bin"), "wb").write(bytes((b + 0x80) & 0xFF for b in b0[0x0400:0x0500]))
+    open(os.path.join(OUT_DIR, "int_meta_cave.bin"), "wb").write(bytes((b + 0x80) & 0xFF for b in b0[0x0500:0x0600]))
+    open(os.path.join(OUT_DIR, "int_meta_hi.bin"), "wb").write(bytes((b + 0x80) & 0xFF for b in b0[0x0600:0x0700]))
+
+    # Bank 0 $8700/$8800/$8900: 32x32 Super-Metatile Expansion Tables (TL/TR/BL/BR)
+    open(os.path.join(OUT_DIR, "int_super_town.bin"), "wb").write(b0[0x0700:0x0800])
+    open(os.path.join(OUT_DIR, "int_super_cave.bin"), "wb").write(b0[0x0800:0x0900])
+    open(os.path.join(OUT_DIR, "int_super_hi.bin"), "wb").write(b0[0x0900:0x0A00])
+
+    # Bank 0 $8A00/$8A40/$8A80 + $83C2: Interior Attributes (mapped 0..3 -> CGB BGPAL 1..4)
+    open(os.path.join(OUT_DIR, "int_attr_town.bin"), "wb").write(bytes((b & 0x03) + 1 for b in b0[0x0A00:0x0A40]))
+    open(os.path.join(OUT_DIR, "int_attr_cave.bin"), "wb").write(bytes((b & 0x03) + 1 for b in b0[0x0A40:0x0A80]))
+    open(os.path.join(OUT_DIR, "int_attr_hi.bin"), "wb").write(bytes((b & 0x03) + 1 for b in b0[0x0A80:0x0AC0]))
+    open(os.path.join(OUT_DIR, "int_water_attr.bin"), "wb").write(bytes((b & 0x03) + 1 for b in b0[0x03C2:0x03CA]))
+
+    # Bank 0 $8B00..$8BFF: Interior Metatile Properties (128 x 2B interleaved prop0, prop1)
+    open(os.path.join(OUT_DIR, "int_props.bin"), "wb").write(b0[0x0B00:0x0C00])
+
+    # Real NES 64-color 2C02 -> GBC RGB555 LUT + Bank 0 $8E00/$8E80/$8F00 Interior Palette Tables
+    NES_2C02_RGB = [
+        (84,84,84),(0,30,116),(8,16,144),(48,0,136),(68,0,100),(92,0,48),(84,4,0),(60,24,0),
+        (32,42,0),(8,58,0),(0,64,0),(0,60,0),(0,50,60),(0,0,0),(0,0,0),(0,0,0),
+        (152,150,152),(8,76,196),(48,50,236),(92,30,228),(136,20,176),(160,20,100),(152,34,32),(120,60,0),
+        (84,90,0),(40,114,0),(8,124,0),(0,118,40),(0,102,120),(0,0,0),(0,0,0),(0,0,0),
+        (236,238,236),(76,154,236),(120,124,236),(176,98,236),(228,84,236),(236,88,180),(236,106,100),(212,136,32),
+        (160,170,0),(116,196,0),(76,208,32),(56,204,108),(56,180,204),(60,60,60),(0,0,0),(0,0,0),
+        (236,238,236),(168,204,236),(188,188,236),(212,178,236),(236,174,236),(236,174,212),(236,180,176),(228,196,144),
+        (204,210,120),(180,222,120),(168,226,144),(152,226,180),(160,214,228),(160,162,160),(0,0,0),(0,0,0),
+    ]
+    nes_rgb555 = bytearray()
+    for r, g, b in NES_2C02_RGB:
+        c = (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10)
+        nes_rgb555.extend([c & 0xFF, (c >> 8) & 0xFF])
+    open(os.path.join(OUT_DIR, "nes_pal_rgb555.bin"), "wb").write(nes_rgb555)
+    open(os.path.join(OUT_DIR, "int_pal_c1.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0E00:0x0E80]))
+    open(os.path.join(OUT_DIR, "int_pal_c2.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0E80:0x0F00]))
+    open(os.path.join(OUT_DIR, "int_pal_c3.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0F00:0x0F80]))
+
+    print(f"Extracted M0-P1 assets (all 160 NES rooms, 32x32 tables, palettes, Bank 3 CHR) to {OUT_DIR} successfully.")
 
 
 if __name__ == "__main__":

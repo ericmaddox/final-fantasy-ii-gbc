@@ -71,6 +71,20 @@ SECTION "OverworldMapQ3", ROMX[$4000], BANK[7]
 OwMapQ3::
     INCBIN "ow_map_q3.bin"
 
+; P1: All 160 RLE-compressed NES Interior Maps (Bank 14 = NES Bank 4 [96 rooms], Bank 15 = NES Bank 5 [64 rooms])
+SECTION "NESInteriorBank4", ROMX[$4000], BANK[14]
+NESInteriorBank4::
+    INCBIN "interior_bank4.bin"
+
+SECTION "NESInteriorBank5", ROMX[$4000], BANK[15]
+NESInteriorBank5::
+    INCBIN "interior_bank5.bin"
+
+; P1: Full NES Bank 3 Interior CHR (1,024 tiles = 16 KB in Bank 17) for runtime $E528 compositing
+SECTION "NESInteriorBank3CHR", ROMX[$4000], BANK[17]
+NESInteriorBank3CHR::
+    INCBIN "int_bank3_chr.2bpp"
+
 ; Reserve Bank 31 so rgblink/rgbfix produces a 512 KB MBC3 cartridge
 SECTION "ROMSize512KBMarker", ROMX, BANK[31]
     db "FF2GBC-512K"

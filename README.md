@@ -1,4 +1,4 @@
-# Final Fantasy II (NES) — Game Boy Color Port
+# Final Fantasy II (NES) — Game Boy Color Port WORK IN PROGRESS NOT GA
 
 A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, and text directly at build time from the user-supplied NES ROM.
 

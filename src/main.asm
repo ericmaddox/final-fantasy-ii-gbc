@@ -77,6 +77,15 @@ wDungeonY::        db ; 0..15 player Y in dungeon
 wChestsOpened::    db ; bitfield of opened dungeon chests (persisted in SRAM)
 wBattleReturnState:: db ; STATE_OVERWORLD (1) or STATE_DUNGEON (7)
 wEndingNeedInit::  db ; 1 = init ending/credits on next loop
+wIntNeedInit::     db ; 1 = init real NES interior room on next loop
+wIntMapId::        db ; NES Map ID (0..127) to load into WRAM Bank 2
+wIntRoomByte::     db ; Bank0[$B200 + map_id] (bit7=Bank5, bits0..6=room idx)
+wIntX::            db ; 0..31 player X in real NES interior
+wIntY::            db ; 0..31 player Y in real NES interior
+wIntCamX::         db ; 0..22 camera top-left metatile X
+wIntCamY::         db ; 0..23 camera top-left metatile Y
+wIntWFlags::       db ; Bank0[$B000 + map_id]
+wIntTFlags::       db ; Bank0[$B300 + map_id]
 
 ; Audio Driver State (M7)
 wCurrentBGM::      db
@@ -208,11 +217,29 @@ MainLoop::
     jp z, .doDungeon
     cp STATE_ENDING
     jp z, .doEnding
+    cp STATE_INTERIOR
+    jp z, .doInterior
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doInterior:
+    ld a, [wIntNeedInit]
+    or a
+    jr z, .intUpdate
+    xor a
+    ld [wIntNeedInit], a
+    ld a, BANK(InteriorInit)
+    call SwitchROMBank
+    call InteriorInit
+    jp MainLoop
+.intUpdate:
+    ld a, BANK(InteriorUpdate)
+    call SwitchROMBank
+    call InteriorUpdate
     jp MainLoop
 
 .doEnding:
@@ -647,3 +674,124 @@ AudioTickVBlank::
     call AudioUpdateImpl
     ld a, [wAudioSavedBank]
     jp SwitchROMBank
+
+; ---------------------------------------------------------------------------
+; DecompressNESRoomToWRAM2 (Bank 0 cross-bank RLE decompressor)
+;   Input: A = room_byte (bit 7 = Bank 15 vs Bank 14, bits 0..6 = room index)
+;   Output: 256 raw super-metatile bytes in WRAM Bank 2 ($D400-$D4FF, matching NES $7400-$74FF)
+; ---------------------------------------------------------------------------
+DecompressNESRoomToWRAM2::
+    ld b, a ; save room_byte
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+
+    ; Select ROM bank: 14 (NES Bank 4) if bit 7 == 0, else 15 (NES Bank 5)
+    ld a, b
+    bit 7, a
+    ld a, 14
+    jr z, .selBank
+    ld a, 15
+.selBank:
+    call SwitchROMBank
+
+    ; Read 16-bit NES pointer from $4000 + (room_idx * 2)
+    ld a, b
+    and $7F
+    add a ; *2
+    ld l, a
+    ld h, $40
+    ld e, [hl]
+    inc hl
+    ld a, [hl]
+    sub $40 ; convert NES $80xx-$BFxx -> GBC $40xx-$7Fxx
+    ld d, a
+    ld h, d
+    ld l, e ; HL = RLE stream source in ROMX
+
+    ; Switch WRAM Bank to 2 ($D400-$D4FF) — disable IRQ so Stack ($DFFF in WRAM1) isn't touched!
+    di
+    ld a, 2
+    ldh [rSVBK], a
+    ld de, $D400
+.rleLoop:
+    ld a, [hl+]
+    cp $FF
+    jr z, .rleDone
+    bit 7, a
+    jr nz, .rleRun
+    ; Literal byte
+    ld [de], a
+    inc de
+    ld a, d
+    cp $D5
+    jr nz, .rleLoop
+    jr .rleDone
+.rleRun:
+    and $7F
+    ld b, a      ; tile value
+    ld c, [hl]   ; run count (0 = 256)
+    inc hl
+.runFill:
+    ld a, b
+    ld [de], a
+    inc de
+    ld a, d
+    cp $D5
+    jr z, .rleDone
+    dec c
+    jr nz, .runFill
+    jr .rleLoop
+
+.rleDone:
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+; ReadWRAM2HL - reads [WRAM2:HL] into A safely (preserves BC, DE, HL)
+ReadWRAM2HL::
+    push bc
+    di
+    ld a, 2
+    ldh [rSVBK], a
+    ld b, [hl]
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ld a, b
+    pop bc
+    ret
+
+; WriteWRAM2HL - writes A into [WRAM2:HL] safely (preserves A, BC, DE, HL)
+WriteWRAM2HL::
+    push bc
+    ld b, a
+    di
+    ld a, 2
+    ldh [rSVBK], a
+    ld [hl], b
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ld a, b
+    pop bc
+    ret
+
+; CopyToWRAM2 - copies BC bytes from HL (current ROMX/WRAM0) to DE (WRAM Bank 2)
+CopyToWRAM2::
+    di
+    ld a, 2
+    ldh [rSVBK], a
+.lp:
+    ld a, [hl+]
+    ld [de], a
+    inc de
+    dec bc
+    ld a, b
+    or c
+    jr nz, .lp
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ret
