@@ -90,18 +90,18 @@ P7SceneBGPal:
     RGB555 16, 20, 26
     RGB555  0,  4, 20
     RGB555 31, 31, 31
-    ; BGPAL 1: Dark Knight / Dreadnought Steel
-    RGB555  0,  0,  0
+    ; BGPAL 1: Dark Knight Steel (deep midnight-slate Color 0 matched to arena floor!)
+    RGB555  1,  2,  4
     RGB555  8,  8, 14
     RGB555 18, 18, 26
     RGB555 31, 31, 31
-    ; BGPAL 2: Dreadnought Fire / Crimson
-    RGB555  0,  0,  0
+    ; BGPAL 2: Dreadnought Fire / Crimson (deep slate Color 0 matched to Dungeon backdrop!)
+    RGB555  2,  2,  5
     RGB555 18,  2,  2
     RGB555 31, 14,  2
     RGB555 31, 30, 12
-    ; BGPAL 3: Emperor Royal Violet & Gold
-    RGB555  0,  0,  0
+    ; BGPAL 3: Emperor Royal Violet & Gold (abyssal violet Color 0 matched to Pandaemonium backdrop!)
+    RGB555  3,  0,  5
     RGB555 12,  2, 18
     RGB555 24,  8, 28
     RGB555 31, 26,  8
@@ -110,6 +110,21 @@ P7SceneBGPal:
     RGB555 14, 10,  2
     RGB555 26, 20,  4
     RGB555 31, 30, 20
+    ; BGPAL 5: P7 Dungeon/Dreadnought Backdrop (Color 0 matches BGPAL 2!)
+    RGB555  2,  2,  5
+    RGB555  6,  6, 10
+    RGB555 14, 12, 18
+    RGB555 26, 22, 14
+    ; BGPAL 6: P7 Pandaemonium/Cyclone Backdrop (Color 0 matches BGPAL 3!)
+    RGB555  3,  0,  5
+    RGB555  9,  2, 14
+    RGB555 20,  6, 24
+    RGB555 30, 24, 14
+    ; BGPAL 7: P7 Black Knights Midnight Field (Color 0 matches BGPAL 1!)
+    RGB555  1,  2,  4
+    RGB555  3,  5,  9
+    RGB555  6,  9, 14
+    RGB555 14, 18, 24
 
 ; All 9 distinct NES character OBJ palettes (Firion..Leon)
 P7PartyCharPalTable:
@@ -180,7 +195,7 @@ P7SceneInit::
     call MemClear
 
     ld hl, P7SceneBGPal
-    ld b, 40
+    ld b, 64 ; All 8 BG palettes (0-4 + 5=Dreadnought, 6=Pandaemonium, 7=Black Knights field)
     xor a
     call LoadBGPalettes
     ; Load OBJ Pal 0..2 = Firion, Maria, Guy
@@ -215,6 +230,25 @@ P7SceneInit::
     ld hl, P4EnemyChr
     ld de, _VRAM8800
     ld bc, P4EnemyChrEnd - P4EnemyChr
+    call CopyFromBankToVRAM
+    ; Load Dungeon ($D0..$DF) or Pandaemonium ($D0..$DF) backdrop based on scene
+    ld a, [wP7SceneId]
+    cp SCENE_DREAD
+    jr z, .ldBdDread
+    ld hl, P4BackdropTiles + (5 * 256) ; Pandaemonium / Final Dungeon backdrop
+    jr .ldBdGo
+.ldBdDread:
+    ld hl, P4BackdropTiles + (1 * 256) ; Dungeon / Castle archway backdrop
+.ldBdGo:
+    ld a, BANK(P4BackdropTiles)
+    ld de, _VRAM8800 + ($50 * 16) ; tiles $D0..$DF
+    ld bc, 16 * 16
+    call CopyFromBankToVRAM
+    ; Solid Color-0 terrain ground tile ($E0)
+    ld a, BANK(P4BackdropTiles)
+    ld hl, P4BackdropTiles + (6 * 256)
+    ld de, _VRAM8800 + ($60 * 16) ; tile $E0
+    ld bc, 16
     call CopyFromBankToVRAM
 
     ld a, 1
@@ -254,9 +288,11 @@ P7SceneInit::
     jr z, .scDread
     cp SCENE_CYCLONE
     jr z, .scCyclone
-    ; SCENE_EMP_FINAL (3) - Complete 4x4 Emperor sprite ($C0 = Bank 8 $20200)
+    ; SCENE_EMP_FINAL (3) - Pandaemonium 4-row horizon + seamless 4x4 Emperor ($C0)
+    ld c, 6 ; BGPAL 6 (Pandaemonium)
+    call DrawP7HorizonBackdrop
     ld b, $C0 ; Complete 4x4 Emperor sprite
-    ld c, 3   ; Emperor Violet/Gold Pal 3
+    ld c, 3   ; Emperor Violet/Gold Pal 3 (Color 0 matches BGPAL 6!)
     call DrawCenterBoss4x4
     ld hl, StrScEmp1
     ld de, _SCRN0 + 32 * 13 + 2
@@ -267,7 +303,9 @@ P7SceneInit::
     jp .turnOn
 
 .scBK:
-    ; 4 Complete 4x4 Armored Black Knights ($B0 = $1CE00) in a 2x2 formation!
+    ; 4 Complete 4x4 Armored Black Knights on seamless midnight-slate field (BGPAL 7 matches BGPAL 1!)
+    ld c, 7
+    call FillP7ArenaFloor
     ld b, $B0
     ld c, 1 ; Steel Dark Knight Pal 1
     call Draw4KnightsBG
@@ -280,8 +318,10 @@ P7SceneInit::
     jp .turnOn
 
 .scDread:
+    ld c, 5 ; BGPAL 5 (Dungeon/Dreadnought archway)
+    call DrawP7HorizonBackdrop
     ld b, $A0
-    ld c, 2 ; Crimson/Fire Pal 2
+    ld c, 2 ; Crimson/Fire Pal 2 (Color 0 matches BGPAL 5!)
     call DrawCenterBoss4x4
     ld hl, StrScDread1
     ld de, _SCRN0 + 32 * 13 + 2
@@ -292,8 +332,10 @@ P7SceneInit::
     jp .turnOn
 
 .scCyclone:
+    ld c, 6 ; BGPAL 6 (Pandaemonium/Cyclone)
+    call DrawP7HorizonBackdrop
     ld b, $C0 ; Complete 4x4 Emperor sprite ($C0 = Bank 8 $20200)
-    ld c, 3 ; Violet/Gold Pal 3
+    ld c, 3 ; Violet/Gold Pal 3 (Color 0 matches BGPAL 6!)
     call DrawCenterBoss4x4
     ld hl, StrScCyc1
     ld de, _SCRN0 + 32 * 13 + 2
@@ -354,9 +396,80 @@ Draw4KnightsBG:
     ld de, _SCRN0 + 32 * 6 + 6
     jp Blit4x4BG
 
-; Draw large centered 4x4 Boss sprite on BG (B = tile base, C = pal)
+; Fill all 12 arena rows (0..11) with seamless terrain floor $E0 using palette C
+FillP7ArenaFloor:
+    xor a
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld b, 12
+.flR:
+    ld d, 20
+    ld a, $E0
+.flC:
+    ld [hl+], a
+    dec d
+    jr nz, .flC
+    ld de, 12
+    add hl, de
+    dec b
+    jr nz, .flR
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld b, 12
+.faR:
+    ld d, 20
+    ld a, c
+.faC:
+    ld [hl+], a
+    dec d
+    jr nz, .faC
+    ld de, 12
+    add hl, de
+    dec b
+    jr nz, .faR
+    xor a
+    ldh [rVBK], a
+    ret
+
+; Draw 4-row NES scenic horizon ($D0..$DF) on rows 0..3 + seamless floor ($E0) on rows 4..11 using pal C
+DrawP7HorizonBackdrop:
+    call FillP7ArenaFloor
+    xor a
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld e, 0 ; row 0..3
+.hzR:
+    ld a, e
+    add a
+    add a
+    add $D0
+    ld b, a
+    ld d, 5
+.hzC:
+    ld a, b
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    dec d
+    jr nz, .hzC
+    push de
+    ld de, 12
+    add hl, de
+    pop de
+    inc e
+    ld a, e
+    cp 4
+    jr nz, .hzR
+    ret
+
+; Draw large centered 4x4 Boss sprite on BG (B = tile base, C = pal) on rows 5..8 below horizon!
 DrawCenterBoss4x4:
-    ld de, _SCRN0 + 32 * 3 + 5
+    ld de, _SCRN0 + 32 * 5 + 5
 Blit4x4BG:
     push bc
     ld a, 0
@@ -403,7 +516,7 @@ Blit4x4BG:
 DrawP7PartyOAM:
     ld hl, wOAMBuffer
     ld c, 0
-    ld e, 24
+    ld e, 44 ; Stand cleanly on arena ground below 4-row horizon (Y=44,60,76,92)
 .lp:
     ld a, c
     cp 3
@@ -460,7 +573,7 @@ DrawP7PartyOAM:
     or c
     ld [hl+], a
     ld a, e
-    add 18
+    add 16
     ld e, a
     inc c
     ld a, c

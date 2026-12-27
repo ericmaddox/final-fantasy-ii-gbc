@@ -1,14 +1,14 @@
-# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.3`)
+# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.4`)
 
 A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, dialogue, and music directly at build time from a user-supplied NES ROM. All vertical-slice milestones (**M0–M8c**) and 1:1 parity phases (**P1–P8**) are complete and verified across **18/18** automated PyBoy + mGBA test suites (`0` warnings, `0` dropped frames).
 
 ## Target Hardware Specs & Final ROM Hashes
 - **Cartridge:** 512 KB ROM (`32 × 16 KB` banks), **MBC3 + RAM + BATTERY** (`$13`), **32 KB SRAM** (`$03`)
 - **Mode:** **CGB-only** (`$0143 = $C0`), double-speed CPU (`8.388 MHz`), dual VRAM banks, 8 BG + 8 OBJ RGB555 palettes
-- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.3`):**
-  - **CRC32:** `307AFCC1`
-  - **SHA-1:** `ebe08041109e73dc2c7ee75bac261872f28140a6`
-  - **SHA-256:** `83e4cd157adb2a00fdc8d7905fb36d204250fadefb3bcdbc35f1125327d44637`
+- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.4`):**
+  - **CRC32:** `5B6F6A81`
+  - **SHA-1:** `280398c8dc4823d595d6c23dc0f8711177fd70e2`
+  - **SHA-256:** `86a4c62f9b98b099429fa7acd586179bdf65502e81d67042e3a1cef899ce6bf2`
 
 ## Prerequisites
 - **RGBDS** (`rgbasm`, `rgblink`, `rgbfix`, `rgbgfx`) — e.g. `brew install rgbds`

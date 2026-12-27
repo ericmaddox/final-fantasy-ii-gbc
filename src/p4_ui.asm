@@ -109,35 +109,35 @@ P4BattleBGPal:
     RGB555  0,  0,  0
     RGB555 31, 14, 14
 
-; 6 Terrain Battle Backdrop Palettes (loaded dynamically into BGPAL 5 based on wP4Backdrop 0..5)
+; 6 Terrain Battle Backdrop Palettes (Color 0 also synced to Enemy BGPAL 1-3 Color 0 for seamless compositing!)
 P4BackdropPalTable:
-    ; 0: Overworld Forest (deep forest shadow, pine dark, lush mid, bright canopy)
-    RGB555  1,  3,  1
-    RGB555  3,  9,  3
+    ; 0: Overworld Forest (deep forest green ground, pine dark, lush mid, bright canopy)
+    RGB555  1,  4,  1
+    RGB555  3, 10,  3
     RGB555  7, 18,  5
     RGB555 16, 26, 10
-    ; 1: Dungeon / Castle Archway (deep slate, brick dark, stone violet, torchlight)
-    RGB555  1,  1,  3
+    ; 1: Dungeon / Castle Archway (deep slate stone ground, brick dark, stone violet, torchlight)
+    RGB555  2,  2,  5
     RGB555  6,  6, 10
     RGB555 14, 12, 18
     RGB555 26, 22, 14
-    ; 2: Cave / Cavern (deep earth, dark rock, ochre stone, mineral highlight)
-    RGB555  2,  1,  1
+    ; 2: Cave / Cavern (deep cavern earth ground, dark rock, ochre stone, mineral highlight)
+    RGB555  3,  2,  1
     RGB555  8,  5,  3
     RGB555 16, 11,  6
     RGB555 24, 19, 12
-    ; 3: Ship Deck / Ocean Horizon (deep sea, mid wave, sky blue, seafoam/clouds)
-    RGB555  1,  2,  5
+    ; 3: Ship Deck / Ocean Horizon (deep sea-night ground, mid wave, sky blue, seafoam/clouds)
+    RGB555  1,  3,  7
     RGB555  3,  9, 18
     RGB555  8, 17, 26
     RGB555 26, 29, 31
-    ; 4: Plains / Town Outskirts (deep meadow, grass dark, vibrant plains, sunlit tips)
-    RGB555  1,  3,  1
+    ; 4: Plains / Town Outskirts (deep meadow ground, grass dark, vibrant plains, sunlit tips)
+    RGB555  2,  5,  1
     RGB555  4, 11,  3
     RGB555 10, 20,  6
     RGB555 22, 28, 12
-    ; 5: Final Dungeon / Pandaemonium (abyssal violet, imperial purple, crimson-gold, blinding steel)
-    RGB555  2,  0,  3
+    ; 5: Final Dungeon / Pandaemonium (abyssal violet ground, imperial purple, crimson-gold, steel)
+    RGB555  3,  0,  5
     RGB555  9,  2, 14
     RGB555 20,  6, 24
     RGB555 30, 24, 14
@@ -239,8 +239,24 @@ P4BattleUIInit::
     jr nc, .bdPNc
     inc h
 .bdPNc:
+    push hl ; save terrain palette ptr so we can sync Color 0 to Enemy BGPAL 1-3!
     ld b, 8
     ld a, 40 ; BGPAL 5 offset
+    call LoadBGPalettes
+    ; Sync Enemy BGPAL 1, 2, 3 Color 0 (2 bytes each) to exact terrain Color 0 -> ZERO black boxes!
+    pop hl
+    push hl
+    ld b, 2
+    ld a, 8 ; BGPAL 1 Color 0
+    call LoadBGPalettes
+    pop hl
+    push hl
+    ld b, 2
+    ld a, 16 ; BGPAL 2 Color 0
+    call LoadBGPalettes
+    pop hl
+    ld b, 2
+    ld a, 24 ; BGPAL 3 Color 0
     call LoadBGPalettes
     ; Load OBJ Pal 0..2 = Firion, Maria, Guy (24 bytes)
     ld hl, P4PartyCharPalTable
