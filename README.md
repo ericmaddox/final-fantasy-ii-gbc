@@ -82,6 +82,7 @@ make clean
 - `docs/screenshots/` — Committed release screenshots embedded in this README
 - `build/` — Generated 2bpp/map/music assets, object files, `ff2gbc.gbc`, symbols, and verification screenshots (git-ignored)
 - `PROGRESS.md` — Complete milestone checklist, hardware budgets, and decoded NES ROM map
+- `CHANGELOG.md` — Release history (`v1.0.0` through `v1.0.5`) with ROM hashes
 
 ## Progress
 See [PROGRESS.md](PROGRESS.md) for detailed status, hardware budgets, and decoded NES ROM offsets.
