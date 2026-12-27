@@ -148,6 +148,16 @@ wP5CmdRes1::         db
 wP5CmdRes2::         db
 wP5CmdRes3::         db
 
+; P7 Complete Story Event Scripting State
+wP7SceneNeedInit::   db
+wP7SceneId::         db ; SCENE_BK_INTRO(0)..SCENE_ENDING(4)
+wP7CmdReq::          db
+wP7CmdArg0::         db
+wP7CmdArg1::         db
+wP7CmdArg2::         db
+wP7CmdRes0::         db ; 0=OK, 1=GATE_REFUSED, 2=ALREADY_DONE
+wP7CmdRes1::         db
+
 ; Audio Driver State (M7)
 wCurrentBGM::      db
 wBgmTempo::        db
@@ -335,6 +345,17 @@ MainLoop::
     call RestorePriorBGM
 .noP6Aud:
 
+    ; Optional P7 story event command hook
+    ld a, [wP7CmdReq]
+    or a
+    jr z, .noP7Cmd
+    ld b, a
+    xor a
+    ld [wP7CmdReq], a
+    ld a, b
+    call P7DispatchCmd
+.noP7Cmd:
+
     ld a, [wGameState]
     cp STATE_TITLE
     jp z, .doTitle
@@ -362,11 +383,29 @@ MainLoop::
     jp z, .doP4Battle
     cp STATE_WORLDMAP
     jp z, .doWorldMap
+    cp STATE_P7_SCENE
+    jp z, .doP7Scene
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doP7Scene:
+    ld a, [wP7SceneNeedInit]
+    or a
+    jr z, .p7ScUpd
+    xor a
+    ld [wP7SceneNeedInit], a
+    ld a, BANK(P7SceneInit)
+    call SwitchROMBank
+    call P7SceneInit
+    jp MainLoop
+.p7ScUpd:
+    ld a, BANK(P7SceneUpdate)
+    call SwitchROMBank
+    call P7SceneUpdate
     jp MainLoop
 
 .doWorldMap:
@@ -1089,6 +1128,18 @@ P5DispatchCmd::
     call SwitchROMBank
     pop af
     call P5DispatchCmdImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+; Bank 0 Trampoline for P7 Story Event Engine (Bank 27)
+P7DispatchCmd::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P7DispatchCmdImpl)
+    call SwitchROMBank
+    pop af
+    call P7DispatchCmdImpl
     ld a, [wSavedBank]
     jp SwitchROMBank
 

@@ -18,6 +18,44 @@ DEF STATE_NAMING    EQU 10
 DEF STATE_P3_MENU   EQU 11
 DEF STATE_P4_BATTLE EQU 12
 DEF STATE_WORLDMAP  EQU 13
+DEF STATE_P7_SCENE  EQU 14
+
+; P7 Story State Addresses inside WRAM Bank 3 / SRAM v2 ($D1F0-$D20F)
+DEF P7_STAGE        EQU $D1F0 ; 0..11 canonical main quest stage
+DEF P7_FLAGS_LO     EQU $D1F1 ; bit0=IntroDefeat, 1=WildRose, 2=Ring, 3=Minwu, 4=Mythril, 5=Josef, 6=Bell, 7=Sunfire
+DEF P7_FLAGS_HI     EQU $D1F2 ; bit0=DreadDestr, 1=Wyvern, 2=Ultima, 3=CycloneClr, 4=LeonJoin, 5=Emp1Def, 6=EmpFinalDef, 7=EndingDone
+DEF P7_WORLD_FLAGS  EQU $D1F3 ; bit0=DreadActive, 1=CycloneActive, 2=AirshipUnlocked, 3=FynnLiberated
+DEF P7_KEY_LO       EQU $D1F4 ; bit0=Ring, 1=Mythril, 2=Snowcraft, 3=Bell, 4=Torch, 5=Sunfire, 6=Wyvern, 7=CrystalRod
+DEF P7_KEY_HI       EQU $D1F5 ; bit0=UltimaTome, 1=Pass
+DEF P7_KW_LO        EQU $D1F6 ; bit0=WildRose, 1=Mythril, 2=Dreadnought, 3=Airship, 4=Sunfire, 5=Bell, 6=Mysidia, 7=Ultima
+DEF P7_KW_HI        EQU $D1F7 ; bit0=Dragoon, 1=Wyvern, 2=Cyclone, 3=Jade
+DEF P7_CHEST_BITS   EQU $D1F8 ; 8 bytes = 64 persistent chest bits ($D1F8-$D1FF)
+DEF P7_BOSS_PHASE   EQU $D200 ; Multi-phase boss AI phase (0, 1, 2)
+DEF P7_ACTIVE_GUEST EQU $D201 ; NES char ID in slot 3 (3=Minwu,4=Josef,5=Gordon,6=Leila,7=Ricard,8=Leon)
+
+; P7 Story Event IDs (for P7TriggerEvent)
+DEF EV_INTRO_BK     EQU 1  ; 4 Black Knights unwinnable battle -> Altair wake-up
+DEF EV_HILDA_WR     EQU 2  ; Learn Wild Rose from Hilda
+DEF EV_GUARD_RING   EQU 3  ; Ask Wild Rose -> Scott's Ring (GATED by KW Wild Rose)
+DEF EV_MINWU_JOIN   EQU 4  ; Show Scott's Ring -> Minwu joins slot 3 (GATED by Ring)
+DEF EV_SEMITT_MYTH  EQU 5  ; Semitt Falls Mythril chest -> Josef joins, Minwu leaves
+DEF EV_SNOW_BELL    EQU 6  ; Snow Cavern Goddess's Bell -> Josef leaves, Gordon joins
+DEF EV_KASHUAN_SUN  EQU 7  ; Kashuan Keep Sunfire (GATED by Goddess's Bell!)
+DEF EV_DREAD_SPAWN  EQU 8  ; Dreadnought appears on Overworld
+DEF EV_DREAD_DESTR  EQU 9  ; Destroy Dreadnought (GATED by Sunfire!) -> Gordon leaves, Leila joins
+DEF EV_DEIST_WYV    EQU 10 ; Deist Wyvern -> Leila leaves, Ricard joins
+DEF EV_MYSIDIA_ULT  EQU 11 ; Mysidia Ultima Tome (GATED by Crystal Rod!) + Cid Airship unlock
+DEF EV_CYCLONE_SPWN EQU 12 ; Cyclone appears on Overworld (map swap!)
+DEF EV_CYCLONE_EMP1 EQU 13 ; Cyclone Emperor Battle 1 -> Cyclone cleared, Ricard leaves, Leon joins
+DEF EV_PANDA_EMP2   EQU 14 ; Pandaemonium Emperor Final Battle (multi-phase) -> Ending!
+DEF EV_OPEN_CHEST   EQU 15 ; Persistent chest open (arg1=chest_id, arg2=key_bit)
+
+; P7 Scene Visual IDs (wP7SceneId)
+DEF SCENE_BK_INTRO  EQU 0
+DEF SCENE_DREAD     EQU 1
+DEF SCENE_CYCLONE   EQU 2
+DEF SCENE_EMP_FINAL EQU 3
+DEF SCENE_ENDING    EQU 4
 
 ; P5 Vehicle IDs (wP5Vehicle)
 DEF P5VEH_FOOT      EQU 0
