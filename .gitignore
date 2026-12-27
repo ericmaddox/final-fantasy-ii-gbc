@@ -8,8 +8,10 @@
 *.bps
 *.ups
 
-# Build outputs
+# Build outputs & emulator logs
 build/
+*.log
+*.bmp
 
 # Python
 __pycache__/

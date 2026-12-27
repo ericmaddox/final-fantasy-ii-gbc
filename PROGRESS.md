@@ -130,6 +130,9 @@
   - **Visual Polish Sweep**: `51/51` screenshots verified (`160×144`, non-blank, multi-color palettes); caught and fixed `m2_altair_gate.png` being captured on the 1-frame LCD-OFF transition.
   - **Final ROM Hashes (`build/ff2gbc.gbc`, `v1.0.6` text accuracy release)**: CRC32 `A85B70ED`, SHA-1 `a061d5b9714ecd193c3ecd94b9019f9d45e5179a`, SHA-256 `369c5330da91c284b449d918e7bf2c8716f3200420836271b97e2d3fbd974f0a`. Fixed 4 truncated town dialogues (`DlgMinwuInfo`, `DlgHildaAskWR`, `DlgGatreaInfo`, `DlgPaloomInfo`) via full multi-page word-wrapped pagination in `src/town.asm` + `extract_assets.py`, added missing `$E1`/`$E2` contractions in `src/dialogue.asm`, and added `tools/verify_text.py` (`190/190` strings verified, `19/19` suites in `make test-all`). Tagged `v1.0.6`.
 
+- [x] **Unreleased Gate Hardening (Phases 1–3, Commits `98c0f0c`, `2b6a9cc`, `0b8e98b`, No Tag Yet)**:
+  - Fixed all 6 `v1.0.7` playtest defects (`D-01`..`D-06` in `docs/DEFECTS.md`), built & wired **SameBoy v1.0.5 headless** (`0` warnings/errors), expanded coverage sweep (`verify_coverage.py`, `docs/COVERAGE.md`), added `v1.0.7` SRAM migration (`tests/fixtures/v1.0.7_save.ram`) + forward fixture (`tests/fixtures/0b8e98b_save.ram`), `400,000`-frame fuzz pass (`verify_fuzz.py`), and `15/15` New Game → Emperor Final & Ending bot (`23/23` suites in `~50s`). Current build ROM: CRC32 `DAD3C06D`, SHA-1 `4f19174cf4438d75ca628a407fc017ec122ca489`.
+
 ## Adopted 1:1 Verification Gates (Binding Process Standard)
 1. **State-matched differential checkpoints:** Match NES vs GBC by game state (same town, same tile, same dialogue page), never raw frame counts; document RNG seeding or encounter suppression per route segment.
 2. **Structural visual equivalence:** Compare layout, rendered text content, sprite positions, and entity counts via reusable per-screen rules in the harness; intentional GBC palette/resolution differences are not defects.

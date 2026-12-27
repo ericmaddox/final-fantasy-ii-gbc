@@ -4,7 +4,25 @@ All notable releases of **Final Fantasy II (NES) — Game Boy Color Port** are d
 
 ---
 
-## `v1.0.7` — 2026-12-27
+## `[Unreleased]` — Phase 1–3 Verification & Playability Hardening (No Tag Yet)
+- **Six `v1.0.7` Playtest Defects Fixed at Root (`98c0f0c`, see `docs/DEFECTS.md`):**
+  - **D-01 (NPC Guard Mimic):** Fixed missing `jp DrawInteriorNPCs` on Down/Up/Left in `src/interior.asm` and anchored NPC sprites to world pixel scroll (`(npc*16 - wScroll)`).
+  - **D-02 (Dialogue VRAM Safety):** Added `WaitVRAMReady` (`rSTAT & $02`) before `_SCRN1` writes in `src/dialogue.asm` and tile-by-tile `_SCRN1` verification across all Altair & Rebel HQ NPC dialogue pages.
+  - **D-03 & D-04 (Interior Strip Corruption & Camera Desync):** Pre-queued 11-tile incoming columns/rows at step start before scrolling begins and unified `CalcClampedCamX/Y` so the camera never snaps at map edges and the player remains centered.
+  - **D-05 (Interior `A` Routing):** Verified and guarded `A` input in interiors so pressing `A` never opens Party Menu or consumes items.
+  - **D-06 (Party Menu Stray `"F"` Prefix):** Removed the stray Front/Back row prefix before character names in `src/menu.asm` `DrawPartyList`.
+- **Upgraded 10-Gate Verification Harness (`2b6a9cc`, `0b8e98b`):**
+  - **SameBoy v1.0.5 Headless Gate (`verify_gates.py`):** Built `sameboy_tester` from `LIJI32/SameBoy` with `clang` and wired live CGB verification (`0` warnings/errors, `(160, 144)` clean render).
+  - **Full Subsystem Coverage Sweep (`verify_coverage.py`, `docs/COVERAGE.md`):** Verified `128/128` map headers, `160/160` RLE rooms, `22/22` overworld entrances, `128/128` monsters, `62/62` weapons, `41/41` armors, `48/48` spells, `16/16` keywords, `16/16` key items, and `64/64` persistent chests.
+  - **Full Playthrough Bot & Save Migration (`verify_gates.py`):** Extended Gate 7 to a documented `15/15` segment New Game → Emperor Final & Ending route (plus Fight/Flee, optional town `Fynn`, keyword order, and `6/6` guest swaps), added `v1.0.7` SRAM migration check (`tests/fixtures/v1.0.7_save.ram`), and captured forward fixture `tests/fixtures/0b8e98b_save.ram`.
+  - **Fuzz Stability & Tiered Runtime (`verify_fuzz.py`, `Makefile`):** Added `400,000`-frame random-input fuzz pass (`100,000` × 4 major states, `0` crashes/softlocks) and tiered `make test-fast` (`22` suites) / `make test-all` (`23` suites, `~50s`).
+  - **Known Tooling/Hardware Limits Stated Plainly:** `fceux 2.8.1` macOS Qt6 SIGSEGVs under `QT_QPA_PLATFORM=offscreen` and stalls without GUI focus (logged as `O-02` in `docs/DEFECTS.md`); real GBC flash-cart hardware testing and human audio listening (`build/audio/ear_check/`) remain pending Eric's test (`O-03`).
+- **Current Build ROM Hashes (`build/ff2gbc.gbc`, 524,288 bytes):**
+  - CRC32: `DAD3C06D`
+  - SHA-1: `4f19174cf4438d75ca628a407fc017ec122ca489`
+  - SHA-256: `7e9982df918ef34ae53a61b53e3725c2a4ab3844282707382ec11ddf7683a10d`
+
+## `v1.0.7` — 2026-12-27 (`c7564a0`)
 - **Live Playability Fixes (Joypad-Only Playtest Pass):**
   - **Overworld & Entrance Wiring (`src/overworld.asm`):** Wired release-mode (`wDebugMode == 0`) overworld town/dungeon entrances directly into `P5EnterFromOverworld` (`STATE_INTERIOR`, 1:1 32×32 NES interiors) instead of the M3 16×16 mock town; verified foot connectivity across all 22 NES overworld entrances (`15,301` foot-walkable tiles from Altair connecting Altair → Gatrea → Paloom → Poft → Bafsk → Salamand → Fynn).
   - **Building Entry, Exits & Shops (`src/interior.asm`, `src/menu.asm`):** Fixed three root interior bugs: (1) unblocked indoor doorway mat tile `$36` (`prop0 = $46`) which trapped players inside shops/inns; (2) persisted parent town return coordinates `(wIntRetMap, wIntRetX, wIntRetY)` with `DIR_DOWN` facing on building exit (`dest == $00` or parent town); (3) enabled 2-tile town perimeter exit (`$16`/`$40` & 32×32 edge) back to exact overworld coordinates for Gatrea, Paloom, Poft, and all outdoor towns; wired `A`-button Shop/Inn access inside all shop/inn/sanctuary rooms returning cleanly to `STATE_INTERIOR`, plus `B`-button Party Menu in interiors.
