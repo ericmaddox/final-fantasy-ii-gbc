@@ -10,6 +10,10 @@
 | **Overworld Entrances** | 22 / 22 | 100.0% | `verify_coverage.py`, `verify_play.py` | Byte-exact vs NES Bank 0 `$8000`/`$B400`; 14/14 foot-reachable + 8/8 canoe/ship/airship-gated |
 | **Starting Route + Optional Towns (Walk + Enter/Exit)** | 5 / 5 | 100.0% | `verify_play.py`, `verify_gates.py` | Altair `(91,116)`, Gatrea `(78,86)`, Paloom `(111,97)`, Poft `(147,60)`, optional Fynn `(199,122)` |
 | **Altair Building Doors & Route Inns** | 10 / 10 | 100.0% | `verify_play.py` | All 7/7 Altair buildings + Gatrea/Paloom/Poft Inns; exact return tile facing South + working `STATE_SHOP` |
+| **Shop Counters with Visible NPC** | 12 / 12 | 100.0% | `verify_shops.py` | All 12 shop/inn/sanctuary/pub counter NPCs verified in OAM (`>=4` sprites) + per-shop screenshots |
+| **Per-Town Per-Shop NES Inventories & Prices** | 17 / 17 | 100.0% | `verify_shops.py` | Extracted from NES Bank 14 `$860D/$8000` + Bank 10 `$8200`; Buy, Sell, and Rest-only Inns verified in `_SCRN0` |
+| **Overworld Tiles Passability Audited vs NES** | 65,536 / 65,536 | 100.0% | `verify_shops.py` | `0/65,536` bit-0 mismatches vs NES Bank 0 `$8000`; walk-only Altair→Gatrea→Paloom→Poft verified |
+| **Town Layouts Audited vs NES** | 8 / 8 | 100.0% | `verify_shops.py` | Altair, Gatrea, Paloom, Poft, Bafsk, Salamand, Mysidia, Occupied Fynn (`0` mismatches) |
 | **Monsters, Weapons, Armors (NES Bank 12)** | 128/128, 62/62, 41/41 | 100.0% | `verify_coverage.py`, `verify_p3.py`, `verify_p4.py` | Exact NES Bank 12 sizes & formulas verified |
 | **Spells (P3 Learn + P4 Battle DB)** | 48 / 48 | 100.0% | `verify_coverage.py`, `verify_p4.py` | All 48 spells learnable in P3 & modeled in `P4SpellDB` |
 | **Keywords & Key Items** | 16/16, 16/16 | 100.0% | `verify_coverage.py`, `verify_p2.py`, `verify_p7.py` | Full 16-bit keyword & key item tables + refusal/gate checks |

@@ -83,7 +83,7 @@ def main():
     # ------------------------------------------------------------------
     # 2. Deterministic Encounter Sequence over Scripted Walk (Fixed Seed)
     # ------------------------------------------------------------------
-    # Domain 26 (Altair: x=91, y=118): rate=32, forms=[0, 0, 1, 2]
+    # Domain 26 (Altair: x=91, y=118): authentic NES Bank 0 $90F6 rate=11 (4.30%), forms=[0, 0, 1, 2]
     dom26_forms = [0, 0, 1, 2]
     pyboy.memory[syms["wP5Vehicle"]] = 0
     pyboy.memory[syms["wP5RngIdx"]] = 0
@@ -91,16 +91,16 @@ def main():
 
     exp_encs = []
     idx = 0
-    for step in range(1, 21):
+    for step in range(1, 61):
         r = nes_rng[idx]
         idx = (idx + 1) & 0xFF
-        if r < 32:
+        if r < 11:
             f = dom26_forms[nes_rng[idx] & 3]
             idx = (idx + 1) & 0xFF
             exp_encs.append((step, f))
 
     got_encs = []
-    for step in range(1, 21):
+    for step in range(1, 61):
         enc, form, dom, _ = p5_cmd(pyboy, syms, 1, 91, 118, 0x01)
         assert dom == 26
         if enc == 1:
@@ -112,15 +112,13 @@ def main():
     # Safe tile check (prop0 bit 7 = town entrance): must NOT roll encounter!
     enc_safe, _, _, _ = p5_cmd(pyboy, syms, 1, 91, 118, 0x8E)
     assert enc_safe == 0, "Safe town entrance tile triggered an encounter!"
-    print(f"  [PASS] Deterministic encounter walk (20 steps, Domain 26): exact hits {got_encs} wired to P4InitFormation")
+    print(f"  [PASS] Deterministic encounter walk (60 steps, Domain 26, NES rate=11/256): exact hits {got_encs} wired to P4InitFormation")
 
     # ------------------------------------------------------------------
     # 3. Zone Boundary Check: Domain 26 (Altair) vs Adjacent Domain 18 (Fynn/North)
     # ------------------------------------------------------------------
-    # Find RNG index where nes_rng[i] < 32 (triggers in both) and forms differ between Domain 26 & Domain 18!
-    # Domain 26 forms=[0,0,1,2], Domain 18 forms=[4,3,2,1] -> index 0 has nes_rng[0]=$1F(31)<32, nes_rng[1]=$A6(&3=2)
-    # Use index where (nes_rng[i+1] & 3) == 0 -> Domain 26 gives 0 (Leg Eater), Domain 18 gives 4 (Imperial Sergeant)!
-    test_idx = next(i for i in range(255) if nes_rng[i] < 32 and (nes_rng[i + 1] & 3) == 0)
+    # Use index where nes_rng[i] < 11 (triggers in both) and (nes_rng[i+1] & 3) == 0
+    test_idx = next(i for i in range(255) if nes_rng[i] < 11 and (nes_rng[i + 1] & 3) == 0)
     pyboy.memory[syms["wP5RngIdx"]] = test_idx
     e1, f1, d1, _ = p5_cmd(pyboy, syms, 1, 91, 118, 0x01)  # Domain 26
     pyboy.memory[syms["wP5RngIdx"]] = test_idx

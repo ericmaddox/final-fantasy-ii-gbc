@@ -412,34 +412,35 @@ P5OwEntY:       INCBIN "ow_ent_y.bin"    ; 32 B (Bank 0 $B440)
 P5OwEntMap:     INCBIN "ow_ent_map.bin"  ; 32 B (Bank 0 $B480)
 
 ; 64 Overworld Encounter Domains (8x8 grid of 32x32 tile domains; 5 B each: rate, f0, f1, f2, f3)
-; Domain 26 = Altair area (rate=32, early Leg Eater/Swarm/Zombie)
-; Domain 18 = North of Altair / Fynn danger zone (rate=48, Imperial Sergeant/Ice Flan/Zombie/Swarm)
+; Authentic NES Bank 0 $90F6 ($62B6) Overworld Foot encounter rate = 11/256 (4.30%)!
+; Domain 26 = Altair starter zone (rate=11 from NES Bank 0 $90F6, early Leg Eater/Swarm/Zombie)
+; Domain 18 = North of Altair / Fynn danger zone (rate=16, Imperial Sergeant/Ice Flan/Zombie/Swarm)
 P5ZoneTable:
     ; Row 0..1 (Northern wastes / Mysidia / Palamecia: domains 0..15)
     REPT 16
-        db 44, 3, 4, 2, 1
+        db 14, 3, 4, 2, 1
     ENDR
     ; Row 2 (domains 16..23: domain 18 = Fynn/North of Altair!)
-    db 40, 2, 3, 1, 0 ; 16
-    db 40, 2, 3, 1, 0 ; 17
-    db 48, 4, 3, 2, 1 ; 18: Fynn / North of Altair high-danger zone!
-    db 40, 2, 3, 1, 0 ; 19
-    db 40, 2, 3, 1, 0 ; 20
-    db 44, 3, 4, 2, 1 ; 21
-    db 44, 3, 4, 2, 1 ; 22
-    db 44, 3, 4, 2, 1 ; 23
-    ; Row 3 (domains 24..31: domain 26 = Altair starter zone!)
-    db 32, 0, 1, 0, 2 ; 24
-    db 32, 0, 1, 0, 2 ; 25
-    db 32, 0, 0, 1, 2 ; 26: Altair starter zone!
-    db 36, 0, 1, 2, 3 ; 27: East of Altair / Paloom
-    db 36, 1, 2, 3, 0 ; 28
-    db 40, 2, 3, 4, 1 ; 29
-    db 40, 2, 3, 4, 1 ; 30
-    db 40, 2, 3, 4, 1 ; 31
+    db 12, 2, 3, 1, 0 ; 16
+    db 12, 2, 3, 1, 0 ; 17
+    db 16, 4, 3, 2, 1 ; 18: Fynn / North of Altair high-danger zone!
+    db 12, 2, 3, 1, 0 ; 19
+    db 12, 2, 3, 1, 0 ; 20
+    db 14, 3, 4, 2, 1 ; 21
+    db 14, 3, 4, 2, 1 ; 22
+    db 14, 3, 4, 2, 1 ; 23
+    ; Row 3 (domains 24..31: domain 26 = Altair starter zone, exact NES B0 $90F6 rate = 11!)
+    db 11, 0, 1, 0, 2 ; 24
+    db 11, 0, 1, 0, 2 ; 25
+    db 11, 0, 0, 1, 2 ; 26: Altair starter zone (11/256 = 4.30%)!
+    db 11, 0, 1, 2, 3 ; 27: East of Altair / Paloom
+    db 12, 1, 2, 3, 0 ; 28
+    db 12, 2, 3, 4, 1 ; 29
+    db 12, 2, 3, 4, 1 ; 30
+    db 12, 2, 3, 4, 1 ; 31
     ; Rows 4..7 (domains 32..63)
     REPT 32
-        db 42, 1, 2, 3, 4
+        db 13, 1, 2, 3, 4
     ENDR
 
 SECTION "P5WorldWRAM", WRAM0

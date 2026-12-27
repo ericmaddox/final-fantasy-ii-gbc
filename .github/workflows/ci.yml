@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  source-hygiene-and-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Enforce source-only distribution boundary
+        run: |
+          # Fail if any copyrighted ROMs, patches, WAVs, or emulator logs are committed
+          BAD=$(git ls-files '*.nes' '*.gbc' '*.gb' '*.bps' '*.ips' '*.ups' '*.wav' '*.log' '*.bmp' 'build/')
+          if [ -n "$BAD" ]; then
+            echo "ERROR: Forbidden binary/build artifacts tracked in git:"
+            echo "$BAD"
+            exit 1
+          fi
+          echo "PASS: Source-only distribution boundary intact."
+
+      - name: Set up Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Python syntax check across all tools
+        run: |
+          python3 -m py_compile tools/*.py
+          echo "PASS: All tools/*.py compile cleanly."
+
+      - name: Verify source-ROM hash pinning (rejects wrong/corrupt ROM)
+        run: |
+          python3 - << 'EOF'
+          import os, subprocess, sys
+          dummy = "Final Fantasy II (English v2.2b)[Restored v1.0d].nes"
+          assert not os.path.exists(dummy), "Source ROM must never be committed!"
+          with open(dummy, "wb") as f:
+              f.write(b"NES\x1a" + b"\x00" * (262160 - 4))
+          try:
+              for script in ("tools/extract_assets.py", "tools/transpile_music.py"):
+                  r = subprocess.run([sys.executable, script], capture_output=True, text=True)
+                  assert r.returncode != 0, f"{script} accepted wrong ROM!"
+                  assert "42095c30" in (r.stdout + r.stderr), f"{script} error missing expected CRC32 42095c30"
+                  print(f"PASS: {script} rejected wrong-CRC32 ROM as required.")
+          finally:
+              if os.path.exists(dummy):
+                  os.remove(dummy)
+          EOF
+
+      - name: Check required verification docs & fixtures present
+        run: |
+          for f in PROGRESS.md CHANGELOG.md README.md docs/COVERAGE.md docs/DEFECTS.md tests/fixtures/v1.0.7_save.ram tests/fixtures/0b8e98b_save.ram; do
+            test -f "$f" || { echo "Missing required file: $f"; exit 1; }
+          done
+          echo "PASS: All verification docs and SRAM migration fixtures present."
