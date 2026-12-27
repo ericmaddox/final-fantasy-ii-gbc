@@ -87,6 +87,21 @@ wIntCamY::         db ; 0..23 camera top-left metatile Y
 wIntWFlags::       db ; Bank0[$B000 + map_id]
 wIntTFlags::       db ; Bank0[$B300 + map_id]
 
+; P2 Dialogue, Keywords, Key Items & Party Naming State
+wNamingNeedInit::    db
+wP2DlgMode::         db ; P2DLG_NONE..P2DLG_TEXT
+wP2DlgCursor::       db
+wP2DlgNpcId::        db ; active NPC ID in interior
+wP2DlgPageOff::      dw ; current byte offset in WRAM4 $D000-$D3FF
+wP2DlgHasMore::      db ; 1 if more pages remain in WRAM4
+wP2DlgTestId::       db ; test hook: index into P2TestStringTable
+wP2DlgTestReq::      db ; test hook: 1 = expand wP2DlgTestId -> WRAM4 $D000
+wLearnedKeywordsHi:: db ; upper 8 of 16 official FF2 keywords
+wKeyItemsLo::        db ; lower 8 Key Items (bit0=Scott's Ring, bit1=Mythril, ...)
+wKeyItemsHi::        db ; upper 8 Key Items
+wPartySlotIds::      ds 4 ; [0]=Firion(0), [1]=Maria(1), [2]=Guy(2), [3]=Leon(3)/Minwu(4)
+wPartyNames::        ds 32 ; 4 x 8B null-terminated Menu Font tile IDs
+
 ; Audio Driver State (M7)
 wCurrentBGM::      db
 wBgmTempo::        db
@@ -188,6 +203,7 @@ EntryPoint::
     ld a, IEF_VBLANK
     ldh [rIE], a
     call AudioInit
+    call InitDefaultPartyNames
     ei
 
     xor a
@@ -199,6 +215,16 @@ EntryPoint::
 MainLoop::
     call WaitVBlank
     call ReadJoypad
+
+    ; Optional P2 runtime DTE expansion hook (expands test string ID -> WRAM4 $D000)
+    ld a, [wP2DlgTestReq]
+    or a
+    jr z, .noDteTest
+    xor a
+    ld [wP2DlgTestReq], a
+    ld a, [wP2DlgTestId]
+    call P2ExpandTestString
+.noDteTest:
 
     ld a, [wGameState]
     cp STATE_TITLE
@@ -219,11 +245,29 @@ MainLoop::
     jp z, .doEnding
     cp STATE_INTERIOR
     jp z, .doInterior
+    cp STATE_NAMING
+    jp z, .doNaming
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doNaming:
+    ld a, [wNamingNeedInit]
+    or a
+    jr z, .namingUpdate
+    xor a
+    ld [wNamingNeedInit], a
+    ld a, BANK(NamingInit)
+    call SwitchROMBank
+    call NamingInit
+    jp MainLoop
+.namingUpdate:
+    ld a, BANK(NamingUpdate)
+    call SwitchROMBank
+    call NamingUpdate
     jp MainLoop
 
 .doInterior:
@@ -795,3 +839,88 @@ CopyToWRAM2::
     ldh [rSVBK], a
     ei
     ret
+
+; ---------------------------------------------------------------------------
+; WRAM Bank 4 ($D000-$D3FF 1 KB Dialogue Buffer) Safe Accessors
+; ---------------------------------------------------------------------------
+ReadWRAM4HL::
+    push bc
+    di
+    ld a, 4
+    ldh [rSVBK], a
+    ld b, [hl]
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ld a, b
+    pop bc
+    ret
+
+WriteWRAM4HL::
+    push bc
+    ld b, a
+    di
+    ld a, 4
+    ldh [rSVBK], a
+    ld [hl], b
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ld a, b
+    pop bc
+    ret
+
+; ---------------------------------------------------------------------------
+; Bank 0 Trampolines for P2 Dialogue Engine (Bank 18)
+; ---------------------------------------------------------------------------
+P2DialogueOpen::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P2DialogueOpenImpl)
+    call SwitchROMBank
+    pop af
+    call P2DialogueOpenImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+P2DialogueUpdate::
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P2DialogueUpdateImpl)
+    call SwitchROMBank
+    call P2DialogueUpdateImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+P2ExpandTestString::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P2ExpandTestStringImpl)
+    call SwitchROMBank
+    pop af
+    call P2ExpandTestStringImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+InitDefaultPartyNames:
+    xor a
+    ld [wPartySlotIds + 0], a ; Firion
+    inc a
+    ld [wPartySlotIds + 1], a ; Maria
+    inc a
+    ld [wPartySlotIds + 2], a ; Guy
+    inc a
+    ld [wPartySlotIds + 3], a ; Leon
+    ld hl, DefaultPartyNamesData
+    ld de, wPartyNames
+    ld bc, 32
+    jp MemCopy
+
+DefaultPartyNamesData:
+    ; "Firion", "Maria", "Guy", "Leon" in Menu Font tile IDs (8 bytes each, null-padded)
+    db $1F, $3C, $45, $3C, $42, $41, $00, $00 ; Firion
+    db $26, $34, $45, $3C, $34, $00, $00, $00 ; Maria
+    db $20, $48, $4C, $00, $00, $00, $00, $00 ; Guy
+    db $25, $38, $42, $41, $00, $00, $00, $00 ; Leon

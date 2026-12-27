@@ -37,6 +37,16 @@ IntOBJPalettes:
     RGB555  2,  2,  4
     RGB555 28,  5,  5
     RGB555 31, 26, 20
+    ; OBJ Pal 1: Princess Hilda / Minwu (white & gold)
+    RGB555  0,  0,  0
+    RGB555  4,  2,  8
+    RGB555 28, 22,  8
+    RGB555 31, 31, 31
+    ; OBJ Pal 2: Rebel Guard / Townsperson (steel blue)
+    RGB555  0,  0,  0
+    RGB555  2,  2,  6
+    RGB555  6, 14, 28
+    RGB555 31, 26, 20
 
 ; ---------------------------------------------------------------------------
 ; InteriorInit - decompresses wIntMapId -> WRAM2, expands 32x32, composites CHR & palettes
@@ -92,10 +102,10 @@ InteriorInit::
     ld bc, 160
     call MemClear
 
-    ; 4. Load real NES interior BG palettes (BGPAL 0..4) and Firion OBJ palette
+    ; 4. Load real NES interior BG palettes (BGPAL 0..4) and OBJ palettes (0..2)
     call LoadNESInteriorPalettes
     ld hl, IntOBJPalettes
-    ld b, 8
+    ld b, 24
     xor a
     call LoadOBJPalettes
 
@@ -603,13 +613,18 @@ LoadNESInteriorCHR:
     ld bc, $03C0
     call CopyFromBankToVRAM
 
-    ; VRAM Bank 1: Firion walking sprite ($00..$0F)
+    ; VRAM Bank 1: Firion walking sprite ($00..$0F) + NPC sprites ($10..$1C)
     ld a, 1
     ldh [rVBK], a
     ld a, BANK(FirionOwTiles)
     ld hl, FirionOwTiles
     ld de, _VRAM8000
     ld bc, FirionOwTilesEnd - FirionOwTiles
+    call CopyFromBankToVRAM
+    ld a, BANK(NpcSpriteTiles)
+    ld hl, NpcSpriteTiles
+    ld de, _VRAM8000 + $0100
+    ld bc, NpcSpriteTilesEnd - NpcSpriteTiles
     call CopyFromBankToVRAM
     xor a
     ldh [rVBK], a
@@ -938,6 +953,13 @@ AppendInteriorStripEntry:
 ; InteriorUpdate - smooth 32x32 walking + authentic Bank 0 $8B00 collision & warps
 ; ---------------------------------------------------------------------------
 InteriorUpdate::
+    ; If P2 Dialogue window is open, delegate input to Bank 18 dialogue engine
+    ld a, [wP2DlgMode]
+    or a
+    jr z, .notInDlg
+    call P2DialogueUpdate
+    ret
+.notInDlg:
     ld a, [wStepTimer]
     or a
     jp z, .checkInput
@@ -1021,6 +1043,15 @@ InteriorUpdate::
     ret
 
 .checkInput:
+    ; Check A button to talk to facing NPC
+    ld a, [wJoypadPressed]
+    bit 0, a
+    jr z, .chkDpad
+    call TryInteractInteriorNPC
+    ld a, [wP2DlgMode]
+    or a
+    ret nz
+.chkDpad:
     ld a, [wJoypadHeld]
     bit 6, a ; Up
     jr nz, .tryUp
@@ -1112,6 +1143,18 @@ InteriorUpdate::
     ld a, d
     and $41
     jp nz, UpdateInteriorSprite ; BLOCKED!
+
+    ; Case 3b: Check if an NPC occupies target (wIntX+B, wIntY+C)
+    push bc
+    ld a, [wIntX]
+    add b
+    ld d, a
+    ld a, [wIntY]
+    add c
+    ld e, a
+    call FindNPCAtDE
+    pop bc
+    jp nc, UpdateInteriorSprite ; BLOCKED by NPC!
 
     ; Case 4: Walkable! Start smooth 8-frame step
     ld a, b
@@ -1435,7 +1478,205 @@ WriteFirionOAMAtDE:
     ld [hl+], a
     ld a, c
     ld [hl+], a
+    jp DrawInteriorNPCs
+
+; ---------------------------------------------------------------------------
+; Interior NPC Table, Interaction & OAM Rendering (Altair & Rebel HQ)
+; Format: db map_id, x, y, npc_id, tile_base, obj_pal (6 bytes per NPC; $FF = end)
+; ---------------------------------------------------------------------------
+InteriorNPCTable:
+    db $5E, 13, 26, 0, $10, 1 ; Rebel HQ: Princess Hilda
+    db $5E, 16, 26, 1, $14, 2 ; Rebel HQ: Rebel Guard
+    db $5E, 11, 26, 2, $18, 1 ; Rebel HQ: Minwu
+    db $05, 11, 16, 3, $14, 2 ; Altair:   Townsperson (multi-page Dreadnought speech)
+    db $FF
+
+; FindNPCAtDE - checks if any NPC on wIntMapId is at (D, E)
+; Returns Carry CLEAR and A = npc_id if found; Carry SET if not found.
+FindNPCAtDE:
+    ld hl, InteriorNPCTable
+    ld a, [wIntMapId]
+    ld c, a
+.lp:
+    ld a, [hl]
+    cp $FF
+    jr z, .notFound
+    cp c
+    jr nz, .next
+    inc hl
+    ld a, [hl+] ; npc X
+    cp d
+    jr nz, .skip4
+    ld a, [hl+] ; npc Y
+    cp e
+    jr nz, .skip3
+    ld a, [hl]  ; npc_id!
+    and a       ; clear carry
     ret
+.skip4:
+    inc hl
+.skip3:
+    inc hl
+    inc hl
+    inc hl
+    jr .lp
+.next:
+    ld a, l
+    add 6
+    ld l, a
+    jr nc, .lp
+    inc h
+    jr .lp
+.notFound:
+    scf
+    ret
+
+TryInteractInteriorNPC:
+    ld a, [wIntX]
+    ld d, a
+    ld a, [wIntY]
+    ld e, a
+    ld a, [wPlayerDir]
+    cp DIR_UP
+    jr nz, .chkDn
+    dec e
+    jr .doFind
+.chkDn:
+    cp DIR_DOWN
+    jr nz, .chkLt
+    inc e
+    jr .doFind
+.chkLt:
+    cp DIR_LEFT
+    jr nz, .chkRt
+    dec d
+    jr .doFind
+.chkRt:
+    inc d
+.doFind:
+    call FindNPCAtDE
+    ret c
+    jp P2DialogueOpen
+
+; DrawInteriorNPCs - renders visible NPCs on wIntMapId into OAM slots 4..15
+DrawInteriorNPCs:
+    ; Clear OAM slots 4..15 (48 bytes starting at wOAMBuffer + 16)
+    ld hl, wOAMBuffer + 16
+    ld bc, 48
+    call MemClear
+
+    ld hl, InteriorNPCTable
+    ld de, wOAMBuffer + 16
+.lp:
+    ld a, [hl]
+    cp $FF
+    ret z
+    ld b, a
+    ld a, [wIntMapId]
+    cp b
+    jr nz, .skipEntry
+
+    ; Read npcX, npcY
+    inc hl
+    ld a, [hl+] ; npcX
+    ld b, a
+    ld a, [wIntCamX]
+    ld c, a
+    ld a, b
+    sub c
+    cp 10
+    jr nc, .skip4 ; off-screen horizontally
+    swap a
+    and $F0
+    add 8
+    ld [wIntNpcScrX], a
+
+    ld a, [hl+] ; npcY
+    ld b, a
+    ld a, [wIntCamY]
+    ld c, a
+    ld a, b
+    sub c
+    cp 9
+    jr nc, .skip3 ; off-screen vertically
+    swap a
+    and $F0
+    add 16
+    ld [wIntNpcScrY], a
+
+    inc hl ; skip npc_id
+    ld a, [hl+] ; tile_base
+    ld b, a
+    ld a, [hl+] ; obj_pal
+    or OAMF_BANK1
+    ld c, a
+
+    ; Emit 2x2 OAM sprite at [DE]
+    push hl
+    ld h, d
+    ld l, e
+    ld a, [wIntNpcScrY]
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    ld [hl+], a
+    ld a, b
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, [wIntNpcScrY]
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    add 8
+    ld [hl+], a
+    ld a, b
+    inc a
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, [wIntNpcScrY]
+    add 8
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    ld [hl+], a
+    ld a, b
+    add 2
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, [wIntNpcScrY]
+    add 8
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    add 8
+    ld [hl+], a
+    ld a, b
+    add 3
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld d, h
+    ld e, l
+    pop hl
+    jp .lp
+
+.skip4:
+    inc hl
+.skip3:
+    inc hl
+    inc hl
+    inc hl
+    jp .lp
+.skipEntry:
+    ld a, l
+    add 6
+    ld l, a
+    jp nc, .lp
+    inc h
+    jp .lp
 
 ; ---------------------------------------------------------------------------
 ; Authentic NES Bank 0 Interior Tables (Extracted 1:1 from Source ROM)
@@ -1484,3 +1725,5 @@ wIntDrawX:      db
 wIntDrawY:      db
 wIntOldCamX:    db
 wIntOldCamY:    db
+wIntNpcScrX:    db
+wIntNpcScrY:    db

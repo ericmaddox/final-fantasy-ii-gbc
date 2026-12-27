@@ -14,6 +14,29 @@ DEF STATE_SHOP      EQU 6
 DEF STATE_DUNGEON   EQU 7
 DEF STATE_ENDING    EQU 8
 DEF STATE_INTERIOR  EQU 9
+DEF STATE_NAMING    EQU 10
+
+; P2 Dialogue Modes (wP2DlgMode)
+DEF P2DLG_NONE      EQU 0
+DEF P2DLG_MENU      EQU 1 ; Talk / Ask / Item / Leave
+DEF P2DLG_ASK_LIST  EQU 2 ; Learned keywords list
+DEF P2DLG_ITEM_LIST EQU 3 ; Owned key items list
+DEF P2DLG_TEXT      EQU 4 ; Paginated WRAM4 text (18 chars x 3 lines)
+
+; Key Items (wKeyItemsLo)
+DEF KEYITEM_RING      EQU %00000001 ; Scott's Ring
+DEF KEYITEM_MYTHRIL   EQU %00000010 ; Mythril
+DEF KEYITEM_CANOE     EQU %00000100 ; Canoe
+DEF KEYITEM_PASS      EQU %00001000 ; Pass
+DEF KEYITEM_SNOWCRAFT EQU %00010000 ; Snowcraft
+DEF KEYITEM_BELL      EQU %00100000 ; Goddess's Bell
+
+; Party Character IDs (wPartySlotIds)
+DEF CHAR_ID_FIRION  EQU 0
+DEF CHAR_ID_MARIA   EQU 1
+DEF CHAR_ID_GUY     EQU 2
+DEF CHAR_ID_LEON    EQU 3
+DEF CHAR_ID_MINWU   EQU 4
 
 ; Facing Directions
 DEF DIR_DOWN        EQU 0

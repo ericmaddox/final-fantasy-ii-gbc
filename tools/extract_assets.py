@@ -390,7 +390,57 @@ def main():
     open(os.path.join(OUT_DIR, "int_pal_c2.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0E80:0x0F00]))
     open(os.path.join(OUT_DIR, "int_pal_c3.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0F00:0x0F80]))
 
-    print(f"Extracted M0-P1 assets (all 160 NES rooms, 32x32 tables, palettes, Bank 3 CHR) to {OUT_DIR} successfully.")
+    # --- P2: Raw NES DTE Tables, Bank 10 Keywords/Tokens & Compressed Dialogue (Banks 6, 10, 13) ---
+    b6 = prg[6 * 0x4000 : 7 * 0x4000]
+    b10 = prg[10 * 0x4000 : 11 * 0x4000]
+    b13 = prg[13 * 0x4000 : 14 * 0x4000]
+
+    # Exact Bank 15 DTE split pair tables ($EEE3 char1, $EF16 char2, 51 entries for $3C..$6E)
+    open(os.path.join(OUT_DIR, "nes_dte1.bin"), "wb").write(b15[0x2EE3 : 0x2EE3 + 51])
+    open(os.path.join(OUT_DIR, "nes_dte2.bin"), "wb").write(b15[0x2F16 : 0x2F16 + 51])
+
+    # Extract raw compressed Bank 10 keyword tokens ($EF..$FE) starting at 0x2ADAB (null-terminated)
+    tok_off = 0x2ADAB
+    tok_blobs = []
+    for _ in range(16):
+        end = prg.find(b"\x00", tok_off)
+        tok_blobs.append(prg[tok_off : end + 1])
+        tok_off = end + 1
+    with open(os.path.join(OUT_DIR, "nes_tokens.inc"), "w") as tf:
+        tf.write("; Auto-generated raw compressed NES Bank 10 keyword tokens ($EF..$FE)\n")
+        tf.write("NesTokenPtrs::\n")
+        for i in range(16):
+            tf.write(f"    dw NesToken_{i:02X}\n")
+        for i, blob in enumerate(tok_blobs):
+            hx = ", ".join(f"${b:02X}" for b in blob)
+            tf.write(f"NesToken_{i:02X}: db {hx}\n")
+
+    # Extract verbatim raw compressed NES dialogue strings from 3 distinct NES banks (6, 10, 13)
+    def grab_zstr(buf: bytes, off: int) -> bytes:
+        end = buf.find(b"\x00", off)
+        return buf[off : end + 1]
+
+    p2_raw_strings = [
+        # Bank 6 (0x18000): Altair opening & NPC dialogues
+        ("NesDlg_B6_Locked",      grab_zstr(b6, 0x0200)),  # #0: "The door is locked."
+        ("NesDlg_B6_HildaWR",     grab_zstr(b6, 0x020F)),  # #1: "Hilda:The password is 'Wild Rose'."
+        ("NesDlg_B6_HildaRing",   grab_zstr(b6, 0x02AF)),  # #3: "Hilda:That Ring...It's Scott's!..."
+        ("NesDlg_B6_Minwu",       grab_zstr(b6, 0x044E)),  # #5: "Minwu is a virtuous white wizard.He will help you."
+        ("NesDlg_B6_Guard",       grab_zstr(b6, 0x39E5)),  # "Guard:What do you want?"
+        # Bank 10 (0x28000): Townsfolk & multi-page Dreadnought speech
+        ("NesDlg_B10_Mythril",    grab_zstr(b10, 0x0942)), # "Please bring Mythril back to Altair!"
+        ("NesDlg_B10_Emperor",    grab_zstr(b10, 0x0B01)), # "Overthrow the Emperor and restore peace to the world!"
+        ("NesDlg_B10_DreadLong",  grab_zstr(b10, 0x116C)), # Multi-page Dreadnought speech
+        # Bank 13 (0x34000): Emperor battle/endgame dialogue
+        ("NesDlg_B13_EmperorEnd", grab_zstr(b13, 0x14E3)), # "Emperor:Unbelievable... Defeated by you...twice!..."
+    ]
+    with open(os.path.join(OUT_DIR, "nes_dialogue_p2.inc"), "w") as df:
+        df.write("; Auto-generated verbatim raw compressed NES DTE dialogue (Banks 6, 10, 13)\n")
+        for label, blob in p2_raw_strings:
+            hx = ", ".join(f"${b:02X}" for b in blob)
+            df.write(f"{label}::\n    db {hx}\n")
+
+    print(f"Extracted M0-P2 assets (160 rooms, 32x32 tables, Bank 3 CHR, DTE & Banks 6/10/13 dialogue) to {OUT_DIR} successfully.")
 
 
 if __name__ == "__main__":
