@@ -5,7 +5,10 @@ SYM      := build/ff2gbc.sym
 RGBASM   := rgbasm
 RGBLINK  := rgblink
 RGBFIX   := rgbfix
+PYTHON   ?= $(shell for p in .venv/bin/python3 /usr/local/bin/python3 /opt/homebrew/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3 python3; do if [ -x "$$p" ] || command -v "$$p" >/dev/null 2>&1; then "$$p" -c "import pyboy, PIL" >/dev/null 2>&1 && echo "$$p" && break; fi; done)
+ifeq ($(strip $(PYTHON)),)
 PYTHON   := python3
+endif
 
 ASM_SRCS := src/header.asm src/main.asm src/save.asm src/audio.asm src/title.asm src/overworld.asm src/town.asm src/dungeon.asm src/battle.asm src/menu.asm src/ending.asm src/interior.asm src/dialogue.asm src/naming.asm src/p3_core.asm src/p3_menu.asm src/p4_battle.asm src/p4_ui.asm src/p5_world.asm src/p5_map.asm src/p7_story.asm src/p7_scenes.asm src/assets.asm
 OBJS     := $(patsubst src/%.asm,build/obj/%.o,$(ASM_SRCS))
@@ -33,6 +36,8 @@ ASSETS   := build/assets/menu_font.2bpp \
             build/assets/p4_nes_monsters.bin \
             build/assets/nes_rng_256.bin \
             build/assets/p5_worldmap.bin \
+            build/assets/p5_worldmap_tiles.2bpp \
+            build/assets/p4_backdrops.2bpp \
             build/assets/p6_music_data.inc
 
 .PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-all clean
@@ -109,6 +114,9 @@ test-p8: $(ROM)
 	$(PYTHON) tools/verify_p8.py
 
 test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-p8
+
+venv:
+	python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 clean:
 	rm -rf build

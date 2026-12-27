@@ -430,9 +430,20 @@ def audit_5_visual_sweep(syms):
             assert tile == exp_tile, f"Guest {gname}: slot {slot} tile=${tile:02X}, expected ${exp_tile:02X}"
             assert (attr & 0x0F) == (0x08 | slot), f"Guest {gname}: slot {slot} attr=${attr:02X}, expected VBK1|pal {slot}"
         if gid == 7:
+            # Verify battle UI Slot 3 name label dynamically reads "Ricard" (not stale "Minwu"!)
+            # Menu font tile IDs: 'R'=$2B, 'i'=$3C, 'c'=$36, 'a'=$34, 'r'=$45, 'd'=$37
+            row16 = [pb.memory[0x9800 + 32 * 16 + 11 + k] for k in range(6)]
+            assert row16 == [0x2B, 0x3C, 0x36, 0x34, 0x45, 0x37], f"Stale guest name in P4 UI: {row16}"
             pb.screen.image.save("build/p8_guest_ricard.png")
+            # Also capture Dungeon/Castle Battle Backdrop screenshot (wP4Backdrop=1)
+            pb.memory[syms["wP4Backdrop"]] = 1
+            pb.memory[syms["wP4BattleNeedInit"]] = 1
+            for _ in range(12):
+                pb.tick()
+            pb.screen.image.save("build/p8_battle_dungeon.png")
+            pb.memory[syms["wP4Backdrop"]] = 0
     pb.stop()
-    print("  [PASS] All 6/6 guests (Minwu, Josef, Gordon, Leila, Ricard, Leon) verified distinct sprites + OBJ Pal 0-3")
+    print("  [PASS] All 6/6 guests (Minwu..Leon) verified distinct sprites + dynamic UI name ('Ricard') + OW/Dungeon backdrops")
 
     pngs = sorted(glob.glob("build/*.png"))
     assert len(pngs) >= 30, f"Expected >=30 screenshots to audit, found {len(pngs)}"

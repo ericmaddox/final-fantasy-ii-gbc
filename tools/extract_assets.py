@@ -473,11 +473,16 @@ def main():
     p4_chr.extend(extract_tiles(prg, 0x20200, 16))
     open(os.path.join(OUT_DIR, "p4_enemy_chr.2bpp"), "wb").write(p4_chr)
 
-    # --- P5: Exact NES 256-Byte RNG Table (Bank 15 $F900) & 16x12 Downsampled World Map ---
+    # Extract 16 NES Bank 7 battle backdrop tiles (8 Overworld Forest $1F800 + 8 Dungeon/Castle $1FF00)
+    p4_bg = bytearray()
+    p4_bg.extend(extract_tiles(prg, 0x1F800, 8))  # $D0..$D7: Overworld forest canopy/trunks (4x2 repeat)
+    p4_bg.extend(extract_tiles(prg, 0x1FF00, 8))  # $D8..$DF: Dungeon/Castle stone archway (4x2 repeat)
+    open(os.path.join(OUT_DIR, "p4_backdrops.2bpp"), "wb").write(p4_bg)
+
+    # --- P5: Exact NES 256-Byte RNG Table (Bank 15 $F900) & High-Res 128x96 World Map ---
     open(os.path.join(OUT_DIR, "nes_rng_256.bin"), "wb").write(prg[0x3F900 : 0x3FA00])
 
-    # Downsample real 256x256 FF2 overworld (ow_map) into 16x12 minimap tiles (192 bytes):
-    # 0 = Ocean/Water, 1 = Plains/Grass, 2 = Forest/Desert/Snow, 3 = Mountain/Town
+    # Keep 16x12 coarse grid (p5_worldmap.bin) for compatibility
     wm_tiles = bytearray()
     for my in range(12):
         wy = (my * 256) // 12 + 10
@@ -486,14 +491,64 @@ def main():
             mt = ow_map[wy * 256 + wx]
             p0 = b0[mt * 2]
             if p0 & 0x80:
-                wm_tiles.append(3)  # Town / Dungeon landmark
+                wm_tiles.append(3)
             elif (p0 & 0x04) and not (p0 & 0x01):
-                wm_tiles.append(0)  # Ocean
+                wm_tiles.append(0)
             elif p0 & 0x01:
-                wm_tiles.append(1)  # Walkable land
+                wm_tiles.append(1)
             else:
-                wm_tiles.append(2)  # Mountain / Impassable
+                wm_tiles.append(2)
     open(os.path.join(OUT_DIR, "p5_worldmap.bin"), "wb").write(wm_tiles)
+
+    # Generate true 128x96 pixel-accurate 2bpp World Map (16x12 = 192 tiles = 3,072 bytes)
+    # Color 0 = Deep Ocean, Color 1 = Land/Plains/Forest, Color 2 = Mountain/Snow/Desert, Color 3 = Town/Landmark
+    wm_px = [[0] * 128 for _ in range(96)]
+    for py in range(96):
+        wy0 = (py * 256) // 96
+        wy1 = min(255, ((py + 1) * 256) // 96)
+        for px in range(128):
+            wx0 = px * 2
+            wx1 = min(255, wx0 + 1)
+            has_town = False
+            land_cnt = 0
+            mtn_cnt = 0
+            ocean_cnt = 0
+            for wy in (wy0, wy1):
+                for wx in (wx0, wx1):
+                    mt = ow_map[wy * 256 + wx]
+                    p0 = b0[mt * 2]
+                    if p0 & 0x80:
+                        has_town = True
+                    elif (p0 & 0x04) and not (p0 & 0x01):
+                        ocean_cnt += 1
+                    elif p0 & 0x01:
+                        land_cnt += 1
+                    else:
+                        mtn_cnt += 1
+            if has_town:
+                wm_px[py][px] = 3
+            elif ocean_cnt >= 3:
+                wm_px[py][px] = 0
+            elif mtn_cnt > land_cnt:
+                wm_px[py][px] = 2
+            else:
+                wm_px[py][px] = 1
+    wm_chr = bytearray()
+    for ty in range(12):
+        for tx in range(16):
+            for y in range(8):
+                p0_byte = 0
+                p1_byte = 0
+                for x in range(8):
+                    c = wm_px[ty * 8 + y][tx * 8 + x]
+                    bit = 7 - x
+                    if c & 1:
+                        p0_byte |= 1 << bit
+                    if c & 2:
+                        p1_byte |= 1 << bit
+                wm_chr.append(p0_byte)
+                wm_chr.append(p1_byte)
+    open(os.path.join(OUT_DIR, "p5_worldmap_tiles.2bpp"), "wb").write(wm_chr)
 
     print(f"Extracted M0-P5 assets (rooms, CHR, DTE, party/weapons/armor, monsters, 256B RNG, world map) to {OUT_DIR} successfully.")
 

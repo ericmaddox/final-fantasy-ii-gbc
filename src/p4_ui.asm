@@ -108,6 +108,16 @@ P4BattleBGPal:
     RGB555  0,  0,  0
     RGB555  0,  0,  0
     RGB555 31, 14, 14
+    ; BGPAL 5: Overworld Forest/Plains Battle Backdrop (NES Bank 7 $1F800)
+    RGB555  1,  3,  1
+    RGB555  2,  9,  3
+    RGB555  6, 17,  5
+    RGB555 15, 25, 10
+    ; BGPAL 6: Dungeon/Castle Stone Battle Backdrop (NES Bank 7 $1FF00)
+    RGB555  1,  1,  3
+    RGB555  6,  6, 10
+    RGB555 13, 12, 18
+    RGB555 24, 21, 16
 
 ; All 9 distinct NES character OBJ palettes (8 bytes each: 0=trans, 1=outline, 2=primary, 3=skin/highlight)
 P4PartyCharPalTable:
@@ -188,7 +198,7 @@ P4BattleUIInit::
     call MemClear
 
     ld hl, P4BattleBGPal
-    ld b, 40 ; 5 BG palettes
+    ld b, 56 ; 7 BG palettes (0=Window, 1-3=Enemies, 4=GameOver, 5=OW Backdrop, 6=Dungeon Backdrop)
     xor a
     call LoadBGPalettes
     ; Load OBJ Pal 0..2 = Firion, Maria, Guy (24 bytes)
@@ -233,6 +243,12 @@ P4BattleUIInit::
     ld hl, P4EnemyChr
     ld de, _VRAM8800
     ld bc, P4EnemyChrEnd - P4EnemyChr
+    call CopyFromBankToVRAM
+    ; Load 16 NES Bank 7 Battle Backdrop tiles ($D0..$DF) into VRAM Bank 0 $8D00
+    ld a, BANK(P4BackdropTiles)
+    ld hl, P4BackdropTiles
+    ld de, _VRAM8800 + ($50 * 16) ; tiles $D0..$DF
+    ld bc, P4BackdropTilesEnd - P4BackdropTiles
     call CopyFromBankToVRAM
 
     ; VRAM Bank 1: All 9 Party & Guest Battle Sprites ($00..$23 = 36 tiles)
@@ -340,6 +356,9 @@ RenderP4BattleScreen:
     xor a
     ldh [rVBK], a
 
+    ; Draw authentic NES Bank 7 battle backdrop strip across rows 0..1!
+    call DrawP4BackdropStrip
+
     ; Draw up to 8 enemies on BG layer (0 OBJs!)
     call DrawEnemiesOnBG
 
@@ -395,7 +414,7 @@ RenderP4BattleScreen:
     ld de, _SCRN0 + 32 * 16 + 3
     call WriteStrP4
 
-    ; Party names on right side of bottom box
+    ; Party names on right side of bottom box (Slot 3 dynamically shows active guest name!)
     ld hl, StrP4Party1
     ld de, _SCRN0 + 32 * 13 + 11
     call WriteStrP4
@@ -405,10 +424,100 @@ RenderP4BattleScreen:
     ld hl, StrP4Party3
     ld de, _SCRN0 + 32 * 15 + 11
     call WriteStrP4
-    ld hl, StrP4Party4
+    call GetP4ActiveGuestId ; A = 3..8
+    sub 3
+    add a
+    ld hl, P4GuestNamePtrs
+    add l
+    ld l, a
+    jr nc, .gnNc
+    inc h
+.gnNc:
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
     ld de, _SCRN0 + 32 * 16 + 11
     call WriteStrP4
     jp DrawP4PartyAndCursorOAM
+
+; Draw 2-row tiled NES Bank 7 battle backdrop across rows 0..1 (Overworld Forest or Dungeon Stone)
+DrawP4BackdropStrip:
+    ld a, [wP4Backdrop]
+    or a
+    jr z, .bdOw
+    ld b, $D8 ; Dungeon/Castle archway tiles ($D8..$DF)
+    ld c, 6   ; BGPAL 6 (Dungeon stone)
+    jr .bdDraw
+.bdOw:
+    ld b, $D0 ; Overworld forest canopy/trunks ($D0..$D7)
+    ld c, 5   ; BGPAL 5 (Lush forest)
+.bdDraw:
+    ; Row 0: repeat 4 tiles (B, B+1, B+2, B+3) x 5 = 20 cols
+    xor a
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld d, 5
+.r0:
+    ld a, b
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    dec d
+    jr nz, .r0
+    ; Row 1: repeat 4 tiles (B+4, B+5, B+6, B+7) x 5 = 20 cols
+    ld hl, _SCRN0 + 32
+    ld d, 5
+.r1:
+    ld a, b
+    add 4
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    dec d
+    jr nz, .r1
+    ; Set VBK 1 attributes for rows 0..1 to palette C
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld d, 20
+.a0:
+    ld a, c
+    ld [hl+], a
+    dec d
+    jr nz, .a0
+    ld hl, _SCRN0 + 32
+    ld d, 20
+.a1:
+    ld a, c
+    ld [hl+], a
+    dec d
+    jr nz, .a1
+    xor a
+    ldh [rVBK], a
+    ret
+
+P4GuestNamePtrs:
+    dw StrP4GuestMinwu
+    dw StrP4GuestJosef
+    dw StrP4GuestGordon
+    dw StrP4GuestLeila
+    dw StrP4GuestRicard
+    dw StrP4GuestLeon
+
+StrP4GuestMinwu:  db "Minwu ", 0
+StrP4GuestJosef:  db "Josef ", 0
+StrP4GuestGordon: db "Gordon", 0
+StrP4GuestLeila:  db "Leila ", 0
+StrP4GuestRicard: db "Ricard", 0
+StrP4GuestLeon:   db "Leon  ", 0
 
 ; Draw up to 8 living enemies in 4x2 formation on BG layer (_SCRN0, 0 OBJs!)
 DrawEnemiesOnBG:
@@ -452,7 +561,7 @@ DrawEnemiesOnBG:
     inc a ; BGPAL 1 or 2 (or 3 for Ice Flan/Sergeant)
     ld [wP4DrPal], a
 
-    ; Position: col = 1 + (idx & 3)*3, row = 1 if idx < 4 else 6 (3x3 tiles each -> fits 8 cleanly!)
+    ; Position: col = 1 + (idx & 3)*3, row = 2 if idx < 4 else 7 (below 2-row NES backdrop!)
     ld a, [wP4DrIdx]
     and 3
     ld b, a
@@ -462,9 +571,9 @@ DrawEnemiesOnBG:
     ld c, a ; col
     ld a, [wP4DrIdx]
     cp 4
-    ld a, 1
+    ld a, 2
     jr c, .rowOk
-    ld a, 6
+    ld a, 7
 .rowOk:
     ; DE = _SCRN0 + row*32 + col
     ld l, a
@@ -756,6 +865,7 @@ SECTION "P4BattleUIWRAM", WRAM0
 wP4UICur::      db
 wP4BannerMode:: db ; 0=Cmds, 1=Spell, 2=Status, 3=Victory
 wP4BannerDirty:: db
+wP4Backdrop::   db ; 0=Overworld Forest/Plains, 1=Dungeon/Castle Stone
 wP4DrCnt:       db
 wP4DrIdx:       db
 wP4DrTile:      db

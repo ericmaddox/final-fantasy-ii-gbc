@@ -81,26 +81,11 @@ WorldMapBGPal:
     RGB555 16, 20, 26
     RGB555  0,  4, 20
     RGB555 31, 31, 31
-    ; BGPAL 1: Ocean (deep blue)
-    RGB555  0,  0,  0
-    RGB555  2,  8, 22
-    RGB555  3, 12, 26
-    RGB555 10, 18, 30
-    ; BGPAL 2: Plains / Grass (lush green)
-    RGB555  0,  0,  0
-    RGB555  4, 16,  4
-    RGB555  8, 24,  6
-    RGB555 16, 28, 10
-    ; BGPAL 3: Mountains (brown/tan)
-    RGB555  0,  0,  0
-    RGB555 12,  8,  4
-    RGB555 18, 12,  6
-    RGB555 24, 18, 10
-    ; BGPAL 4: Towns / Landmarks (bright gold)
-    RGB555  0,  0,  0
-    RGB555 26, 20,  2
-    RGB555 31, 28,  6
-    RGB555 31, 31, 20
+    ; BGPAL 1: High-Res 128x96 Pixel World Map (0=Ocean, 1=Land, 2=Mountains, 3=Towns)
+    RGB555  2,  8, 22 ; 0: Deep Ocean Blue
+    RGB555  6, 20,  6 ; 1: Lush Continent Green
+    RGB555 22, 16,  8 ; 2: Mountain/Desert/Snow Tan
+    RGB555 31, 30, 12 ; 3: Bright Gold Town/Landmark dots
 
 WorldMapOBJPal:
     ; OBJPAL 0: Bright red/white player marker
@@ -130,7 +115,7 @@ WorldMapInit::
     call MemClear
 
     ld hl, WorldMapBGPal
-    ld b, 40 ; 5 BG palettes
+    ld b, 16 ; 2 BG palettes (0=Window, 1=High-Res Map)
     xor a
     call LoadBGPalettes
     ld hl, WorldMapOBJPal
@@ -151,6 +136,16 @@ WorldMapInit::
     ld bc, 16
     call CopyFromBankToVRAM
 
+    ; Load 192 unique 8x8 tiles (128x96 true pixel-accurate coastlines!) into VRAM Bank 1 $8000
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, P5WorldMapTiles
+    ld de, _VRAM8000
+    ld bc, P5WorldMapTilesEnd - P5WorldMapTiles
+    call MemCopy
+    xor a
+    ldh [rVBK], a
+
     ; Draw outer FF2 Blue Window frame (20x18)
     call DrawWMFrame
 
@@ -159,8 +154,9 @@ WorldMapInit::
     ld de, _SCRN0 + 32 * 1 + 5
     call WriteWMStr
 
-    ; Render 16x12 downsampled real FF2 world map at rows 2..13, cols 2..17
-    ld hl, P5WorldMapData
+    ; Render 16x12 high-res 128x96 pixel world map at rows 2..13, cols 2..17 (tiles $00..$BF in VBK1!)
+    xor a
+    ld [wWMTileIdx], a
     ld b, 0 ; row 0..11
 .rLp:
     push bc
@@ -178,30 +174,17 @@ WorldMapInit::
     ld d, h
     ld e, l ; DE = VRAM dest row start
 
-    ; Recompute src ptr = P5WorldMapData + b * 16
-    ld a, b
-    swap a
-    ld l, a
-    and $0F
-    ld h, a
-    ld a, l
-    and $F0
-    ld l, a
-    ld bc, P5WorldMapData
-    add hl, bc
-
     ld c, 16
 .cLp:
-    ld a, [hl+] ; 0=Ocean, 1=Plains, 2=Mountain, 3=Town
-    inc a       ; BGPAL 1..4
-    ld b, a
     xor a
     ldh [rVBK], a
-    ld a, TILE_BLUE ; solid color-index-2 tile colored by BGPAL 1..4!
+    ld a, [wWMTileIdx]
     ld [de], a
+    inc a
+    ld [wWMTileIdx], a
     ld a, 1
     ldh [rVBK], a
-    ld a, b
+    ld a, OAMF_BANK1 | 1 ; VBK 1 + BGPAL 1
     ld [de], a
     inc de
     dec c
@@ -357,7 +340,10 @@ StrRegPoft:     db "PALOOM - POFT", 0
 StrRegSouth:    db "KASHUAN - MYSIDIA", 0
 
 P5WorldMapData: INCBIN "p5_worldmap.bin" ; 16x12 = 192 B downsampled real FF2 overworld
+P5WorldMapTiles: INCBIN "p5_worldmap_tiles.2bpp" ; 192 tiles (128x96 true pixel coastlines!)
+P5WorldMapTilesEnd:
 
 SECTION "P5WorldMapWRAM", WRAM0
 wWMMarkerX::    db
 wWMMarkerY::    db
+wWMTileIdx:     db

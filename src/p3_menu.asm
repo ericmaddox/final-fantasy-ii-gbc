@@ -657,6 +657,11 @@ DrawMainScreen:
     ld [wP3DrawI], a
     cp 4
     jr nz, .pLp
+
+    ; Footer on row 16: controls hint
+    ld hl, StrP3MainFtr
+    ld de, _SCRN0 + 32 * 16 + 2
+    call WriteStrDE
     jp UpdateP3CursorOAM
 
 ; --- Draw Status Screen ---
@@ -762,6 +767,28 @@ DrawStatusScreen:
     call DrawCurCharStatAtDE
     ld a, $56 ; '%'
     ld [de], a
+
+    ; Right column rows 12..14: Weapon/Shield Skill Levels & Equipped R-Hand summary
+    ld hl, StrStWpn
+    ld de, _SCRN0 + 32 * 12 + 11
+    call WriteStrDE
+    ld a, P3C_WPN_LV + 4 ; Sword skill level
+    call DrawCurCharStatAtDE
+
+    ld hl, StrStShd
+    ld de, _SCRN0 + 32 * 13 + 11
+    call WriteStrDE
+    ld a, P3C_WPN_LV + 0 ; Shield skill level
+    call DrawCurCharStatAtDE
+
+    ld hl, StrStRow
+    ld de, _SCRN0 + 32 * 14 + 11
+    call WriteStrDE
+
+    ; Row 16 footer
+    ld hl, StrP3StatFtr
+    ld de, _SCRN0 + 32 * 16 + 2
+    call WriteStrDE
 
     jp HideP3CursorOAM
 
@@ -953,8 +980,65 @@ DrawMagicScreen:
     ld a, [wP3DrawI]
     inc a
     ld [wP3DrawI], a
-    cp 8
+    cp 7
     jr nz, .mgLp
+
+    ; Lower panel (rows 12..15): 4-character Party HP/MP summary (as NES FF2!)
+    xor a
+    ld [wP3DrawI], a
+.mgPLp:
+    ld a, [wP3DrawI]
+    add 12 ; rows 12..15
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, _SCRN0 + 2
+    add hl, de
+    ld d, h
+    ld e, l
+    push de
+    ld a, [wP3DrawI]
+    call DrawCharName6AtDE
+    pop de
+    ld hl, 7
+    add hl, de
+    ld d, h
+    ld e, l
+    ld a, $21 ; 'H'
+    ld [de], a
+    inc de
+    ld a, [wP3DrawI]
+    call GetCharBaseHL_UI
+    ld bc, P3C_HP_LO
+    add hl, bc
+    call ReadWRAM3HL
+    call WriteDec3AtDE
+    ld a, $01
+    ld [de], a
+    inc de
+    ld a, $26 ; 'M'
+    ld [de], a
+    inc de
+    ld a, [wP3DrawI]
+    call GetCharBaseHL_UI
+    ld bc, P3C_MP_LO
+    add hl, bc
+    call ReadWRAM3HL
+    call WriteDec3AtDE
+
+    ld a, [wP3DrawI]
+    inc a
+    ld [wP3DrawI], a
+    cp 4
+    jr nz, .mgPLp
+
+    ld hl, StrP3MagFtr
+    ld de, _SCRN0 + 32 * 16 + 2
+    call WriteStrDE
     jp UpdateP3CursorOAM
 
 ; --- Draw 3-Slot SRAM v2 Save/Load Screen ---
@@ -1407,6 +1491,12 @@ StrSpWarp: db "Warp", 0
 StrSpFire: db "Fire", 0
 StrSpBliz: db "Blizzard", 0
 StrSpThun: db "Thunder", 0
+StrP3MainFtr: db "A:Open  B:Exit", 0
+StrStWpn:     db "WPN: ", 0
+StrStShd:     db "SHD: ", 0
+StrStRow:     db "ROW:  F", 0
+StrP3StatFtr: db "L-R:Char  B:Back", 0
+StrP3MagFtr:  db "A:Cast  B:Back", 0
 
 SECTION "P3MenuWRAMScratch", WRAM0
 wP3MenuMode::   db

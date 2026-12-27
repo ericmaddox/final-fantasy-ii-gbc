@@ -1,23 +1,26 @@
-# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.1`)
+# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.2`)
 
 A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, dialogue, and music directly at build time from a user-supplied NES ROM. All vertical-slice milestones (**M0–M8c**) and 1:1 parity phases (**P1–P8**) are complete and verified across **18/18** automated PyBoy test suites (`0` warnings, `0` dropped frames).
 
 ## Target Hardware Specs & Final ROM Hashes
 - **Cartridge:** 512 KB ROM (`32 × 16 KB` banks), **MBC3 + RAM + BATTERY** (`$13`), **32 KB SRAM** (`$03`)
 - **Mode:** **CGB-only** (`$0143 = $C0`), double-speed CPU (`8.388 MHz`), dual VRAM banks, 8 BG + 8 OBJ RGB555 palettes
-- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.1`):**
-  - **CRC32:** `15F83E37`
-  - **SHA-1:** `f164a91dca12879a45fbe7cbf23919cf6dc4ebb7`
-  - **SHA-256:** `fb853d4c89d794246ff72ffddb705d6012dbdda8248f4ec6d5ddc24db191aafe`
+- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.2`):**
+  - **CRC32:** `6D3F5A71`
+  - **SHA-1:** `e1d1399441a46be689aadc44b84c6e65d693453a`
+  - **SHA-256:** `995e88884ad184de7246423d7782a54bcc0ffe2e010fba609cfda8ee1a0c49cc`
 
 ## Prerequisites
 - **RGBDS** (`rgbasm`, `rgblink`, `rgbfix`, `rgbgfx`) — e.g. `brew install rgbds`
-- **Python 3** with `pyboy` and `Pillow` (for asset extraction, music transpilation, and automated emulator verification)
+- **Python 3** with `pyboy` and `Pillow` (listed in `requirements.txt`). The `Makefile` automatically detects a Python interpreter that has `pyboy` and `Pillow` installed (checking `.venv/bin/python3`, `/usr/local/bin/python3`, `/opt/homebrew/bin/python3`, Python.framework, and `python3`). On a fresh machine without global `pyboy`, run `make venv` once to create `.venv` and install `requirements.txt`.
 - **Source ROM** placed in the project root (not included in this repository, git-ignored):
   - `Final Fantasy II (English v2.2b)[Restored v1.0d].nes` (`262,160` bytes, PRG CRC32 `42095c30`)
 
 ## Build & Verify
 ```sh
+# Optional: create project .venv with pyboy + Pillow on a fresh machine
+make venv
+
 # Extract assets, transpile NES music, and assemble build/ff2gbc.gbc
 make
 

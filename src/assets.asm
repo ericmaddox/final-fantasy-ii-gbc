@@ -95,6 +95,10 @@ PartyAll9Tiles::
     INCBIN "party_all9.2bpp"
 PartyAll9TilesEnd::
 
+P4BackdropTiles::
+    INCBIN "p4_backdrops.2bpp"
+P4BackdropTilesEnd::
+
 ; Reserve Bank 31 so rgblink/rgbfix produces a 512 KB MBC3 cartridge
 SECTION "ROMSize512KBMarker", ROMX, BANK[31]
     db "FF2GBC-512K"
