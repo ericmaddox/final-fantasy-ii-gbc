@@ -897,11 +897,21 @@ DrawBlueWindowFrame:
     ldh [rVBK], a
     ret
 
-; Write null-terminated tile string HL to _SCRN1 at DE (VBK 0)
+; Wait for LCD Mode 0 (HBlank) or Mode 1 (VBlank) so VRAM writes never drop
+WaitVRAMReady:
+    ldh a, [rSTAT]
+    and $02 ; bit 1 set during Mode 2 (OAM) / Mode 3 (VRAM locked)
+    jr nz, WaitVRAMReady
+    ret
+
+; Write null-terminated tile string HL to _SCRN1 at DE (VBK 0, VRAM-safe)
 WriteWinStr:
     ld a, [hl+]
     or a
     ret z
+    ld c, a
+    call WaitVRAMReady
+    ld a, c
     ld [de], a
     inc de
     jr WriteWinStr
@@ -1142,12 +1152,15 @@ RenderWRAM4Page:
     ld e, l
     pop hl
 
-    ; Blit B tiles from WRAM4[HL] to _SCRN1[DE]
+    ; Blit B tiles from WRAM4[HL] to _SCRN1[DE] (VRAM-safe on strict hardware/mGBA!)
 .blitLp:
     ld a, b
     or a
     jr z, .lineNext
     call ReadWRAM4HL
+    ld c, a
+    call WaitVRAMReady
+    ld a, c
     ld [de], a
     inc hl
     inc de
@@ -1182,7 +1195,8 @@ RenderWRAM4Page:
     jr z, .noMore
     ld a, 1
     ld [wP2DlgHasMore], a
-    ; Draw '...' continuation prompt at (18, 4)
+    ; Draw '...' continuation prompt at (18, 4) (VRAM-safe)
+    call WaitVRAMReady
     ld a, TILE_ELLIPSIS
     ld [_SCRN1 + 32 * 4 + 18], a
     ret

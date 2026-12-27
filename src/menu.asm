@@ -361,29 +361,7 @@ RefreshMenuPartyPanel:
     inc h
 .nc0:
     push hl
-    ld a, l
-    add CHAR_ROW
-    ld l, a
-    jr nc, .ncR
-    inc h
-.ncR:
-    ld a, [hl]
-    or a
-    ld a, TILE_A + 5 ; 'F'
-    jr z, .putR
-    ld a, TILE_A + 1 ; 'B'
-.putR:
-    ld [de], a
-    inc de
-    ld a, TILE_BLUE
-    ld [de], a
-    inc de
-
-    ; 3-char Name (C is preserved!)
-    pop hl
-    push hl
-    ld a, c
-    ; Write up to 6-char custom name from wPartyNames[C * 8]
+    ; Write up to 6-char custom name from wPartyNames[C * 8] (no stray 'F' prefix)
     ld a, c
     add a
     add a

@@ -35,6 +35,57 @@ for i, ch in enumerate("abcdefghijklmnopqrstuvwxyz"):
 TILE_TO_CHAR = {v: k for k, v in CHAR_TO_TILE.items()}
 TILE_TO_CHAR[0x01] = " "
 TILE_TO_CHAR[0x09] = " "  # TILE_BLUE
+for i in range(10):
+    TILE_TO_CHAR[0x10 + i] = str(i)
+TILE_TO_CHAR[0x4E] = "'"
+TILE_TO_CHAR[0x4F] = ","
+TILE_TO_CHAR[0x50] = "."
+TILE_TO_CHAR[0x51] = ":"
+TILE_TO_CHAR[0x52] = "-"
+TILE_TO_CHAR[0x53] = "~"  # ellipsis
+TILE_TO_CHAR[0x54] = "!"
+TILE_TO_CHAR[0x55] = "?"
+
+
+def read_scrn1_text(pb):
+    """Read 20x6 Window _SCRN1 ($9C00) dialogue rows 1..4 (cols 1..18) as ASCII."""
+    rows = []
+    for r in range(1, 5):
+        s = []
+        for c in range(1, 19):
+            t = pb.memory[0x9C00 + r * 32 + c]
+            s.append(TILE_TO_CHAR.get(t, "?"))
+        rows.append("".join(s).rstrip())
+    return rows
+
+
+def verify_interior_vram_matches_wram2(pb, syms, label):
+    """Verify visible 10x9 metatiles in _SCRN0 match active WRAM2 32x32 map (0 stale/corrupt tiles)."""
+    cam_x = pb.memory[syms["wIntCamX"]]
+    cam_y = pb.memory[syms["wIntCamY"]]
+    # Read WRAM2 $D000..$D3FF grid and $D700..$D8FF metatile TL/TR/BL/BR
+    saved_svbk = pb.memory[0xFF70]
+    pb.memory[0xFF70] = 2
+    mismatches = 0
+    for dy in range(9):
+        wy = cam_y + dy
+        if wy >= 32:
+            continue
+        for dx in range(10):
+            wx = cam_x + dx
+            if wx >= 32:
+                continue
+            mt = pb.memory[0xD000 + wy * 32 + wx] & 0x7F
+            exp_tl = pb.memory[0xD700 + mt]
+            exp_tr = pb.memory[0xD780 + mt]
+            exp_bl = pb.memory[0xD800 + mt]
+            exp_br = pb.memory[0xD880 + mt]
+            vaddr = 0x9800 + ((wy & 15) * 64) + ((wx & 15) * 2)
+            got = (pb.memory[vaddr], pb.memory[vaddr + 1], pb.memory[vaddr + 32], pb.memory[vaddr + 33])
+            if got != (exp_tl, exp_tr, exp_bl, exp_br):
+                mismatches += 1
+    pb.memory[0xFF70] = saved_svbk
+    assert mismatches == 0, f"[FAIL Defect 3] {label}: {mismatches}/90 visible metatiles mismatched WRAM2 (stale/corrupt tiles)!"
 
 # Naming grid layout (9 cols x 6 rows)
 NAMING_GRID = [
@@ -358,12 +409,13 @@ def main():
     assert pb.memory[syms["wDebugMode"]] == 0, "wDebugMode must be 0 in release play!"
     assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
 
-    # Open Party Menu (B) and verify all 4 custom names appear in _SCRN0 VRAM!
+    # Open Party Menu (B) and verify all 4 custom names appear WITHOUT stray 'F ' prefix!
     press(pb, "b", hold=4, wait=15)
     assert pb.memory[syms["wGameState"]] == 5, f"Expected STATE_MENU (5), got {pb.memory[syms['wGameState']]}"
     menu_scr = read_scrn0_text(pb)
     for nm in custom_names:
         assert nm in menu_scr, f"[FAIL Item 3] Custom name {nm!r} missing from Party Menu:\n{menu_scr}"
+        assert f"F {nm}" not in menu_scr, f"[FAIL Defect 6] Stray 'F ' prefix before {nm!r} in Party Menu:\n{menu_scr}"
     pb.screen.image.save("build/play_custom_menu.png")
     press(pb, "b", hold=4, wait=15)
     assert pb.memory[syms["wGameState"]] == 1
@@ -382,9 +434,55 @@ def main():
         f"[FAIL Item 2] Walking into Altair entered state={pb.memory[syms['wGameState']]} instead of P1 STATE_INTERIOR (9)"
     )
     assert pb.memory[syms["wIntMapId"]] == 0x05, f"Expected Altair ($05), got ${pb.memory[syms['wIntMapId']]:02X}"
+    pb.screen.image.save("build/play_town_altair.png")
+    verify_interior_vram_matches_wram2(pb, syms, "Altair entry")
 
+    # Defect 5 check: pressing A on empty interior tile NEVER opens Party Menu or consumes items!
+    pot_before_a = pb.memory[syms["wItemPotions"]]
+    for _ in range(3):
+        press(pb, "a", hold=3, wait=6)
+    assert pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wP2DlgMode"]] == 0, (
+        f"[FAIL Defect 5] Pressing A on empty tile changed state={pb.memory[syms['wGameState']]}, dlg={pb.memory[syms['wP2DlgMode']]}"
+    )
+    assert pb.memory[syms["wItemPotions"]] == pot_before_a, "[FAIL Defect 5] Pressing A in interior consumed a Potion!"
+
+    # Defect 1 & 4 & 2 checks: NPC stays anchored (no mimic), camera centered, rendered dialogue readable!
     altair_grid, altair_props = load_interior_grid(0x05)
     altair_npcs = {(11, 16)}  # Townsperson NPC in Altair
+    path_npc = bfs_interior_path(altair_grid, altair_props, (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]), (11, 17), blocked_npcs=altair_npcs)
+    walk_interior_steps(pb, syms, path_npc)
+    verify_interior_vram_matches_wram2(pb, syms, "Altair after walk to (11,17)")
+    # Camera centering check at (11,17): player OAM must be strictly centered at (Y=80, X=72)
+    assert (pb.memory[0xFE00], pb.memory[0xFE01]) == (80, 72), (
+        f"[FAIL Defect 4] Player not centered at (11,17): OAM=({pb.memory[0xFE00]},{pb.memory[0xFE01]}), expected (80,72)"
+    )
+    # Talk to Altair Townsperson (all pages) and verify rendered _SCRN1 text (no garbled tiles)
+    press(pb, "up", hold=2, wait=4)
+    press(pb, "a", hold=4, wait=15)  # Action menu
+    press(pb, "a", hold=4, wait=15)  # Talk -> Page 1
+    p1_rows = read_scrn1_text(pb)
+    pb.screen.image.save("build/play_altair_npc_dlg.png")
+    p1_text = " ".join(p1_rows)
+    assert "Dreadnought" in p1_text and "?" not in p1_text, f"[FAIL Defect 2] Altair NPC page 1 garbled: {p1_rows}"
+    # Advance remaining pages to close cleanly
+    for _ in range(5):
+        if pb.memory[syms["wP2DlgMode"]] == 0:
+            break
+        press(pb, "a", hold=4, wait=15)
+        if pb.memory[syms["wP2DlgMode"]] != 0:
+            pg = read_scrn1_text(pb)
+            assert "?" not in " ".join(pg), f"[FAIL Defect 2] Altair NPC continuation page garbled: {pg}"
+    assert pb.memory[syms["wP2DlgMode"]] == 0, "Altair NPC dialogue did not close cleanly!"
+    # NPC fixed-position check: walk DOWN 2 tiles -> NPC OAM Y must decrease by 32 px!
+    npc_y_before = pb.memory[0xFE10]
+    walk_interior_steps(pb, syms, ["down", "down"])
+    npc_y_after = pb.memory[0xFE10]
+    assert npc_y_after == npc_y_before - 32, (
+        f"[FAIL Defect 1] Altair NPC mimicked player! OAM Y stayed {npc_y_after} instead of {npc_y_before - 32}"
+    )
+    verify_interior_vram_matches_wram2(pb, syms, "Altair after walking south")
+    print("  [PASS] 2a. Phase 1 checks: NPC fixed-anchor, camera centered, VRAM=WRAM2 (0 corrupt tiles), Altair NPC text clean, A-routing clean")
+
     altair_buildings = [
         ("Sanctuary",   (25,  5), 0x2C, False),
         ("Item Shop",   ( 5,  7), 0x27, True),
@@ -408,8 +506,21 @@ def main():
             f"[FAIL Item 2] Walking into {bname} door ({dx},{dy}) did not enter map ${dest_map:02X} "
             f"(state={pb.memory[syms['wGameState']]}, map=${pb.memory[syms['wIntMapId']]:02X})"
         )
-        # Test working Shop/Inn inside shop buildings
-        if bname == "Inn":
+        # Test working Shop/Inn inside shop buildings & Rebel HQ Guard rendered dialogue
+        if bname == "Rebel HQ":
+            # Walk to Rebel Guard (16, 26) -> stand at (16, 27) facing Up, verify rendered dialogue!
+            walk_interior_steps(pb, syms, ["up", "right", "right", "right"])
+            press(pb, "up", hold=2, wait=4)
+            press(pb, "a", hold=4, wait=15)
+            press(pb, "a", hold=4, wait=15)
+            g_rows = read_scrn1_text(pb)
+            pb.screen.image.save("build/play_guard_dlg.png")
+            assert "Guard:" in g_rows[0] and "What do you" in g_rows[0] and "want?" in g_rows[1] and "?" not in g_rows[0], (
+                f"[FAIL Defect 2] Guard dialogue garbled: {g_rows}"
+            )
+            press(pb, "a", hold=4, wait=15)
+            walk_interior_steps(pb, syms, ["left", "left", "left", "down"])
+        elif bname == "Inn":
             gil_before = pb.memory[syms["wGil"]]
             press(pb, "a", hold=4, wait=15)
             assert pb.memory[syms["wGameState"]] == 6, "Inn did not open STATE_SHOP (6)!"
@@ -469,6 +580,8 @@ def main():
             f"[FAIL Item 1] Failed to enter {tname} at ({tx},{ty}) "
             f"(state={pb.memory[syms['wGameState']]}, map=${pb.memory[syms['wIntMapId']]:02X})"
         )
+        pb.screen.image.save(f"build/play_town_{tname.lower()}.png")
+        verify_interior_vram_matches_wram2(pb, syms, f"{tname} entry")
         # Enter and exit the Inn ($2B) inside each town along the route by joypad only!
         tgrid, tprops = load_interior_grid(tmap)
         tcur = (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]])

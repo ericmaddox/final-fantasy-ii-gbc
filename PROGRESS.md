@@ -130,8 +130,20 @@
   - **Visual Polish Sweep**: `51/51` screenshots verified (`160×144`, non-blank, multi-color palettes); caught and fixed `m2_altair_gate.png` being captured on the 1-frame LCD-OFF transition.
   - **Final ROM Hashes (`build/ff2gbc.gbc`, `v1.0.6` text accuracy release)**: CRC32 `A85B70ED`, SHA-1 `a061d5b9714ecd193c3ecd94b9019f9d45e5179a`, SHA-256 `369c5330da91c284b449d918e7bf2c8716f3200420836271b97e2d3fbd974f0a`. Fixed 4 truncated town dialogues (`DlgMinwuInfo`, `DlgHildaAskWR`, `DlgGatreaInfo`, `DlgPaloomInfo`) via full multi-page word-wrapped pagination in `src/town.asm` + `extract_assets.py`, added missing `$E1`/`$E2` contractions in `src/dialogue.asm`, and added `tools/verify_text.py` (`190/190` strings verified, `19/19` suites in `make test-all`). Tagged `v1.0.6`.
 
+## Adopted 1:1 Verification Gates (Binding Process Standard)
+1. **State-matched differential checkpoints:** Match NES vs GBC by game state (same town, same tile, same dialogue page), never raw frame counts; document RNG seeding or encounter suppression per route segment.
+2. **Structural visual equivalence:** Compare layout, rendered text content, sprite positions, and entity counts via reusable per-screen rules in the harness; intentional GBC palette/resolution differences are not defects.
+3. **Rendered audio parity:** Compare rendered note onset, pitch, and duration for all 30 tracks and 14 SFX against NES renders, ahead of human listening sign-off.
+4. **Release-to-release save migration:** Every release loads the previous release's SRAM fixture (starting from `v1.0.7`) and asserts party, inventory, position, and flags remain intact.
+5. **Performance budget asserts:** Enforce frame-time / dropped-frame budgets across towns, battles, and overworld in PyBoy and mGBA.
+6. **Fuzz pass:** Run 100,000 random-input frames per major state; assert no crash, no softlock, and valid state invariants throughout.
+7. **Playthrough bot + branch checks:** Verify optional towns/content, flee vs fight, keyword order variations, and guest swap timing with documented routes for fast failure localization.
+8. **Coverage map & defect ledger:** Maintain `docs/COVERAGE.md` (with denominators, independently spot-checked by Dorothy) and `docs/DEFECTS.md`.
+9. **SameBoy in the gate & hardware honesty:** Include SameBoy in the verification gate (or report headless build status plainly with build-from-source options); state real-hardware status plainly in every report until tested on a flash cart.
+10. **10-minute `test-all` budget:** Keep full `make test-all` under 10 minutes (tiering `test-fast` / `test-full` or parallelizing as needed).
+
 ## Build & Verify
 ```sh
 make          # Extract assets from NES ROM and assemble build/ff2gbc.gbc
-make test-all # Run all 18 PyBoy verification suites (M1–M8c + P1–P8)
+make test-all # Run all automated PyBoy + mGBA verification suites
 ```

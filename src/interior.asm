@@ -642,33 +642,42 @@ LoadNESInteriorCHR:
     ret
 
 ; ---------------------------------------------------------------------------
+; CalcClampedCamX / CalcClampedCamY - maps player coord A -> clamped camera
+; ---------------------------------------------------------------------------
+CalcClampedCamX:
+    cp 4
+    jr nc, .xMinOk
+    xor a
+    ret
+.xMinOk:
+    sub 4
+    cp 23
+    ret c
+    ld a, 22
+    ret
+
+CalcClampedCamY:
+    cp 4
+    jr nc, .yMinOk
+    xor a
+    ret
+.yMinOk:
+    sub 4
+    cp 24
+    ret c
+    ld a, 23
+    ret
+
+; ---------------------------------------------------------------------------
 ; ComputeInteriorCamera - clamps camera to [0..22] x [0..23] around (wIntX, wIntY)
 ; ---------------------------------------------------------------------------
 ComputeInteriorCamera:
     ld a, [wIntX]
-    cp 4
-    jr nc, .cxMinOk
-    xor a
-    jr .cxSet
-.cxMinOk:
-    sub 4
-    cp 23
-    jr c, .cxSet
-    ld a, 22
-.cxSet:
+    call CalcClampedCamX
     ld [wIntCamX], a
 
     ld a, [wIntY]
-    cp 4
-    jr nc, .cyMinOk
-    xor a
-    jr .cySet
-.cyMinOk:
-    sub 4
-    cp 24
-    jr c, .cySet
-    ld a, 23
-.cySet:
+    call CalcClampedCamY
     ld [wIntCamY], a
     ret
 
@@ -824,7 +833,7 @@ QueueInteriorCol:
     ld de, wStripQueue
     xor a
     ld [wStripCount], a
-    ld b, 10 ; 10 metatiles tall
+    ld b, 11 ; 11 metatiles tall (covers 9 visible + 2 margin, zero stale wrap!)
 .lp:
     push bc
     ld a, [wIntDrawY]
@@ -1004,39 +1013,6 @@ InteriorUpdate::
 
     call ComputeInteriorCamera
 
-    ; Stream new edge column or row if camera moved
-    ld a, [wIntCamX]
-    ld b, a
-    ld a, [wIntOldCamX]
-    cp b
-    jr z, .chkCamY
-    jr c, .camRight
-    ; Camera moved left -> stream wIntCamX
-    ld a, b
-    call QueueInteriorCol
-    jr .camDone
-.camRight:
-    ; Camera moved right -> stream wIntCamX + 10
-    ld a, b
-    add 10
-    call QueueInteriorCol
-    jr .camDone
-.chkCamY:
-    ld a, [wIntCamY]
-    ld b, a
-    ld a, [wIntOldCamY]
-    cp b
-    jr z, .camDone
-    jr c, .camDown
-    ; Camera moved up -> stream wIntCamY
-    ld a, b
-    call QueueInteriorRow
-    jr .camDone
-.camDown:
-    ; Camera moved down -> stream wIntCamY + 9
-    ld a, b
-    add 9
-    call QueueInteriorRow
 .camDone:
     ld a, [wIntCamX]
     swap a
@@ -1226,14 +1202,58 @@ InteriorUpdate::
     pop bc
     jp nc, UpdateInteriorSprite ; BLOCKED by NPC!
 
-    ; Case 4: Walkable! Start smooth 8-frame step
+    ; Case 4: Walkable! Start smooth 8-frame step & pre-stream incoming edge strip!
     ld a, b
     ld [wStepDX], a
     ld a, c
     ld [wStepDY], a
     ld a, 8
     ld [wStepTimer], a
-    ret
+
+    ; Pre-queue incoming column/row BEFORE it scrolls onto screen!
+    ld a, [wStepDX]
+    or a
+    jr z, .preChkY
+    ld a, [wIntX]
+    ld b, a
+    ld a, [wStepDX]
+    add b
+    call CalcClampedCamX
+    ld b, a ; B = targetCamX
+    ld a, [wIntCamX]
+    cp b
+    ret z
+    jr c, .preRight
+    ; Moving Left -> stream targetCamX
+    ld a, b
+    jp QueueInteriorCol
+.preRight:
+    ; Moving Right -> stream targetCamX + 9 (incoming rightmost visible col!)
+    ld a, b
+    add 9
+    jp QueueInteriorCol
+.preChkY:
+    ld a, [wStepDY]
+    or a
+    ret z
+    ld a, [wIntY]
+    ld b, a
+    ld a, [wStepDY]
+    add b
+    call CalcClampedCamY
+    ld b, a ; B = targetCamY
+    ld a, [wIntCamY]
+    cp b
+    ret z
+    jr c, .preDown
+    ; Moving Up -> stream targetCamY
+    ld a, b
+    jp QueueInteriorRow
+.preDown:
+    ; Moving Down -> stream targetCamY + 8 (incoming bottommost visible row!)
+    ld a, b
+    add 8
+    jp QueueInteriorRow
 
 .doExitToOverworld:
     ; If entered from Overworld via P5, return to exact saved (wP5OwRetX, wP5OwRetY)!
@@ -1343,7 +1363,7 @@ UpdateInteriorScrollAndSpriteMidStep:
     add a
     ld c, a ; C = 2..14 px moved
 
-    ; Check if camera will move on X (i.e. target camX != current camX)
+    ; Scroll SCX by +-c IF AND ONLY IF targetCamX != wIntCamX (eliminates edge snap/desync!)
     ld a, [wIntCamX]
     swap a
     and $F0
@@ -1355,27 +1375,25 @@ UpdateInteriorScrollAndSpriteMidStep:
     ld b, a
     ld a, [wStepDX]
     add b ; target X
-    cp 4
-    jr c, .noCamDX
-    cp 27
-    jr nc, .noCamDX
-    ; Check if current X was also in scrolling zone or entering it
-    ld a, [wStepDX]
-    bit 7, a
-    jr nz, .scxSub
-    ld a, d
-    add c
-    ld d, a
-    jr .noCamDX
-.scxSub:
+    call CalcClampedCamX
+    ld b, a
+    ld a, [wIntCamX]
+    cp b
+    jr z, .noCamDX
+    jr c, .scxAdd
     ld a, d
     sub c
+    ld d, a
+    jr .noCamDX
+.scxAdd:
+    ld a, d
+    add c
     ld d, a
 .noCamDX:
     ld a, d
     ld [wScrollX], a
 
-    ; Same for Y
+    ; Scroll SCY by +-c IF AND ONLY IF targetCamY != wIntCamY
     ld a, [wIntCamY]
     swap a
     and $F0
@@ -1387,20 +1405,19 @@ UpdateInteriorScrollAndSpriteMidStep:
     ld b, a
     ld a, [wStepDY]
     add b ; target Y
-    cp 4
-    jr c, .noCamDY
-    cp 28
-    jr nc, .noCamDY
-    ld a, [wStepDY]
-    bit 7, a
-    jr nz, .scySub
-    ld a, e
-    add c
-    ld e, a
-    jr .noCamDY
-.scySub:
+    call CalcClampedCamY
+    ld b, a
+    ld a, [wIntCamY]
+    cp b
+    jr z, .noCamDY
+    jr c, .scyAdd
     ld a, e
     sub c
+    ld e, a
+    jr .noCamDY
+.scyAdd:
+    ld a, e
+    add c
     ld e, a
 .noCamDY:
     ld a, e
@@ -1555,7 +1572,7 @@ WriteFirionOAMAtDE:
     ld [hl+], a
     ld a, c
     ld [hl+], a
-    ret
+    jp DrawInteriorNPCs
 
 .flipped:
     ld a, e
@@ -1719,33 +1736,45 @@ DrawInteriorNPCs:
     ld b, a
     ld a, [wIntMapId]
     cp b
-    jr nz, .skipEntry
+    jp nz, .skipEntry
 
-    ; Read npcX, npcY
+    ; Read npcX, npcY -> anchor smoothly to world pixels ((npcX*16 - wScrollX) + 8)
     inc hl
-    ld a, [hl+] ; npcX
+    ld a, [hl+] ; npcX (0..31)
     ld b, a
     ld a, [wIntCamX]
     ld c, a
     ld a, b
     sub c
-    cp 10
-    jr nc, .skip4 ; off-screen horizontally
+    cp 11
+    jp nc, .skip4 ; off-screen horizontally
+    ld a, b
     swap a
-    and $F0
+    and $F0 ; (npcX * 16) & $FF
+    ld c, a
+    ld a, [wScrollX]
+    ld b, a
+    ld a, c
+    sub b
     add 8
     ld [wIntNpcScrX], a
 
-    ld a, [hl+] ; npcY
+    ld a, [hl+] ; npcY (0..31)
     ld b, a
     ld a, [wIntCamY]
     ld c, a
     ld a, b
     sub c
-    cp 9
+    cp 10
     jr nc, .skip3 ; off-screen vertically
+    ld a, b
     swap a
-    and $F0
+    and $F0 ; (npcY * 16) & $FF
+    ld c, a
+    ld a, [wScrollY]
+    ld b, a
+    ld a, c
+    sub b
     add 16
     ld [wIntNpcScrY], a
 
