@@ -17,6 +17,6 @@ Tracks all defects surfaced during human playtesting, independent audits, and au
 
 | ID | Item | Status | Blocker / Next Action |
 | :--- | :--- | :--- | :--- |
-| **O-01** | SameBoy headless gate | **OPEN (tooling)** | Homebrew `sameboy` (`1.0.5`) is GUI-only macOS cask; requires building headless `tester` from source (`git clone https://github.com/LIJI32/SameBoy && make tester` with `clang`). |
-| **O-02** | Headless NES emulator differential WAV render | **OPEN (tooling)** | `fceux 2.8.1` is bottled in Homebrew (`brew install fceux`) if Eric wants live NES WAV capture alongside our mathematical Bank 13 `$9E0D` vs GBC APU parity check. |
+| **O-01** | SameBoy headless gate | **CLOSED (PASS)** | Built `sameboy_tester` v1.0.5 from `LIJI32/SameBoy` with `clang`, installed at `~/.local/share/sameboy_tester/sameboy_tester`, wired into `verify_gates.py` Gate 9: **0 warnings/errors**, clean 160×144 CGB render (`build/sameboy_cgb_title.png`). |
+| **O-02** | Headless `fceux` live NES WAV capture | **BLOCKED (macOS Qt6 headless)** | Installed `fceux 2.8.1` via Homebrew (`/opt/homebrew/bin/fceux`) and verified live NES `$F900` RAM match under native `cocoa`, but `fceux 2.8.1` SIGSEGVs (`rc=139`) under `QT_QPA_PLATFORM=offscreen` (`VideoDriver=0/1`), hangs with OpenGL (`2`), stalls without foreground GUI focus under `cocoa`, and does not flush `--soundrecord` WAV headlessly. Requires a truly headless NES core (e.g., `libretro`/Mesen CLI or interactive `fceux` capture) for automated NES WAV recording. |
 | **O-03** | Real GBC flash-cart hardware playtest & human audio listening | **OPEN (Eric)** | Pending Eric's flash-cart test and ear check on speakers / `build/audio/*.wav`. |
