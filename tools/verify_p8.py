@@ -399,8 +399,41 @@ def audit_4_pure_joypad_playtest(syms):
     print(f"  [PASS] Pure-joypad end-to-end playthrough: {len(beats)}/{len(beats)} beats reached alive (0 state injection!)")
 
 
-def audit_5_visual_sweep():
-    print("\n=== 5. VISUAL POLISH SWEEP ===")
+def audit_5_visual_sweep(syms):
+    print("\n=== 5. VISUAL POLISH SWEEP & ALL-6-GUESTS SPRITE CHECK ===")
+    # Verify all 6 guests (3=Minwu, 4=Josef, 5=Gordon, 6=Leila, 7=Ricard, 8=Leon) in P4 battle Slot 3
+    pb = PyBoy(GBC_ROM, window="null", sound_emulated=False)
+    pb.set_emulation_speed(0)
+    for _ in range(180):
+        pb.tick()
+    press(pb, "start", hold=4, wait=15)
+    pb.memory[syms["wP4CmdArg0"]] = 7
+    pb.memory[syms["wP4CmdReq"]] = 1
+    for _ in range(6):
+        pb.tick()
+    guest_names = {3: "Minwu", 4: "Josef", 5: "Gordon", 6: "Leila", 7: "Ricard", 8: "Leon"}
+    for gid, gname in guest_names.items():
+        saved = pb.memory[0xFF70]
+        pb.memory[0xFF70] = 3
+        pb.memory[0xD201] = gid  # P7_ACTIVE_GUEST
+        pb.memory[0xFF70] = saved
+        pb.memory[syms["wP4BattleNeedInit"]] = 1
+        pb.memory[syms["wGameState"]] = 12
+        for _ in range(12):
+            pb.tick()
+        # OAM slots 0..3 = Firion (pal 0), 4..7 = Maria (pal 1), 8..11 = Guy (pal 2), 12..15 = Guest (pal 3, tile=gid*4)
+        for slot in range(4):
+            oam_off = 0xFE00 + slot * 16
+            tile = pb.memory[oam_off + 2]
+            attr = pb.memory[oam_off + 3]
+            exp_tile = (gid * 4) if slot == 3 else (slot * 4)
+            assert tile == exp_tile, f"Guest {gname}: slot {slot} tile=${tile:02X}, expected ${exp_tile:02X}"
+            assert (attr & 0x0F) == (0x08 | slot), f"Guest {gname}: slot {slot} attr=${attr:02X}, expected VBK1|pal {slot}"
+        if gid == 7:
+            pb.screen.image.save("build/p8_guest_ricard.png")
+    pb.stop()
+    print("  [PASS] All 6/6 guests (Minwu, Josef, Gordon, Leila, Ricard, Leon) verified distinct sprites + OBJ Pal 0-3")
+
     pngs = sorted(glob.glob("build/*.png"))
     assert len(pngs) >= 30, f"Expected >=30 screenshots to audit, found {len(pngs)}"
     passed = 0
@@ -419,7 +452,7 @@ def main():
     audit_2_frame_timing(syms)
     audit_3_audio(syms)
     audit_4_pure_joypad_playtest(syms)
-    audit_5_visual_sweep()
+    audit_5_visual_sweep(syms)
     print("\n=== 6. FINAL RELEASE ROM HASHES ===")
     print(f"  File  : {GBC_ROM} (524,288 bytes)")
     print(f"  CRC32 : {crc32:08X}")

@@ -111,11 +111,53 @@ P7SceneBGPal:
     RGB555 26, 20,  4
     RGB555 31, 30, 20
 
-P7SceneOBJPal:
+; All 9 distinct NES character OBJ palettes (Firion..Leon)
+P7PartyCharPalTable:
+    ; 0: Firion (crimson bandana/tunic)
     RGB555  0,  0,  0
     RGB555  2,  2,  4
     RGB555 28,  5,  5
+    RGB555 31, 28, 22
+    ; 1: Maria (purple hair & tunic)
+    RGB555  0,  0,  0
+    RGB555  3,  2,  5
+    RGB555 24,  8, 24
+    RGB555 31, 27, 22
+    ; 2: Guy (forest green tunic, blond)
+    RGB555  0,  0,  0
+    RGB555  2,  4,  2
+    RGB555  6, 22,  8
+    RGB555 31, 27, 18
+    ; 3: Minwu (white turban & teal-white robe)
+    RGB555  0,  0,  0
+    RGB555  2,  6, 10
+    RGB555 12, 24, 28
+    RGB555 31, 31, 31
+    ; 4: Josef (warm amber/brown martial artist)
+    RGB555  0,  0,  0
+    RGB555  4,  2,  1
+    RGB555 24, 14,  4
     RGB555 31, 26, 20
+    ; 5: Gordon (royal rose-gold prince)
+    RGB555  0,  0,  0
+    RGB555  4,  2,  6
+    RGB555 26, 10, 18
+    RGB555 31, 28, 12
+    ; 6: Leila (ocean blue/cyan pirate)
+    RGB555  0,  0,  0
+    RGB555  1,  3,  6
+    RGB555  6, 18, 28
+    RGB555 31, 28, 22
+    ; 7: Ricard (dragoon violet-steel armor)
+    RGB555  0,  0,  0
+    RGB555  2,  2,  6
+    RGB555 14, 12, 26
+    RGB555 26, 28, 31
+    ; 8: Leon (dark blue/purple dark knight)
+    RGB555  0,  0,  0
+    RGB555  2,  1,  4
+    RGB555 10,  8, 24
+    RGB555 26, 26, 31
 
 ; ---------------------------------------------------------------------------
 ; P7SceneInit - renders story scene wP7SceneId (0..4)
@@ -141,12 +183,27 @@ P7SceneInit::
     ld b, 40
     xor a
     call LoadBGPalettes
-    ld hl, P7SceneOBJPal
-    ld b, 8
+    ; Load OBJ Pal 0..2 = Firion, Maria, Guy
+    ld hl, P7PartyCharPalTable
+    ld b, 24
     xor a
     call LoadOBJPalettes
+    ; Load OBJ Pal 3 = active Slot 3 guest (Leon=8 in intro/final if unset)
+    call GetP7ActiveGuestId
+    add a
+    add a
+    add a ; * 8
+    ld hl, P7PartyCharPalTable
+    add l
+    ld l, a
+    jr nc, .ncGp7
+    inc h
+.ncGp7:
+    ld b, 8
+    ld a, 24 ; OBJ Pal 3
+    call LoadOBJPalettes
 
-    ; Load Menu Font ($8000) + Bank 7 Enemy CHR ($8800) + Party Sprites (VBK 1)
+    ; Load Menu Font ($8000) + Bank 7 Enemy CHR ($8800) + All 9 Party Sprites (VBK 1)
     xor a
     ldh [rVBK], a
     ld a, BANK(MenuFontTiles)
@@ -162,10 +219,10 @@ P7SceneInit::
 
     ld a, 1
     ldh [rVBK], a
-    ld a, BANK(PartyBattleTiles)
-    ld hl, PartyBattleTiles
+    ld a, BANK(PartyAll9Tiles)
+    ld hl, PartyAll9Tiles
     ld de, _VRAM8000
-    ld bc, 16 * 16
+    ld bc, PartyAll9TilesEnd - PartyAll9Tiles
     call CopyFromBankToVRAM
     xor a
     ldh [rVBK], a
@@ -197,8 +254,8 @@ P7SceneInit::
     jr z, .scDread
     cp SCENE_CYCLONE
     jr z, .scCyclone
-    ; SCENE_EMP_FINAL (3)
-    ld b, $B0 ; Boss sprite base
+    ; SCENE_EMP_FINAL (3) - Complete 4x4 Emperor sprite ($C0 = Bank 8 $20200)
+    ld b, $C0 ; Complete 4x4 Emperor sprite
     ld c, 3   ; Emperor Violet/Gold Pal 3
     call DrawCenterBoss4x4
     ld hl, StrScEmp1
@@ -210,7 +267,7 @@ P7SceneInit::
     jp .turnOn
 
 .scBK:
-    ; 4 Black Knights in a 2x2 formation!
+    ; 4 Complete 4x4 Armored Black Knights ($B0 = $1CE00) in a 2x2 formation!
     ld b, $B0
     ld c, 1 ; Steel Dark Knight Pal 1
     call Draw4KnightsBG
@@ -235,7 +292,7 @@ P7SceneInit::
     jp .turnOn
 
 .scCyclone:
-    ld b, $B0
+    ld b, $C0 ; Complete 4x4 Emperor sprite ($C0 = Bank 8 $20200)
     ld c, 3 ; Violet/Gold Pal 3
     call DrawCenterBoss4x4
     ld hl, StrScCyc1
@@ -288,18 +345,20 @@ P7SceneUpdate::
 
 ; Draw 4 Black Knights (4 x 3x3 sprites on BG)
 Draw4KnightsBG:
-    ld de, _SCRN0 + 32 * 2 + 2
-    call Blit3x3BG
-    ld de, _SCRN0 + 32 * 2 + 7
-    call Blit3x3BG
-    ld de, _SCRN0 + 32 * 7 + 2
-    call Blit3x3BG
-    ld de, _SCRN0 + 32 * 7 + 7
-    jp Blit3x3BG
+    ld de, _SCRN0 + 32 * 1 + 1
+    call Blit4x4BG
+    ld de, _SCRN0 + 32 * 1 + 6
+    call Blit4x4BG
+    ld de, _SCRN0 + 32 * 6 + 1
+    call Blit4x4BG
+    ld de, _SCRN0 + 32 * 6 + 6
+    jp Blit4x4BG
 
 ; Draw large centered 4x4 Boss sprite on BG (B = tile base, C = pal)
 DrawCenterBoss4x4:
     ld de, _SCRN0 + 32 * 3 + 5
+Blit4x4BG:
+    push bc
     ld a, 0
     ld [wP7Row], a
 .rLp:
@@ -338,45 +397,6 @@ DrawCenterBoss4x4:
     jr nz, .rLp
     xor a
     ldh [rVBK], a
-    ret
-
-Blit3x3BG:
-    push bc
-    ld a, 0
-    ld [wP7Row], a
-.lp:
-    xor a
-    ldh [rVBK], a
-    ld a, [wP7Row]
-    add a
-    add a
-    add b
-    ld h, d
-    ld l, e
-    ld [hl+], a
-    inc a
-    ld [hl+], a
-    inc a
-    ld [hl], a
-    ld a, 1
-    ldh [rVBK], a
-    ld a, c
-    ld h, d
-    ld l, e
-    ld [hl+], a
-    ld [hl+], a
-    ld [hl], a
-    ld hl, 32
-    add hl, de
-    ld d, h
-    ld e, l
-    ld a, [wP7Row]
-    inc a
-    ld [wP7Row], a
-    cp 3
-    jr nz, .lp
-    xor a
-    ldh [rVBK], a
     pop bc
     ret
 
@@ -386,6 +406,12 @@ DrawP7PartyOAM:
     ld e, 24
 .lp:
     ld a, c
+    cp 3
+    jr nz, .notG7
+    push hl
+    call GetP7ActiveGuestId
+    pop hl
+.notG7:
     add a
     add a
     ld b, a
@@ -397,6 +423,7 @@ DrawP7PartyOAM:
     ld a, b
     ld [hl+], a
     ld a, OAMF_BANK1
+    or c ; Individual OBJ Pal 0..3 per party member!
     ld [hl+], a
     ld a, e
     ld [hl+], a
@@ -407,6 +434,7 @@ DrawP7PartyOAM:
     inc a
     ld [hl+], a
     ld a, OAMF_BANK1
+    or c
     ld [hl+], a
     ld a, e
     add 8
@@ -417,6 +445,7 @@ DrawP7PartyOAM:
     add 2
     ld [hl+], a
     ld a, OAMF_BANK1
+    or c
     ld [hl+], a
     ld a, e
     add 8
@@ -428,6 +457,7 @@ DrawP7PartyOAM:
     add 3
     ld [hl+], a
     ld a, OAMF_BANK1
+    or c
     ld [hl+], a
     ld a, e
     add 18
@@ -436,6 +466,18 @@ DrawP7PartyOAM:
     ld a, c
     cp 4
     jr nz, .lp
+    ret
+
+; Helper: return active Slot 3 guest ID (3..8); defaults to Leon (8) in Intro/Final
+GetP7ActiveGuestId:
+    ld hl, P7_ACTIVE_GUEST
+    call ReadWRAM3HL
+    cp 3
+    jr c, .defLeon
+    cp 9
+    ret c
+.defLeon:
+    ld a, 8 ; Leon (starting 4th member in 4 Black Knights intro!)
     ret
 
 DrawP7BottomBox:

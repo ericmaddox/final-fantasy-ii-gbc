@@ -128,7 +128,7 @@
   - **Audio APU & Envelope Audit**: All `30/30` transpiled NES tracks active on APU with `0` DAC-off click writes; all `14/14` SFX clean on CH4 without corrupting CH1–CH3 music (headless host: live speaker listening deferred to human playtest).
   - **Pure-Joypad End-to-End Playtest (ZERO State Injection)**: Walked `7/7` beats alive from cold boot using joypad input only (`New Game → Altair Wild Rose/Guard → Gatrea Mythril → Paloom Dreadnought → Overworld Battle + Menu + Save → Dungeon B1F Chest + B2F Sergeant Boss → Pandaemonium Emperor Final → Ending → Title Screen`).
   - **Visual Polish Sweep**: `51/51` screenshots verified (`160×144`, non-blank, multi-color palettes); caught and fixed `m2_altair_gate.png` being captured on the 1-frame LCD-OFF transition.
-  - **Final ROM Hashes (`build/ff2gbc.gbc`)**: CRC32 `6BDB730A`, SHA-1 `a504ee3af8353151d4949884fbc0de45f13b8213`, SHA-256 `86ac4032eaf4035e9a19498b510c71dadc37c8569f85b3160740081e65f533ab`. Tagged `v1.0.0`.
+  - **Final ROM Hashes (`build/ff2gbc.gbc`, `v1.0.1` visual polish pass)**: CRC32 `15F83E37`, SHA-1 `f164a91dca12879a45fbe7cbf23919cf6dc4ebb7`, SHA-256 `fb853d4c89d794246ff72ffddb705d6012dbdda8248f4ec6d5ddc24db191aafe`. Fixed all 6 visual defects: distinct NES battle sprites & individual OBJ Pal 0–3 for all 9 party/guest characters (`PartyAll9Tiles`), complete 4×4 Bank 8 Black Knight (`$21000`) & Emperor (`$20200`) boss sprites, clean black-bg Game Over text (zero red bars), Overworld Pal 0 stone charcoal shadow, authentic NES Bank 3 B1F Treasure Chest (`$90–$93`), and Naming Screen uppercase/lowercase row separation + readable `END` option. Tagged `v1.0.1`.
 
 ## Build & Verify
 ```sh

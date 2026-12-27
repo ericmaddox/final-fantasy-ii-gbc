@@ -318,6 +318,13 @@ def main():
     party_spr.extend(make_cursor_tile()) # tile $10
     open(os.path.join(OUT_DIR, "party_battle.2bpp"), "wb").write(party_spr)
 
+    # 3b. All 9 NES party & guest battle sprites (Firion, Maria, Guy, Minwu, Josef, Gordon, Leila, Ricard, Leon) + Cursor ($24)
+    party_all9 = bytearray()
+    for off in [0x09B80, 0x09D80, 0x09F80, 0x0A180, 0x09E80, 0x0A080, 0x09C80, 0x0A280, 0x0A380]:
+        party_all9.extend(extract_tiles(prg, off, 4))
+    party_all9.extend(make_cursor_tile()) # tile $24
+    open(os.path.join(OUT_DIR, "party_all9.2bpp"), "wb").write(party_all9)
+
     # --- P1: All 160 Real NES Interior Maps, Headers, 32x32 Tables, Palettes & Bank 3 CHR ---
     b0 = prg[0x0000:0x4000]
     b3 = prg[3 * 0x4000 : 4 * 0x4000]
@@ -456,8 +463,15 @@ def main():
 
     # --- P4: Full NES Monster Table (Bank 12 $0800, 128 x 10 B) & Bank 7 Monster Tiles ---
     open(os.path.join(OUT_DIR, "p4_nes_monsters.bin"), "wb").write(b12[0x0800 : 0x0800 + 128 * 10])
-    # Extract 64 monster tiles (4 distinct 4x4=16-tile enemies from Bank 7: Leg Eater, Hornet, Goblin, Sergeant)
-    open(os.path.join(OUT_DIR, "p4_enemy_chr.2bpp"), "wb").write(extract_tiles(prg, 0x1C000, 64))
+    # Extract 80 monster tiles (5 distinct complete 4x4=16-tile enemies from Banks 7 & 8:
+    # $80=Leg Eater, $90=Hornet, $A0=Warrior/Dreadnought, $B0=Black Knight ($21000), $C0=Emperor ($20200))
+    p4_chr = bytearray()
+    p4_chr.extend(extract_tiles(prg, 0x1C000, 16))
+    p4_chr.extend(extract_tiles(prg, 0x1C100, 16))
+    p4_chr.extend(extract_tiles(prg, 0x1C200, 16))
+    p4_chr.extend(extract_tiles(prg, 0x21000, 16))
+    p4_chr.extend(extract_tiles(prg, 0x20200, 16))
+    open(os.path.join(OUT_DIR, "p4_enemy_chr.2bpp"), "wb").write(p4_chr)
 
     # --- P5: Exact NES 256-Byte RNG Table (Bank 15 $F900) & 16x12 Downsampled World Map ---
     open(os.path.join(OUT_DIR, "nes_rng_256.bin"), "wb").write(prg[0x3F900 : 0x3FA00])

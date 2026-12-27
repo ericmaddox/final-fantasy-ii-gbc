@@ -241,11 +241,13 @@ DrawNamingGrid:
     ld c, 0 ; grid row 0..5
 .rowLp:
     push bc
-    ; Screen row = 7 + C (rows 7..12)
+    ; Screen row = 7 + C for uppercase (0..2 -> rows 7,8,9), 8 + C for lowercase (3..5 -> rows 11,12,13)
     ld a, c
+    cp 3
+    jr c, .upperRow
+    inc a ; clean 1-row visual gap separating A-Z from a-z!
+.upperRow:
     add 7
-    ld d, 0
-    ld e, a
     ; DE = _SCRN0 + row*32 + 2
     push hl
     ld l, a
@@ -266,8 +268,8 @@ DrawNamingGrid:
     ld a, [hl+]
     cp $FF
     jr nz, .putCh
-    ; END marker 'E'
-    ld a, $1E ; 'E'
+    ; Leave row 13 col 8 blank; readable "END" is drawn on row 14 cols 15..17!
+    ld a, TILE_BLUE
 .putCh:
     ld [de], a
     inc de
@@ -281,9 +283,17 @@ DrawNamingGrid:
     cp 6
     jr nz, .rowLp
 
-    ; Footer hint on row 15: "A:Add B:Del ST:OK"
+    ; Readable "END" option on row 14, cols 15..17
+    ld a, $1E ; 'E'
+    ld [_SCRN0 + 32 * 14 + 15], a
+    ld a, $27 ; 'N'
+    ld [_SCRN0 + 32 * 14 + 16], a
+    ld a, $1D ; 'D'
+    ld [_SCRN0 + 32 * 14 + 17], a
+
+    ; Footer hint on row 16: "A:Add B:Del ST:OK"
     ld hl, StrNamingHint
-    ld de, _SCRN0 + 32 * 15 + 1
+    ld de, _SCRN0 + 32 * 16 + 1
 .hLp:
     ld a, [hl+]
     or a
@@ -360,20 +370,35 @@ RedrawNamingHeaderAndName:
     ret
 
 UpdateNamingCursorOAM:
-    ; Screen X = (2 + curX*2)*8 - 6 + 8 = 18 + curX*16
+    ; Special case: (col 8, row 5) = readable "END" on row 14 col 15..17!
+    ld a, [wNmCurY]
+    cp 5
+    jr nz, .normalCur
+    ld a, [wNmCurX]
+    cp 8
+    jr nz, .normalCur
+    ld d, 14 * 8 + 8  ; col 14 -> points directly at "END"
+    ld e, 14 * 8 + 16 ; row 14
+    jr .writeCur
+.normalCur:
+    ; Screen X = 16 + curX*16
     ld a, [wNmCurX]
     swap a
     and $F0
     add 16
     ld d, a
-    ; Screen Y = (7 + curY)*8 + 16 = 72 + curY*8
+    ; Screen Y = (7 + rowOffset)*8 + 16 (with +1 row gap for lowercase rows 3..5)
     ld a, [wNmCurY]
+    cp 3
+    jr c, .uRowY
+    inc a
+.uRowY:
     add a
     add a
     add a
     add 72
     ld e, a
-
+.writeCur:
     ld hl, wOAMBuffer
     ld a, e
     ld [hl+], a

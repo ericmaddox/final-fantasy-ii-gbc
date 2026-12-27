@@ -11,8 +11,8 @@ SECTION "OverworldEngine", ROMX, BANK[3]
 ; CGB Overworld Palettes
 ; ---------------------------------------------------------------------------
 OwBGPalettes:
-    ; Pal 0: Grass / Mountains / Towns / Castles
-    RGB555  2,  8, 22 ; 0: Deep water/shadow
+    ; Pal 0: Grass / Mountains / Towns / Castles (charcoal stone mortar & roof outlines, not ocean blue!)
+    RGB555  3,  4,  4 ; 0: Deep stone shadow / brick mortar
     RGB555  8, 22,  6 ; 1: Lush grass
     RGB555  3, 12,  4 ; 2: Dark foliage/rock
     RGB555 29, 27, 21 ; 3: Town stone / mountain highlight

@@ -851,7 +851,7 @@ GetDungeonTile:
 DungeonMetatiles:
     db $99, $9A, $99, $9A, 1 ; 0: Cavern stone floor
     db $84, $85, $84, $85, 1 ; 1: Cavern rock wall
-    db $8A, $8B, $8A, $8B, 2 ; 2: Golden Treasure Chest
+    db $90, $91, $92, $93, 2 ; 2: Golden Treasure Chest (authentic NES Bank 3 chest!)
     db $86, $87, $86, $87, 2 ; 3: Stairs Down/Up
     db $96, $97, $96, $97, 3 ; 4: Underground pool
 
