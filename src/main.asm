@@ -162,6 +162,12 @@ wCh3Ptr::          dw
 wCh3Timer::        db
 wSfxActive::       db
 wAudioTickCount::  db
+wPriorBGM::        db ; P6: saved prior BGM for Victory Fanfare -> resume!
+wCh1Freq::         dw ; P6: exact 11-bit period shadow written to rNR13/rNR14
+wCh2Freq::         dw ; P6: exact 11-bit period shadow written to rNR23/rNR24
+wCh3Freq::         dw ; P6: exact 11-bit period shadow written to rNR33/rNR34
+wP6AudioReq::      db ; P6 test hook: 1=PlayBGM(arg0), 2=PlaySFX(arg0), 3=RestorePriorBGM
+wP6AudioArg::      db
 wAudioSavedBank:   db
 
 ; Town & Keyword Dialogue state
@@ -305,6 +311,29 @@ MainLoop::
     ld a, b
     call P5DispatchCmd
 .noP5Cmd:
+
+    ; Optional P6 audio test hook (PlayBGM / PlaySFX / RestorePriorBGM)
+    ld a, [wP6AudioReq]
+    or a
+    jr z, .noP6Aud
+    ld b, a
+    xor a
+    ld [wP6AudioReq], a
+    ld a, b
+    cp 1
+    jr nz, .chkP6Sfx
+    ld a, [wP6AudioArg]
+    call PlayBGM
+    jr .noP6Aud
+.chkP6Sfx:
+    cp 2
+    jr nz, .chkP6Rest
+    ld a, [wP6AudioArg]
+    call PlaySFX
+    jr .noP6Aud
+.chkP6Rest:
+    call RestorePriorBGM
+.noP6Aud:
 
     ld a, [wGameState]
     cp STATE_TITLE
@@ -852,6 +881,12 @@ AudioTickVBlank::
     call AudioUpdateImpl
     ld a, [wAudioSavedBank]
     jp SwitchROMBank
+
+RestorePriorBGM::
+    ld a, [wPriorBGM]
+    cp BGM_NONE
+    ret z
+    jp PlayBGM
 
 ; ---------------------------------------------------------------------------
 ; DecompressNESRoomToWRAM2 (Bank 0 cross-bank RLE decompressor)

@@ -32,17 +32,19 @@ ASSETS   := build/assets/menu_font.2bpp \
             build/assets/p3_nes_chars.bin \
             build/assets/p4_nes_monsters.bin \
             build/assets/nes_rng_256.bin \
-            build/assets/p5_worldmap.bin
+            build/assets/p5_worldmap.bin \
+            build/assets/p6_music_data.inc
 
-.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-all clean
+.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-all clean
 
 all: $(ROM)
 
 assets: $(ASSETS)
 
-$(ASSETS): tools/extract_assets.py
+$(ASSETS): tools/extract_assets.py tools/transpile_music.py
 	@mkdir -p build/assets
 	$(PYTHON) tools/extract_assets.py
+	$(PYTHON) tools/transpile_music.py
 
 build/obj/%.o: src/%.asm src/hardware.inc src/constants.inc $(ASSETS)
 	@mkdir -p build/obj
@@ -97,7 +99,10 @@ test-p4: $(ROM)
 test-p5: $(ROM)
 	$(PYTHON) tools/verify_p5.py
 
-test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5
+test-p6: $(ROM)
+	$(PYTHON) tools/verify_p6.py
+
+test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6
 
 clean:
 	rm -rf build

@@ -279,13 +279,22 @@ DEF BSTATE_MSG      EQU 1
 DEF BSTATE_VICTORY  EQU 2
 DEF BSTATE_GROWTH   EQU 3
 
-; Audio Track IDs (BGM) & SFX IDs
-DEF BGM_TITLE       EQU 0
-DEF BGM_OVERWORLD   EQU 1
-DEF BGM_TOWN        EQU 2
-DEF BGM_BATTLE      EQU 3
-DEF BGM_VICTORY     EQU 4
-DEF BGM_DUNGEON     EQU 5
+; Audio Track IDs (BGM) & SFX IDs (P6: mapped 1:1 to transpiled NES Bank 13 tracks!)
+DEF BGM_TITLE       EQU 0  ; NES Track 1  (Prelude)
+DEF BGM_OVERWORLD   EQU 1  ; NES Track 11 (Main Theme)
+DEF BGM_TOWN        EQU 2  ; NES Track 4  (Town)
+DEF BGM_BATTLE      EQU 3  ; NES Track 15 (Battle 1)
+DEF BGM_VICTORY     EQU 4  ; NES Track 2  (Victory Fanfare)
+DEF BGM_DUNGEON     EQU 5  ; NES Track 13 (Dungeon)
+DEF BGM_BOSS        EQU 6  ; NES Track 16 (Battle 2 / Boss)
+DEF BGM_SHIP        EQU 7  ; NES Track 17 (Ship)
+DEF BGM_AIRSHIP     EQU 8  ; NES Track 18 (Airship)
+DEF BGM_CHOCOBO     EQU 9  ; NES Track 3  (Chocobo)
+DEF BGM_CASTLE      EQU 10 ; NES Track 7  (Castle / Palace)
+DEF BGM_CAVE        EQU 11 ; NES Track 14 (Cave / Semitt Falls)
+DEF BGM_PANDA       EQU 12 ; NES Track 19 (Pandaemonium)
+DEF BGM_ENDING      EQU 13 ; NES Track 27 (Finale / Ending)
+DEF BGM_GAMEOVER    EQU 14 ; NES Track 10 (Game Over / Requiem)
 DEF BGM_NONE        EQU $FF
 
 DEF SFX_NONE        EQU 0
@@ -295,6 +304,14 @@ DEF SFX_HIT         EQU 3
 DEF SFX_MAGIC       EQU 4
 DEF SFX_SAVE        EQU 5
 DEF SFX_KEYWORD     EQU 6
+DEF SFX_CANCEL      EQU 7
+DEF SFX_CRIT        EQU 8
+DEF SFX_HEAL        EQU 9
+DEF SFX_DOOR        EQU 10
+DEF SFX_CHEST       EQU 11
+DEF SFX_ENCOUNTER   EQU 12
+DEF SFX_FLEE        EQU 13
+DEF SFX_GROWTH      EQU 14
 
 ; Overworld Vehicles (wVehicleMode)
 DEF VEH_FOOT        EQU 0

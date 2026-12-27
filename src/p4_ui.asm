@@ -190,7 +190,9 @@ P4BattleUIInit::
 
     ld a, [wP4BattleResult]
     cp BRES_GAMEOVER
-    ret z
+    ld a, BGM_GAMEOVER
+    jr z, .playB
+    ld a, [wP4BattleResult]
     cp BRES_VICTORY
     ld a, BGM_VICTORY
     jr z, .playB
