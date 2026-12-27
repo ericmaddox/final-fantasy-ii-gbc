@@ -11,6 +11,8 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import time
 import zlib
 from PIL import Image
@@ -120,6 +122,28 @@ def audit_1_hardware_and_header():
     sha256 = hashlib.sha256(rom).hexdigest()
     print(f"  [PASS] Static HW audit: {lcd_off_total}/{lcd_off_total} LCD-OFF VBlank-gated, 0 active-display OAM writes, HRAM DMA only")
     print(f"  [PASS] Header: 512KB, CGB-only ($C0), MBC3+RAM+BATTERY ($13), 32KB SRAM ($03), hdr=${hchk:02X}, global=${gchk:04X}")
+
+    # Verify source ROM version pinning rejects a corrupted/wrong-CRC32 ROM cleanly
+    with tempfile.NamedTemporaryFile(suffix=".nes", delete=False) as tf:
+        dummy_rom = b"NES\x1a" + (b"\x00" * (262160 - 4))
+        tf.write(dummy_rom)
+        bad_rom_path = tf.name
+    try:
+        dummy_crc = f"{zlib.crc32(dummy_rom[16:]) & 0xFFFFFFFF:08x}"
+        for script in ("tools/extract_assets.py", "tools/transpile_music.py"):
+            res = subprocess.run(
+                [sys.executable, script, "--rom", bad_rom_path],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            assert res.returncode != 0, f"{script} failed to reject wrong-CRC32 ROM!"
+            assert "42095c30" in res.stderr and dummy_crc in res.stderr, (
+                f"{script} error output missing expected/actual CRC32: {res.stderr}"
+            )
+        print(f"  [PASS] Source ROM pinning: extract_assets.py & transpile_music.py rejected wrong CRC32 ({dummy_crc} != 42095c30)")
+    finally:
+        if os.path.exists(bad_rom_path):
+            os.remove(bad_rom_path)
+
     return crc32, sha1, sha256
 
 

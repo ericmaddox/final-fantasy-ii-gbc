@@ -15,10 +15,54 @@ Emits:
 import json
 import math
 import os
+import sys
+import zlib
 
 NES_ROM = "Final Fantasy II (English v2.2b)[Restored v1.0d].nes"
+EXPECTED_ROM_SIZE = 262160
+ACCEPTED_PRG_CRC32 = {0x42095C30}
 OUT_INC = os.path.join("build", "assets", "p6_music_data.inc")
 OUT_JSON = os.path.join("build", "assets", "p6_music_manifest.json")
+
+
+def verify_source_rom(rom_path: str) -> bytes:
+    """Verify source NES ROM exists, has exact size 262,160 B, and matches pinned PRG CRC32."""
+    if not os.path.exists(rom_path):
+        print(
+            f"ERROR: Source ROM not found: {rom_path}\n"
+            f"  Expected filename : {NES_ROM}\n"
+            f"  Expected size     : {EXPECTED_ROM_SIZE} bytes (iNES)\n"
+            f"  Expected PRG CRC32: 42095c30",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    rom = open(rom_path, "rb").read()
+    actual_crc = zlib.crc32(rom[16:]) & 0xFFFFFFFF if len(rom) > 16 else 0
+    if rom[:4] != b"NES\x1a" or len(rom) != EXPECTED_ROM_SIZE:
+        print(
+            f"ERROR: Source ROM format/size mismatch for '{rom_path}'\n"
+            f"  Expected filename : {NES_ROM}\n"
+            f"  Expected size     : {EXPECTED_ROM_SIZE} bytes (iNES header 'NES\\x1a')\n"
+            f"  Actual size       : {len(rom)} bytes\n"
+            f"  Expected PRG CRC32: 42095c30\n"
+            f"  Actual PRG CRC32  : {actual_crc:08x}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    if actual_crc not in ACCEPTED_PRG_CRC32:
+        print(
+            f"ERROR: Source ROM PRG CRC32 mismatch for '{rom_path}'\n"
+            f"  Expected filename : {NES_ROM}\n"
+            f"  Expected PRG CRC32: 42095c30\n"
+            f"  Actual PRG CRC32  : {actual_crc:08x}\n"
+            f"  Refusing to transpile music from an unverified ROM version.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    return rom[16:]
 
 # Authentic NES FF2 duration table (16 rhythmic divisions -> frames at 60Hz)
 DUR_BASE = [48, 36, 24, 18, 12, 9, 6, 4, 3, 2, 16, 8, 6, 4, 3, 2]
@@ -185,7 +229,11 @@ def build_gbc_period_tables():
 
 
 def transpile_all():
-    prg = open(NES_ROM, "rb").read()[16:]
+    rom_path = NES_ROM
+    if len(sys.argv) >= 3 and sys.argv[1] == "--rom":
+        rom_path = sys.argv[2]
+
+    prg = verify_source_rom(rom_path)
     b13 = prg[13 * 0x4000 : 14 * 0x4000]
 
     os.makedirs(os.path.dirname(OUT_INC), exist_ok=True)

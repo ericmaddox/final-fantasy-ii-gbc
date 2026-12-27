@@ -30,6 +30,13 @@ A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in S
 - **Python 3** with `pyboy` and `Pillow` (listed in `requirements.txt`). The `Makefile` automatically detects a Python interpreter that has `pyboy` and `Pillow` installed (checking `.venv/bin/python3`, `/usr/local/bin/python3`, `/opt/homebrew/bin/python3`, Python.framework, and `python3`). On a fresh machine without global `pyboy`, run `make venv` once to create `.venv` and install `requirements.txt`.
 - **Source ROM** placed in the project root (not included in this repository, git-ignored):
   - `Final Fantasy II (English v2.2b)[Restored v1.0d].nes` (`262,160` bytes, PRG CRC32 `42095c30`)
+  - Both `tools/extract_assets.py` and `tools/transpile_music.py` enforce exact file size (`262,160` bytes) and PRG CRC32 (`42095c30`) and abort on any mismatch.
+  - **Recreating the exact source ROM from scratch:**
+    1. Start with a clean Japanese **Final Fantasy II (NES)** iNES ROM (`262,160` bytes).
+    2. Apply the **Chaos Rush English v2.2b** translation patch (June 2020).
+    3. Apply the **Final Fantasy II Restored v1.0d** patch (December 2022, Red Mage Joe).
+    4. Verify the resulting PRG CRC32 is `42095c30` (run `make` — the build scripts verify it automatically).
+    - *Note:* Both upstream projects are currently frozen at those versions (Restored is on hiatus), so the pinned versions are the latest available.
 
 ## Build & Verify
 ```sh

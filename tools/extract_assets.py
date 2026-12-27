@@ -5,9 +5,52 @@ Source ROM: Final Fantasy II (English v2.2b)[Restored v1.0d].nes (read-only).
 """
 import os
 import sys
+import zlib
 
 ROM_NAME = "Final Fantasy II (English v2.2b)[Restored v1.0d].nes"
+EXPECTED_ROM_SIZE = 262160
+ACCEPTED_PRG_CRC32 = {0x42095C30}
 OUT_DIR = os.path.join("build", "assets")
+
+
+def verify_source_rom(rom_path: str) -> bytes:
+    """Verify source NES ROM exists, has exact size 262,160 B, and matches pinned PRG CRC32."""
+    if not os.path.exists(rom_path):
+        print(
+            f"ERROR: Source ROM not found: {rom_path}\n"
+            f"  Expected filename : {ROM_NAME}\n"
+            f"  Expected size     : {EXPECTED_ROM_SIZE} bytes (iNES)\n"
+            f"  Expected PRG CRC32: 42095c30",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    rom = open(rom_path, "rb").read()
+    actual_crc = zlib.crc32(rom[16:]) & 0xFFFFFFFF if len(rom) > 16 else 0
+    if rom[:4] != b"NES\x1a" or len(rom) != EXPECTED_ROM_SIZE:
+        print(
+            f"ERROR: Source ROM format/size mismatch for '{rom_path}'\n"
+            f"  Expected filename : {ROM_NAME}\n"
+            f"  Expected size     : {EXPECTED_ROM_SIZE} bytes (iNES header 'NES\\x1a')\n"
+            f"  Actual size       : {len(rom)} bytes\n"
+            f"  Expected PRG CRC32: 42095c30\n"
+            f"  Actual PRG CRC32  : {actual_crc:08x}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    if actual_crc not in ACCEPTED_PRG_CRC32:
+        print(
+            f"ERROR: Source ROM PRG CRC32 mismatch for '{rom_path}'\n"
+            f"  Expected filename : {ROM_NAME}\n"
+            f"  Expected PRG CRC32: 42095c30\n"
+            f"  Actual PRG CRC32  : {actual_crc:08x}\n"
+            f"  Refusing to extract from an unverified ROM version.",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    return rom[16:]
 
 
 def nes_tile_to_gbc(tile16: bytes) -> bytes:
@@ -253,16 +296,11 @@ def emit_dialogue_inc(prg: bytes, out_path: str):
 
 
 def main():
-    if not os.path.exists(ROM_NAME):
-        print(f"ERROR: Source ROM not found: {ROM_NAME}", file=sys.stderr)
-        sys.exit(1)
+    rom_path = ROM_NAME
+    if len(sys.argv) >= 3 and sys.argv[1] == "--rom":
+        rom_path = sys.argv[2]
 
-    rom = open(ROM_NAME, "rb").read()
-    if rom[:4] != b"NES\x1a" or len(rom) != 262160:
-        print(f"ERROR: Unexpected ROM format/size ({len(rom)} bytes)", file=sys.stderr)
-        sys.exit(1)
-
-    prg = rom[16:]
+    prg = verify_source_rom(rom_path)
     os.makedirs(OUT_DIR, exist_ok=True)
 
     # --- M0/M1 Assets (Bank 9) ---
