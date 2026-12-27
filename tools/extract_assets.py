@@ -440,7 +440,21 @@ def main():
             hx = ", ".join(f"${b:02X}" for b in blob)
             df.write(f"{label}::\n    db {hx}\n")
 
-    print(f"Extracted M0-P2 assets (160 rooms, 32x32 tables, Bank 3 CHR, DTE & Banks 6/10/13 dialogue) to {OUT_DIR} successfully.")
+    # --- P3: NES Bank 0 Initial Character Stats & Bank 12 Weapon/Shield/Armor/Spell Tables ---
+    b12 = prg[12 * 0x4000 : 13 * 0x4000]
+    # 9 NES initial character records ($8F80..$93FF, 128B stride in NES Bank 0 -> first 64B each:
+    # Firion=$8F80, Maria=$9000, Guy=$9080, Minwu=$9100, Josef=$9180, Gordon=$9200, Leila=$9280, Ricard=$9300, Leon=$9380)
+    p3_chars = bytearray()
+    for i in range(9):
+        off = 0x0F80 + i * 128
+        p3_chars.extend(b0[off : off + 64])
+    open(os.path.join(OUT_DIR, "p3_nes_chars.bin"), "wb").write(p3_chars)
+    # NES Bank 12 Shield & Weapon stats ($00FE, 62 entries x 9 bytes for item IDs $31..$6E)
+    open(os.path.join(OUT_DIR, "p3_nes_weapons.bin"), "wb").write(b12[0x00FE : 0x00FE + 62 * 9])
+    # NES Bank 12 Armor stats ($0004, 41 entries x 6 bytes for item IDs $70..$98)
+    open(os.path.join(OUT_DIR, "p3_nes_armor.bin"), "wb").write(b12[0x0004 : 0x0004 + 41 * 6])
+
+    print(f"Extracted M0-P3 assets (rooms, CHR, DTE dialogue, NES party/weapon/armor tables) to {OUT_DIR} successfully.")
 
 
 if __name__ == "__main__":

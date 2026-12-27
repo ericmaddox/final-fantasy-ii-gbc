@@ -102,6 +102,19 @@ wKeyItemsHi::        db ; upper 8 Key Items
 wPartySlotIds::      ds 4 ; [0]=Firion(0), [1]=Maria(1), [2]=Guy(2), [3]=Leon(3)/Minwu(4)
 wPartyNames::        ds 32 ; 4 x 8B null-terminated Menu Font tile IDs
 
+; P3 Full Party / Inventory / Equipment / Magic / SRAM v2 State
+wP3MenuNeedInit::    db
+wP3MenuReturnState:: db ; State to return to when pressing B out of P3 Menu
+wP3CmdReq::          db ; Command dispatch hook (0=none, 1..12=P3 core ops)
+wP3CmdArg0::         db
+wP3CmdArg1::         db
+wP3CmdArg2::         db
+wP3CmdArg3::         db
+wP3CmdRes0::         db
+wP3CmdRes1::         db
+wP3CmdRes2::         db
+wP3CmdRes3::         db
+
 ; Audio Driver State (M7)
 wCurrentBGM::      db
 wBgmTempo::        db
@@ -204,6 +217,7 @@ EntryPoint::
     ldh [rIE], a
     call AudioInit
     call InitDefaultPartyNames
+    call P3InitDefaults
     ei
 
     xor a
@@ -226,6 +240,17 @@ MainLoop::
     call P2ExpandTestString
 .noDteTest:
 
+    ; Optional P3 core command hook (equip/inv/tome/cast/sram v2)
+    ld a, [wP3CmdReq]
+    or a
+    jr z, .noP3Cmd
+    ld b, a
+    xor a
+    ld [wP3CmdReq], a
+    ld a, b
+    call P3DispatchCmd
+.noP3Cmd:
+
     ld a, [wGameState]
     cp STATE_TITLE
     jp z, .doTitle
@@ -247,11 +272,29 @@ MainLoop::
     jp z, .doInterior
     cp STATE_NAMING
     jp z, .doNaming
+    cp STATE_P3_MENU
+    jp z, .doP3Menu
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doP3Menu:
+    ld a, [wP3MenuNeedInit]
+    or a
+    jr z, .p3MenuUpdate
+    xor a
+    ld [wP3MenuNeedInit], a
+    ld a, BANK(P3MenuInit)
+    call SwitchROMBank
+    call P3MenuInit
+    jp MainLoop
+.p3MenuUpdate:
+    ld a, BANK(P3MenuUpdate)
+    call SwitchROMBank
+    call P3MenuUpdate
     jp MainLoop
 
 .doNaming:
@@ -839,6 +882,57 @@ CopyToWRAM2::
     ldh [rSVBK], a
     ei
     ret
+
+; ---------------------------------------------------------------------------
+; WRAM Bank 3 ($D000-$D3FF 1 KB P3 Canonical State / SRAM v2 Mirror) Accessors
+; ---------------------------------------------------------------------------
+ReadWRAM3HL::
+    push bc
+    di
+    ld a, 3
+    ldh [rSVBK], a
+    ld b, [hl]
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ld a, b
+    pop bc
+    ret
+
+WriteWRAM3HL::
+    push bc
+    ld b, a
+    di
+    ld a, 3
+    ldh [rSVBK], a
+    ld [hl], b
+    ld a, 1
+    ldh [rSVBK], a
+    ei
+    ld a, b
+    pop bc
+    ret
+
+; Bank 0 Trampolines for P3 Core Engine (Bank 20)
+P3InitDefaults::
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P3InitDefaultsImpl)
+    call SwitchROMBank
+    call P3InitDefaultsImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+P3DispatchCmd::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P3DispatchCmdImpl)
+    call SwitchROMBank
+    pop af
+    call P3DispatchCmdImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
 
 ; ---------------------------------------------------------------------------
 ; WRAM Bank 4 ($D000-$D3FF 1 KB Dialogue Buffer) Safe Accessors
