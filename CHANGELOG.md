@@ -4,6 +4,14 @@ All notable releases of **Final Fantasy II (NES) — Game Boy Color Port** are d
 
 ---
 
+## `v1.0.6` — 2026-12-27
+- **Text Accuracy & Multi-Page Town Dialogue Fix:** Fixed 4 truncated town dialogues (`DlgMinwuInfo`, `DlgHildaAskWR`, `DlgGatreaInfo`, `DlgPaloomInfo`) caused by single-page 3-line truncation in `extract_assets.py` / `src/town.asm`; upgraded `src/town.asm` to full multi-page word-wrapped pagination with `...` continuation prompt, completed all 7 NES English v2.2b contractions (`$DE–$E4`) in `src/dialogue.asm` and `extract_assets.py`, and fixed a `PlaySFX` `HL`-clobber bug on page advance.
+- **Automated Text Verifier (`tools/verify_text.py`):** Wired `test-text` into `make test-all` (**19/19 suites**), verifying `190/190` strings (`10/10` multi-page town dialogues + live Altair Minwu 2-page walk, `9/9` P2 runtime DTE strings across Banks 6/10/13, and `171/171` menu/battle/dungeon/story/ending strings).
+- **ROM Hashes (`build/ff2gbc.gbc`):**
+  - CRC32: `A85B70ED`
+  - SHA-1: `a061d5b9714ecd193c3ecd94b9019f9d45e5179a`
+  - SHA-256: `369c5330da91c284b449d918e7bf2c8716f3200420836271b97e2d3fbd974f0a`
+
 ## `v1.0.5` — 2026-12-27 (`17233ee`)
 - **Release-Mode Vehicle Gating & Debug Cutoff:** Disabled the overworld `SELECT` encounter shortcut in release builds (`wDebugMode = 0`) and gated overworld `A` vehicle boarding strictly behind story progression (Canoe after Minwu, Ship after Dreadnought/Leila, Airship after Cid); added automated release-mode gating assertions in `verify_p8.py`.
 - **Documentation & Screenshots:** Committed 6 release screenshots into `docs/screenshots/` and embedded them in `README.md`, added How to Play, Architecture Note, Credits & Usage, and corrected the `58-screen` visual sweep count.

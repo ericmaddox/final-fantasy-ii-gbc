@@ -113,7 +113,10 @@ test-p7: $(ROM)
 test-p8: $(ROM)
 	$(PYTHON) tools/verify_p8.py
 
-test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-p8
+test-text: $(ROM)
+	$(PYTHON) tools/verify_text.py
+
+test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-p8 test-text
 
 venv:
 	python3 -m venv .venv && .venv/bin/pip install -r requirements.txt

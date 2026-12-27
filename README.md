@@ -1,6 +1,6 @@
-# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.5`)
+# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.6`)
 
-A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, dialogue, and music directly at build time from a user-supplied NES ROM. All vertical-slice milestones (**M0–M8c**) and 1:1 parity phases (**P1–P8**) are complete and verified across **18/18** automated PyBoy + mGBA test suites (`0` warnings, `0` dropped frames).
+A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, dialogue, and music directly at build time from a user-supplied NES ROM. All vertical-slice milestones (**M0–M8c**) and 1:1 parity phases (**P1–P8**) are complete and verified across **19/19** automated PyBoy + mGBA test suites (`0` warnings, `0` dropped frames).
 
 ## Screenshots
 
@@ -20,10 +20,10 @@ A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in S
 ## Target Hardware Specs & Final ROM Hashes
 - **Cartridge:** 512 KB ROM (`32 × 16 KB` banks), **MBC3 + RAM + BATTERY** (`$13`), **32 KB SRAM** (`$03`)
 - **Mode:** **CGB-only** (`$0143 = $C0`), double-speed CPU (`8.388 MHz`), dual VRAM banks, 8 BG + 8 OBJ RGB555 palettes
-- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.5`):**
-  - **CRC32:** `0A1727FA`
-  - **SHA-1:** `b344ed234951af3db0c21423be56381ddbb752f4`
-  - **SHA-256:** `747ad41e17f2f0644e6bfc65e53e16a04366ef27463cc4a5f886795b4d03fa09`
+- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.6`):**
+  - **CRC32:** `A85B70ED`
+  - **SHA-1:** `a061d5b9714ecd193c3ecd94b9019f9d45e5179a`
+  - **SHA-256:** `369c5330da91c284b449d918e7bf2c8716f3200420836271b97e2d3fbd974f0a`
 
 ## Prerequisites
 - **RGBDS** (`rgbasm`, `rgblink`, `rgbfix`, `rgbgfx`) — e.g. `brew install rgbds`
@@ -39,7 +39,7 @@ make venv
 # Extract assets, transpile NES music, and assemble build/ff2gbc.gbc
 make
 
-# Run all 18 automated PyBoy + mGBA verification suites (M1–M8c + P1–P8)
+# Run all 19 automated PyBoy + mGBA verification suites (M1–M8c + P1–P8 + Text Audit)
 make test-all
 
 # Or run individual phase verifiers
@@ -51,6 +51,7 @@ make test-p5   # 256B NES RNG, 64 encounter zones, 5 vehicles, Warp/Teleport, B+
 make test-p6   # 30/30 transpiled NES tracks (4,376 notes), APU register traces & 14 SFX
 make test-p7   # Full story scripting (4 Black Knights intro -> Emperor Final & Ending)
 make test-p8   # Hardware/mGBA/timing/audio audit, playtest, release gating & 58-screen visual sweep
+make test-text # Full text accuracy audit (190/190 dialogue/menu/story strings, 0 truncations)
 
 # Clean generated files
 make clean
@@ -68,9 +69,9 @@ make clean
 - **Important:** SRAM v2 intentionally invalidates earlier **M5 v1** (`"FF2G"`, Bank 0) test saves. Corrupted checksums and empty slots are detected and cleanly rejected on load.
 
 ## Known Limitations & Human Playtest Notes
-- **Emulator Audits:** Verified live in **PyBoy 2.4.1** (18/18 suites, `<= 18/154` scanlines max, `0` dropped frames) and **mGBA 0.10.5** (`-l 255 -C logToStdout=1`, `0` GB/GBC hardware warnings, `0` invalid VRAM/OAM accesses), plus static SM83 audit (`14/14` LCD-OFF writes VBlank-gated, `0` active-display OAM writes, HRAM-only DMA). **SameBoy** is distributed as a GUI macOS cask (`SameBoy.app`) without a headless CLI runner and remains for manual interactive playtesting alongside real CGB hardware.
+- **Emulator Audits:** Verified live in **PyBoy 2.4.1** (19/19 suites, `<= 18/154` scanlines max, `0` dropped frames) and **mGBA 0.10.5** (`-l 255 -C logToStdout=1`, `0` GB/GBC hardware warnings, `0` invalid VRAM/OAM accesses), plus static SM83 audit (`14/14` LCD-OFF writes VBlank-gated, `0` active-display OAM writes, HRAM-only DMA). **SameBoy** is distributed as a GUI macOS cask (`SameBoy.app`) without a headless CLI runner and remains for manual interactive playtesting alongside real CGB hardware.
 - **Audio Listening Pass:** All **30/30** transpiled NES tracks (`4,376/4,376` notes, `90/90` loop points) and **14/14** SFX were verified structurally and via live PyBoy APU register traces (`0` DAC-off click writes). Per-channel peak balance was measured and tuned across all 30 tracks (`CH1 = 0.67 / -3.5 dBFS`, `CH2 = 0.53 / -5.5 dBFS`, `CH3 = 0.50 / -6.0 dBFS`, rebalanced from CH3 `1.00 / 0.0 dBFS`). Because PyBoy 2.4.1 does not expose raw PCM WAV buffers, a human ear listening pass on speakers/real hardware remains the final step.
-- **Architecture Note:** The player experience uses the full P1–P7 1:1 parity engine; the earlier M1–M8c vertical-slice states remain wired behind regression hooks (with `wDebugMode = 0` in release builds) solely to keep all `18/18` automated test suites green.
+- **Architecture Note:** The player experience uses the full P1–P7 1:1 parity engine; the earlier M1–M8c vertical-slice states remain wired behind regression hooks (with `wDebugMode = 0` in release builds) solely to keep all `19/19` automated test suites green.
 
 ## Credits & Usage
 - **Source Works:** Built against **Final Fantasy II (NES)** with the **English v2.2b** translation and **Restored v1.0d** bug-fix/balance patch. Port architecture inspired by theadamrippon's *Final Fantasy GBC* port.
@@ -82,7 +83,7 @@ make clean
 - `docs/screenshots/` — Committed release screenshots embedded in this README
 - `build/` — Generated 2bpp/map/music assets, object files, `ff2gbc.gbc`, symbols, and verification screenshots (git-ignored)
 - `PROGRESS.md` — Complete milestone checklist, hardware budgets, and decoded NES ROM map
-- `CHANGELOG.md` — Release history (`v1.0.0` through `v1.0.5`) with ROM hashes
+- `CHANGELOG.md` — Release history (`v1.0.0` through `v1.0.6`) with ROM hashes
 
 ## Progress
 See [PROGRESS.md](PROGRESS.md) for detailed status, hardware budgets, and decoded NES ROM offsets.
@@ -96,4 +97,4 @@ See [PROGRESS.md](PROGRESS.md) for detailed status, hardware budgets, and decode
 - [x] **P5** – Authentic Overworld Systems (256B NES RNG, 64 encounter zones, all 5 vehicles, Warp/Teleport floor stack, `B+Select` World Map)
 - [x] **P6** – 1:1 NES Music & SFX Transpiler (all 30/30 NES Bank 13 tracks / 4,376 notes + 14 SFX)
 - [x] **P7** – Complete Story Event Scripting (4 Black Knights intro → Emperor Final & Full Ending)
-- [x] **P8** – Hardware Polish, mGBA/Timing/Audio Audits, Playtest, Release Gating, 58-Screen Visual Sweep & Release Packaging (`v1.0.5`)
+- [x] **P8** – Hardware Polish, mGBA/Timing/Audio Audits, Playtest, Release Gating, Text Accuracy Audit, 58-Screen Visual Sweep & Release Packaging (`v1.0.6`)

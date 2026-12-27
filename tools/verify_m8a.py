@@ -86,7 +86,8 @@ def main():
     assert (kw & 0x02) != 0, f"Expected KWF_MYTHRIL ($02) set, got ${kw:02X}"
     pb.screen.image.save("build/m8a_gatrea_mythril.png")
     print(f"[PASS] Gatrea NPC taught 'Mythril' (wLearnedKeywords=${kw:02X}); captured build/m8a_gatrea_mythril.png")
-    press(pb, "a") # close dialogue
+    while pb.memory[syms["wDlgMode"]] != 0:
+        press(pb, "a") # advance all dialogue pages & close
 
     # Exit Gatrea south gate (Down 4 tiles from y=11 -> y=15) -> returns to Overworld at (78, 87)!
     press(pb, "down", hold=32, wait=12)

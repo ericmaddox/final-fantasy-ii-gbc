@@ -268,10 +268,26 @@ ExpandNESTextToWRAM4::
     jp .loop
 .chkE0:
     cp $E0
-    jr nz, .chkE3
+    jr nz, .chkE1
     ld a, TILE_APOS
     call .emitTile
     ld a, $47 ; 't'
+    call .emitTile
+    jp .loop
+.chkE1:
+    cp $E1
+    jr nz, .chkE2
+    ld a, TILE_APOS
+    call .emitTile
+    ld a, $37 ; 'd'
+    call .emitTile
+    jp .loop
+.chkE2:
+    cp $E2
+    jr nz, .chkE3
+    ld a, TILE_APOS
+    call .emitTile
+    ld a, $40 ; 'm'
     call .emitTile
     jp .loop
 .chkE3:

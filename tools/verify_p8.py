@@ -364,7 +364,8 @@ def audit_4_pure_joypad_playtest(syms):
     press(pb, "a")
     press(pb, "a")  # Talk -> learns Mythril!
     assert (pb.memory[syms["wLearnedKeywords"]] & 0x02) != 0, "Failed to learn Mythril"
-    press(pb, "a")
+    while pb.memory[syms["wDlgMode"]] != 0:
+        press(pb, "a")
     press(pb, "down", hold=4 * 8, wait=15)  # Exit Gatrea -> (78, 87)
     assert pb.memory[syms["wGameState"]] == 1
     beats.append("3. Gatrea: Airship flight + Learn Mythril + Exit")
@@ -382,7 +383,8 @@ def audit_4_pure_joypad_playtest(syms):
     press(pb, "a")
     press(pb, "a")  # Talk -> learns Dreadnought!
     assert (pb.memory[syms["wLearnedKeywords"]] & 0x04) != 0, "Failed to learn Dreadnought"
-    press(pb, "a")
+    while pb.memory[syms["wDlgMode"]] != 0:
+        press(pb, "a")
     press(pb, "down", hold=4 * 8, wait=15)  # Exit Paloom -> (111, 99)
     assert pb.memory[syms["wGameState"]] == 1
     beats.append("4. Paloom: Learn Dreadnought (kw=$07) + Exit")

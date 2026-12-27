@@ -415,11 +415,22 @@ UpdateDialogueUI:
     jp z, .doAskMenu
     cp DLG_LEARN_PEND
     jp z, .doLearnPend
-    ; else DLG_TEXT: press A or B to close
+    ; else DLG_TEXT: press A or B to advance next page or close when final page done
     ld a, [wJoypadPressed]
     and PADF_A | PADF_B
     ret z
-    jp CloseDialogue
+    ld a, [wTownDlgPagesLeft]
+    or a
+    jp z, CloseDialogue
+    dec a
+    ld [wTownDlgPagesLeft], a
+    ld a, SFX_CURSOR
+    call PlaySFX
+    ld a, [wTownDlgNextPtr]
+    ld l, a
+    ld a, [wTownDlgNextPtr + 1]
+    ld h, a
+    jp ShowNextTownPage
 
 .doLearnPend:
     ; After Hilda tells you the password, pressing A learns Wild Rose!
@@ -434,7 +445,7 @@ UpdateDialogueUI:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgLearnedWR
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .doActionMenu:
     ld a, [wJoypadPressed]
@@ -492,13 +503,13 @@ UpdateDialogueUI:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgMinwuInfo
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .talkGuard:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgGuardNormal
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .talkHilda:
     ; Branch NPC 0 dialogue & keyword teaching by wCurrentTownId (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft)
@@ -516,12 +527,12 @@ UpdateDialogueUI:
     ld a, DLG_LEARN_PEND
     ld [wDlgMode], a
     ld hl, DlgHildaLearn
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 .hildaAlreadyLearned:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgHildaLearn
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .talkGatrea:
     ld a, [wLearnedKeywords]
@@ -532,7 +543,7 @@ UpdateDialogueUI:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgGatreaInfo
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .talkPaloom:
     ld a, [wLearnedKeywords]
@@ -543,7 +554,7 @@ UpdateDialogueUI:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgPaloomInfo
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .talkPoft:
     ld a, SFX_KEYWORD
@@ -551,7 +562,7 @@ UpdateDialogueUI:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgPoftCid
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .chooseAsk:
     ld a, [wLearnedKeywords]
@@ -560,7 +571,7 @@ UpdateDialogueUI:
     ld a, DLG_TEXT
     ld [wDlgMode], a
     ld hl, DlgNoKeywords
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .openAskList:
     xor a
@@ -590,18 +601,18 @@ UpdateDialogueUI:
     cp 1 ; Rebel Guard -> sets STORYF_ALTAIR_PW!
     jr z, .askGuardWR
     ld hl, DlgMinwuInfo
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .askHildaWR:
     ld hl, DlgHildaAskWR
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 .askGuardWR:
     ld a, [wStoryFlags]
     or STORYF_ALTAIR_PW
     ld [wStoryFlags], a
     ld hl, DlgGuardAskWR
-    jp DrawDialogue3Lines
+    jp StartTownDialogue
 
 CloseDialogue:
     xor a
@@ -675,6 +686,27 @@ PutWinTile:
     ldh [rVBK], a
     xor a ; BGPAL_MENU = 0
     ld [hl+], a
+    ret
+
+; StartTownDialogue - HL = pointer to [db page_count] followed by page_count * 54B pages
+StartTownDialogue:
+    ld a, [hl+]
+    dec a ; remaining pages after page 1
+    ld [wTownDlgPagesLeft], a
+ShowNextTownPage:
+    call DrawDialogue3Lines
+    ld a, l
+    ld [wTownDlgNextPtr], a
+    ld a, h
+    ld [wTownDlgNextPtr + 1], a
+    ; Draw '...' continuation prompt on row 4 col 17 if more pages remain
+    ld a, [wTownDlgPagesLeft]
+    or a
+    ret z
+    xor a
+    ldh [rVBK], a
+    ld a, TILE_ELLIPSIS
+    ld [_SCRN1 + (4 * 32) + 17], a
     ret
 
 ; DrawDialogue3Lines - HL = pointer to 3 x 18 bytes of menu_blue tile IDs
@@ -1305,6 +1337,8 @@ AskHeaderLine:
     db "Ask Keyword:      "
 
 SECTION "TownScratchWRAM", WRAM0
-wTmpSprX:     db
-wTmpSprY:     db
-wTmpTownMeta: db
+wTmpSprX:          db
+wTmpSprY:          db
+wTmpTownMeta:      db
+wTownDlgPagesLeft:: db
+wTownDlgNextPtr::   dw

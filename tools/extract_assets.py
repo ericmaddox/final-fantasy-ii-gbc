@@ -117,10 +117,14 @@ def build_dte_decoder(prg: bytes):
     def decode_str(bs: bytes) -> str:
         out = []
         i = 0
+        party = ("Firion", "Maria", "Guy", "Leon")
         while i < len(bs):
             x = bs[i]; i += 1
             if x == 0x00: break
             elif x == 0x01: out.append(" ")
+            elif x in (0x10, 0x11, 0x12, 0x13) and i < len(bs) and bs[i] == 0x02:
+                i += 1
+                out.append(party[x - 0x10])
             elif x in dte: out.append(dte[x])
             elif x == 0x18 and i < len(bs):
                 tok = bs[i]; i += 1
@@ -132,10 +136,19 @@ def build_dte_decoder(prg: bytes):
             elif x == 0xC4: out.append("? ")
             elif x == 0xBF: out.append(", ")
             elif x == 0xDE: out.append("'s")
+            elif x == 0xDF: out.append("'l")
+            elif x == 0xE0: out.append("'t")
+            elif x == 0xE1: out.append("'d")
+            elif x == 0xE2: out.append("'m")
+            elif x == 0xE3: out.append("'r")
+            elif x == 0xE4: out.append("'v")
             elif x in (0x78, 0x79): out.append("'")
             elif x == 0x16: pass # keyword highlight control code
             else: out.append(ch(x))
-        return " ".join("".join(out).split())
+        s = " ".join("".join(out).split())
+        # Normalize NES quote-space artifacts ("' Wild Rose'" -> "'Wild Rose'")
+        s = s.replace("' ", "'").replace(" '", " '")
+        return s
 
     return decode_str, tokens
 
@@ -160,7 +173,8 @@ def encode_menu_blue(text: str, max_len: int = 18) -> list:
     return out
 
 
-def wrap_lines(text: str, width: int = 18, max_lines: int = 3) -> list:
+def wrap_pages(text: str, width: int = 18, lines_per_page: int = 3) -> list:
+    """Word-wrap text into complete N x 3-line pages (NEVER truncates!)."""
     words = text.split()
     lines = []
     cur = ""
@@ -174,9 +188,11 @@ def wrap_lines(text: str, width: int = 18, max_lines: int = 3) -> list:
             cur = w
     if cur:
         lines.append(cur)
-    while len(lines) < max_lines:
+    if not lines:
+        lines = [""]
+    while len(lines) % lines_per_page != 0:
         lines.append("")
-    return [l.ljust(width) for l in lines[:max_lines]]
+    return [l.ljust(width) for l in lines]
 
 
 def emit_dialogue_inc(prg: bytes, out_path: str):
@@ -190,7 +206,7 @@ def emit_dialogue_inc(prg: bytes, out_path: str):
         return decode_str(b6[off : end + 1])
 
     dlg_hilda_learn = get_dlg(1)   # "Hilda: The password is 'Wild Rose'."
-    dlg_hilda_ask   = get_dlg(2).split("Maria")[0].strip() # "Hilda: The Wild Rose is the insignia of the Kingdom of Fynn."
+    dlg_hilda_ask   = get_dlg(2)   # Full NES Bank 6 #2 (Wild Rose insignia + Leon missing in Fynn)
     dlg_minwu_info  = get_dlg(5)   # "Minwu is a virtuous white wizard. He will help you."
     dlg_gatrea_myth = get_dlg(4).split("A rebel")[0].strip() # "We lost Fynn because the Empire had weapons made of Mythril."
     dlg_paloom_drd  = get_dlg(7).split("The Dread")[0].strip() # "The Empire is using the people of Bafsk to build the Dreadnought."
@@ -201,22 +217,24 @@ def emit_dialogue_inc(prg: bytes, out_path: str):
     kw_airship      = tokens[0xF5] # "Airship"
 
     entries = [
-        ("DlgHildaLearn",  wrap_lines(dlg_hilda_learn, 18, 3)),
-        ("DlgHildaAskWR",  wrap_lines(dlg_hilda_ask, 18, 3)),
-        ("DlgMinwuInfo",   wrap_lines(dlg_minwu_info, 18, 3)),
-        ("DlgGuardNormal", wrap_lines("Guard: State the password to enter Rebel HQ.", 18, 3)),
-        ("DlgGuardAskWR",  wrap_lines(f"Guard: {kw_wild_rose}! Welcome to the rebellion!", 18, 3)),
-        ("DlgNoKeywords",  wrap_lines("No keywords learned yet.", 18, 3)),
-        ("DlgLearnedWR",   wrap_lines(f"Learned keyword: {kw_wild_rose}!", 18, 3)),
-        ("DlgGatreaInfo",  wrap_lines(dlg_gatrea_myth, 18, 3)),
-        ("DlgPaloomInfo",  wrap_lines(dlg_paloom_drd, 18, 3)),
-        ("DlgPoftCid",     wrap_lines(f"Cid: Need my {kw_airship}? Take it to the skies!", 18, 3)),
+        ("DlgHildaLearn",  wrap_pages(dlg_hilda_learn, 18, 3)),
+        ("DlgHildaAskWR",  wrap_pages(dlg_hilda_ask, 18, 3)),
+        ("DlgMinwuInfo",   wrap_pages(dlg_minwu_info, 18, 3)),
+        ("DlgGuardNormal", wrap_pages("Guard: State the password to enter Rebel HQ.", 18, 3)),
+        ("DlgGuardAskWR",  wrap_pages(f"Guard: {kw_wild_rose}! Welcome to the rebellion!", 18, 3)),
+        ("DlgNoKeywords",  wrap_pages("No keywords learned yet.", 18, 3)),
+        ("DlgLearnedWR",   wrap_pages(f"Learned keyword: {kw_wild_rose}!", 18, 3)),
+        ("DlgGatreaInfo",  wrap_pages(dlg_gatrea_myth, 18, 3)),
+        ("DlgPaloomInfo",  wrap_pages(dlg_paloom_drd, 18, 3)),
+        ("DlgPoftCid",     wrap_pages(f"Cid: Need my {kw_airship}? Take it to the skies!", 18, 3)),
     ]
 
     with open(out_path, "w") as f:
-        f.write("; Auto-generated from FF2 NES Bank 6 dialogue & Bank 10 keywords\n\n")
+        f.write("; Auto-generated from FF2 NES Bank 6 dialogue & Bank 10 keywords (multi-page, zero truncation)\n\n")
         for label, lines in entries:
+            pages = len(lines) // 3
             f.write(f"{label}:\n")
+            f.write(f"    db {pages} ; page count\n")
             for ln in lines:
                 enc = encode_menu_blue(ln, 18)
                 f.write(f"    ; \"{ln}\"\n")
