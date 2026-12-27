@@ -454,7 +454,12 @@ def main():
     # NES Bank 12 Armor stats ($0004, 41 entries x 6 bytes for item IDs $70..$98)
     open(os.path.join(OUT_DIR, "p3_nes_armor.bin"), "wb").write(b12[0x0004 : 0x0004 + 41 * 6])
 
-    print(f"Extracted M0-P3 assets (rooms, CHR, DTE dialogue, NES party/weapon/armor tables) to {OUT_DIR} successfully.")
+    # --- P4: Full NES Monster Table (Bank 12 $0800, 128 x 10 B) & Bank 7 Monster Tiles ---
+    open(os.path.join(OUT_DIR, "p4_nes_monsters.bin"), "wb").write(b12[0x0800 : 0x0800 + 128 * 10])
+    # Extract 64 monster tiles (4 distinct 4x4=16-tile enemies from Bank 7: Leg Eater, Hornet, Goblin, Sergeant)
+    open(os.path.join(OUT_DIR, "p4_enemy_chr.2bpp"), "wb").write(extract_tiles(prg, 0x1C000, 64))
+
+    print(f"Extracted M0-P4 assets (rooms, CHR, DTE, party/weapons/armor, monsters) to {OUT_DIR} successfully.")
 
 
 if __name__ == "__main__":

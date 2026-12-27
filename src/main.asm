@@ -115,6 +115,21 @@ wP3CmdRes1::         db
 wP3CmdRes2::         db
 wP3CmdRes3::         db
 
+; P4 1:1 Battle Engine & Restored v1.0d Growth State
+wP4BattleNeedInit::  db
+wP4FormationId::     db ; 0=Leg Eater x2, 1=8-Enemy Swarm, 2=Fire-Weak Zombie, 3=Ice-Resist Flan, 4=Boss
+wP4RngSeed::         db ; Deterministic seedable PRNG state
+wP4BattleResult::    db ; BRES_ONGOING(0), VICTORY(1), FLED(2), GAMEOVER(3)
+wP4CmdReq::          db ; P4 Battle command dispatch hook (1..12)
+wP4CmdArg0::         db
+wP4CmdArg1::         db
+wP4CmdArg2::         db
+wP4CmdArg3::         db
+wP4CmdRes0::         db
+wP4CmdRes1::         db
+wP4CmdRes2::         db
+wP4CmdRes3::         db
+
 ; Audio Driver State (M7)
 wCurrentBGM::      db
 wBgmTempo::        db
@@ -251,6 +266,17 @@ MainLoop::
     call P3DispatchCmd
 .noP3Cmd:
 
+    ; Optional P4 battle command hook (deterministic combat/spell/status/growth/flee/drop)
+    ld a, [wP4CmdReq]
+    or a
+    jr z, .noP4Cmd
+    ld b, a
+    xor a
+    ld [wP4CmdReq], a
+    ld a, b
+    call P4DispatchCmd
+.noP4Cmd:
+
     ld a, [wGameState]
     cp STATE_TITLE
     jp z, .doTitle
@@ -274,11 +300,29 @@ MainLoop::
     jp z, .doNaming
     cp STATE_P3_MENU
     jp z, .doP3Menu
+    cp STATE_P4_BATTLE
+    jp z, .doP4Battle
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doP4Battle:
+    ld a, [wP4BattleNeedInit]
+    or a
+    jr z, .p4BattleUpdate
+    xor a
+    ld [wP4BattleNeedInit], a
+    ld a, BANK(P4BattleUIInit)
+    call SwitchROMBank
+    call P4BattleUIInit
+    jp MainLoop
+.p4BattleUpdate:
+    ld a, BANK(P4BattleUIUpdate)
+    call SwitchROMBank
+    call P4BattleUIUpdate
     jp MainLoop
 
 .doP3Menu:
@@ -931,6 +975,18 @@ P3DispatchCmd::
     call SwitchROMBank
     pop af
     call P3DispatchCmdImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+; Bank 0 Trampoline for P4 Battle Core Engine (Bank 22)
+P4DispatchCmd::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P4DispatchCmdImpl)
+    call SwitchROMBank
+    pop af
+    call P4DispatchCmdImpl
     ld a, [wSavedBank]
     jp SwitchROMBank
 

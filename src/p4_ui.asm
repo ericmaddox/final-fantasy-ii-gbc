@@ -1,0 +1,678 @@
+; Final Fantasy II GBC - P4 8-Enemy BG Battle UI & Game Over Screen (Bank 23)
+; Hardware Budget Compliance:
+;   - Enemies: up to 8 enemies on BG layer (_SCRN0, 0 OBJs!)
+;   - Party: 4 members on OBJ layer (16 OBJs total, max 2 OBJs per scanline!) + 1 cursor = 17 OBJs (< 22 budget)
+
+INCLUDE "hardware.inc"
+INCLUDE "constants.inc"
+
+SECTION "P4BattleUI", ROMX, BANK[23]
+
+NEWCHARMAP p4font
+CHARMAP " ", $01
+CHARMAP "0", $10
+CHARMAP "1", $11
+CHARMAP "2", $12
+CHARMAP "3", $13
+CHARMAP "4", $14
+CHARMAP "5", $15
+CHARMAP "6", $16
+CHARMAP "7", $17
+CHARMAP "8", $18
+CHARMAP "9", $19
+CHARMAP "A", $1A
+CHARMAP "B", $1B
+CHARMAP "C", $1C
+CHARMAP "D", $1D
+CHARMAP "E", $1E
+CHARMAP "F", $1F
+CHARMAP "G", $20
+CHARMAP "H", $21
+CHARMAP "I", $22
+CHARMAP "J", $23
+CHARMAP "K", $24
+CHARMAP "L", $25
+CHARMAP "M", $26
+CHARMAP "N", $27
+CHARMAP "O", $28
+CHARMAP "P", $29
+CHARMAP "Q", $2A
+CHARMAP "R", $2B
+CHARMAP "S", $2C
+CHARMAP "T", $2D
+CHARMAP "U", $2E
+CHARMAP "V", $2F
+CHARMAP "W", $30
+CHARMAP "X", $31
+CHARMAP "Y", $32
+CHARMAP "Z", $33
+CHARMAP "a", $34
+CHARMAP "b", $35
+CHARMAP "c", $36
+CHARMAP "d", $37
+CHARMAP "e", $38
+CHARMAP "f", $39
+CHARMAP "g", $3A
+CHARMAP "h", $3B
+CHARMAP "i", $3C
+CHARMAP "j", $3D
+CHARMAP "k", $3E
+CHARMAP "l", $3F
+CHARMAP "m", $40
+CHARMAP "n", $41
+CHARMAP "o", $42
+CHARMAP "p", $43
+CHARMAP "q", $44
+CHARMAP "r", $45
+CHARMAP "s", $46
+CHARMAP "t", $47
+CHARMAP "u", $48
+CHARMAP "v", $49
+CHARMAP "w", $4A
+CHARMAP "x", $4B
+CHARMAP "y", $4C
+CHARMAP "z", $4D
+CHARMAP "'", $4E
+CHARMAP ",", $4F
+CHARMAP ".", $50
+CHARMAP ":", $51
+CHARMAP "-", $52
+CHARMAP "!", $54
+CHARMAP "?", $55
+CHARMAP "%", $56
+SETCHARMAP p4font
+
+P4BattleBGPal:
+    ; BGPAL 0: Classic FF2 Blue Window
+    RGB555  0,  0,  0
+    RGB555 16, 20, 26
+    RGB555  0,  4, 20
+    RGB555 31, 31, 31
+    ; BGPAL 1: Goblin / Leg Eater (Forest green & gold)
+    RGB555  0,  0,  0
+    RGB555  4, 14,  4
+    RGB555 18, 26,  6
+    RGB555 31, 28, 16
+    ; BGPAL 2: Hornet / Zombie (Crimson & amber)
+    RGB555  0,  0,  0
+    RGB555 14,  2,  2
+    RGB555 28, 14,  4
+    RGB555 31, 28, 18
+    ; BGPAL 3: Ice Flan / Sergeant (Ice blue & steel)
+    RGB555  0,  0,  0
+    RGB555  4,  8, 22
+    RGB555 12, 22, 31
+    RGB555 31, 31, 31
+    ; BGPAL 4: Game Over Crimson
+    RGB555  0,  0,  0
+    RGB555 12,  0,  0
+    RGB555 24,  2,  2
+    RGB555 31, 24, 24
+
+P4BattleOBJPal:
+    ; OBJPAL 0: Firion / Maria / Guy / Minwu
+    RGB555  0,  0,  0
+    RGB555  2,  2,  4
+    RGB555 28,  5,  5
+    RGB555 31, 26, 20
+    ; OBJPAL 1: Gold cursor / White Mage
+    RGB555  0,  0,  0
+    RGB555  4,  2,  0
+    RGB555 31, 26,  4
+    RGB555 31, 31, 31
+
+; ---------------------------------------------------------------------------
+; P4BattleUIInit - renders 1-8 enemies on BG, 4 party on OBJ, and battle box
+; ---------------------------------------------------------------------------
+P4BattleUIInit::
+    call WaitVBlankPoll
+    xor a
+    ldh [rLCDC], a
+    ld [wScrollX], a
+    ldh [rSCX], a
+    ld [wScrollY], a
+    ldh [rSCY], a
+    ld [wStripCount], a
+    ld a, 144
+    ld [wWinY], a
+    ldh [rWY], a
+
+    xor a
+    ld [wP4UICur], a
+
+    ld hl, wOAMBuffer
+    ld bc, 160
+    call MemClear
+
+    ld hl, P4BattleBGPal
+    ld b, 40 ; 5 BG palettes
+    xor a
+    call LoadBGPalettes
+    ld hl, P4BattleOBJPal
+    ld b, 16 ; 2 OBJ palettes
+    xor a
+    call LoadOBJPalettes
+
+    ; VRAM Bank 0: Menu Font ($8000) + 64 Bank 7 Monster Tiles ($8800 = $80..$BF)
+    xor a
+    ldh [rVBK], a
+    ld a, BANK(MenuFontTiles)
+    ld hl, MenuFontTiles
+    ld de, _VRAM8000
+    ld bc, MenuFontTilesEnd - MenuFontTiles
+    call CopyFromBankToVRAM
+    ld a, BANK(CursorTile)
+    ld hl, CursorTile
+    ld de, _VRAM8000 + (TILE_CURSOR * 16)
+    ld bc, 16
+    call CopyFromBankToVRAM
+    ld a, BANK(P4EnemyChr)
+    ld hl, P4EnemyChr
+    ld de, _VRAM8800
+    ld bc, P4EnemyChrEnd - P4EnemyChr
+    call CopyFromBankToVRAM
+
+    ; VRAM Bank 1: 4 Party Battle Sprites ($00..$0F)
+    ld a, 1
+    ldh [rVBK], a
+    ld a, BANK(PartyBattleTiles)
+    ld hl, PartyBattleTiles
+    ld de, _VRAM8000
+    ld bc, 16 * 16 ; 16 tiles (4 chars x 4 tiles)
+    call CopyFromBankToVRAM
+    xor a
+    ldh [rVBK], a
+
+    call RenderP4BattleScreen
+
+    ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
+    ldh [rLCDC], a
+
+    ld a, [wP4BattleResult]
+    cp BRES_GAMEOVER
+    ret z
+    cp BRES_VICTORY
+    ld a, BGM_VICTORY
+    jr z, .playB
+    ld a, BGM_BATTLE
+.playB:
+    jp PlayBGM
+
+; ---------------------------------------------------------------------------
+; P4BattleUIUpdate - handles battle commands & Game Over -> Title return
+; ---------------------------------------------------------------------------
+P4BattleUIUpdate::
+    ld a, [wP4BannerDirty]
+    or a
+    jr z, .noRedraw
+    xor a
+    ld [wP4BannerDirty], a
+    call WaitVBlank
+    call RenderP4BattleScreen
+.noRedraw:
+    ld a, [wJoypadPressed]
+    or a
+    ret z
+
+    ; Game Over: A or START returns cleanly to Title Screen!
+    ld b, a
+    ld a, [wP4BattleResult]
+    cp BRES_GAMEOVER
+    jr nz, .notGO
+    ld a, b
+    and $09 ; A or START
+    ret z
+    xor a
+    ld [wGameState], a ; STATE_TITLE
+    ld a, BANK(TitleScreenInit)
+    call SwitchROMBank
+    jp TitleScreenInit
+
+.notGO:
+    ; Command cursor navigation (0=Fight, 1=Magic, 2=Item, 3=Flee)
+    bit 6, b ; Up
+    jr nz, .up
+    bit 7, b ; Down
+    jr nz, .down
+    bit 0, b ; A
+    jr nz, .confirm
+    ret
+.up:
+    ld a, [wP4UICur]
+    dec a
+    and 3
+    ld [wP4UICur], a
+    ld a, SFX_CURSOR
+    call PlaySFX
+    jp DrawP4PartyAndCursorOAM
+.down:
+    ld a, [wP4UICur]
+    inc a
+    and 3
+    ld [wP4UICur], a
+    ld a, SFX_CURSOR
+    call PlaySFX
+    jp DrawP4PartyAndCursorOAM
+.confirm:
+    ld a, SFX_CONFIRM
+    jp PlaySFX
+
+; ---------------------------------------------------------------------------
+; RenderP4BattleScreen - Game Over OR 8-enemy BG + 4-party OBJ + Banner/Menu
+; ---------------------------------------------------------------------------
+RenderP4BattleScreen:
+    ld a, [wP4BattleResult]
+    cp BRES_GAMEOVER
+    jp z, RenderGameOverScreen
+
+    ; Clear battle arena (rows 0..11) to black ($00)
+    xor a
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld bc, 32 * 12
+    call MemClear
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld bc, 32 * 12
+    call MemClear
+    xor a
+    ldh [rVBK], a
+
+    ; Draw up to 8 enemies on BG layer (0 OBJs!)
+    call DrawEnemiesOnBG
+
+    ; Draw bottom FF2 Blue Window (rows 12..17)
+    call DrawBottomBattleBox
+
+    ; Draw banner text or standard Fight/Magic/Item/Flee menu
+    ld a, [wP4BannerMode]
+    or a
+    jr z, .drawCmds
+    cp 1
+    jr z, .drawSpellBanner
+    cp 2
+    jr z, .drawStatusBanner
+    ; 3 = Victory banner
+    ld hl, StrP4Victory1
+    ld de, _SCRN0 + 32 * 13 + 2
+    call WriteStrP4
+    ld hl, StrP4Victory2
+    ld de, _SCRN0 + 32 * 15 + 2
+    call WriteStrP4
+    jp DrawP4PartyAndCursorOAM
+
+.drawSpellBanner:
+    ld hl, StrP4Spell1
+    ld de, _SCRN0 + 32 * 13 + 2
+    call WriteStrP4
+    ld hl, StrP4Spell2
+    ld de, _SCRN0 + 32 * 15 + 2
+    call WriteStrP4
+    jp DrawP4PartyAndCursorOAM
+
+.drawStatusBanner:
+    ld hl, StrP4Status1
+    ld de, _SCRN0 + 32 * 13 + 2
+    call WriteStrP4
+    ld hl, StrP4Status2
+    ld de, _SCRN0 + 32 * 15 + 2
+    call WriteStrP4
+    jp DrawP4PartyAndCursorOAM
+
+.drawCmds:
+    ld hl, StrP4Fight
+    ld de, _SCRN0 + 32 * 13 + 3
+    call WriteStrP4
+    ld hl, StrP4Magic
+    ld de, _SCRN0 + 32 * 14 + 3
+    call WriteStrP4
+    ld hl, StrP4Item
+    ld de, _SCRN0 + 32 * 15 + 3
+    call WriteStrP4
+    ld hl, StrP4Flee
+    ld de, _SCRN0 + 32 * 16 + 3
+    call WriteStrP4
+
+    ; Party names on right side of bottom box
+    ld hl, StrP4Party1
+    ld de, _SCRN0 + 32 * 13 + 11
+    call WriteStrP4
+    ld hl, StrP4Party2
+    ld de, _SCRN0 + 32 * 14 + 11
+    call WriteStrP4
+    ld hl, StrP4Party3
+    ld de, _SCRN0 + 32 * 15 + 11
+    call WriteStrP4
+    ld hl, StrP4Party4
+    ld de, _SCRN0 + 32 * 16 + 11
+    call WriteStrP4
+    jp DrawP4PartyAndCursorOAM
+
+; Draw up to 8 living enemies in 4x2 formation on BG layer (_SCRN0, 0 OBJs!)
+DrawEnemiesOnBG:
+    ld a, [wP4EnemyCount]
+    or a
+    ret z
+    ld [wP4DrCnt], a
+    xor a
+    ld [wP4DrIdx], a
+.lp:
+    ; Check enemy alive
+    ld a, [wP4DrIdx]
+    swap a
+    ld hl, wP4Enemies + 1 ; EN_HP_LO
+    add l
+    ld l, a
+    jr nc, .hpNc
+    inc h
+.hpNc:
+    ld a, [hl+]
+    or [hl]
+    jp z, .next
+
+    ; Read EN_ID for tile & palette selection
+    ld a, [wP4DrIdx]
+    swap a
+    ld hl, wP4Enemies
+    add l
+    ld l, a
+    jr nc, .idNc
+    inc h
+.idNc:
+    ld a, [hl] ; mon_id
+    ld b, a
+    and 3
+    swap a ; *16 tiles per Bank 7 enemy
+    add $80 ; VRAM $8800 base
+    ld [wP4DrTile], a
+    ld a, b
+    and 1
+    inc a ; BGPAL 1 or 2 (or 3 for Ice Flan/Sergeant)
+    ld [wP4DrPal], a
+
+    ; Position: col = 1 + (idx & 3)*3, row = 1 if idx < 4 else 6 (3x3 tiles each -> fits 8 cleanly!)
+    ld a, [wP4DrIdx]
+    and 3
+    ld b, a
+    add a
+    add b ; *3
+    inc a
+    ld c, a ; col
+    ld a, [wP4DrIdx]
+    cp 4
+    ld a, 1
+    jr c, .rowOk
+    ld a, 6
+.rowOk:
+    ; DE = _SCRN0 + row*32 + col
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld b, 0
+    add hl, bc
+    ld de, _SCRN0
+    add hl, de
+    ld d, h
+    ld e, l
+
+    ; Blit 3x3 tiles of the 4x4 monster sprite to VBK 0 + palette to VBK 1
+    ld c, 0 ; local row 0..2
+.rLp:
+    xor a
+    ldh [rVBK], a
+    ld a, c
+    add a
+    add a ; *4 (stride of 4x4 NES monster)
+    ld b, a
+    ld a, [wP4DrTile]
+    add b
+    ld h, d
+    ld l, e
+    ld [hl+], a
+    inc a
+    ld [hl+], a
+    inc a
+    ld [hl], a
+
+    ld a, 1
+    ldh [rVBK], a
+    ld a, [wP4DrPal]
+    ld h, d
+    ld l, e
+    ld [hl+], a
+    ld [hl+], a
+    ld [hl], a
+
+    ld hl, 32
+    add hl, de
+    ld d, h
+    ld e, l
+    inc c
+    ld a, c
+    cp 3
+    jr nz, .rLp
+    xor a
+    ldh [rVBK], a
+
+.next:
+    ld a, [wP4DrIdx]
+    inc a
+    ld [wP4DrIdx], a
+    ld b, a
+    ld a, [wP4DrCnt]
+    cp b
+    jp nz, .lp
+    ret
+
+; Draw 4 party sprites (16 OBJs, max 2 OBJs/scanline!) + 1 cursor OBJ = 17 OBJs total!
+DrawP4PartyAndCursorOAM:
+    ld hl, wOAMBuffer
+    ld bc, 160
+    call MemClear
+
+    ld hl, wOAMBuffer
+    ld c, 0 ; char 0..3
+    ld e, 24 ; Y = 24, 42, 60, 78 (18 px spacing -> ZERO scanline overlap between chars!)
+.cLp:
+    ld a, c
+    add a
+    add a ; tile = 0, 4, 8, 12 in VBK 1
+    ld b, a
+    ld d, 132 ; X = 132 (right side of screen)
+
+    ; Top-left
+    ld a, e
+    ld [hl+], a
+    ld a, d
+    ld [hl+], a
+    ld a, b
+    ld [hl+], a
+    ld a, OAMF_BANK1
+    ld [hl+], a
+    ; Top-right
+    ld a, e
+    ld [hl+], a
+    ld a, d
+    add 8
+    ld [hl+], a
+    ld a, b
+    inc a
+    ld [hl+], a
+    ld a, OAMF_BANK1
+    ld [hl+], a
+    ; Bot-left
+    ld a, e
+    add 8
+    ld [hl+], a
+    ld a, d
+    ld [hl+], a
+    ld a, b
+    add 2
+    ld [hl+], a
+    ld a, OAMF_BANK1
+    ld [hl+], a
+    ; Bot-right
+    ld a, e
+    add 8
+    ld [hl+], a
+    ld a, d
+    add 8
+    ld [hl+], a
+    ld a, b
+    add 3
+    ld [hl+], a
+    ld a, OAMF_BANK1
+    ld [hl+], a
+
+    ld a, e
+    add 18
+    ld e, a
+    inc c
+    ld a, c
+    cp 4
+    jr nz, .cLp
+
+    ; Command cursor OBJ (only when banner == 0)
+    ld a, [wP4BannerMode]
+    or a
+    ret nz
+    ld a, [wP4UICur]
+    add 13
+    add a
+    add a
+    add a
+    add 16
+    ld [hl+], a
+    ld a, 24
+    ld [hl+], a
+    ld a, TILE_CURSOR
+    ld [hl+], a
+    ld a, 1 ; VBK 0, OBJPAL 1
+    ld [hl], a
+    ret
+
+; Full-screen Game Over Screen
+RenderGameOverScreen:
+    ld hl, wOAMBuffer
+    ld bc, 160
+    call MemClear
+
+    xor a
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld bc, 32 * 18
+    call MemClear
+
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, _SCRN0
+    ld bc, 32 * 18
+    ld a, 4 ; BGPAL 4 (Game Over Crimson)
+.pLp:
+    ld [hl+], a
+    dec bc
+    ld a, b
+    or c
+    ld a, 4
+    jr nz, .pLp
+    xor a
+    ldh [rVBK], a
+
+    ld hl, StrGameOver1
+    ld de, _SCRN0 + 32 * 7 + 5
+    call WriteStrP4
+    ld hl, StrGameOver2
+    ld de, _SCRN0 + 32 * 11 + 2
+    jp WriteStrP4
+
+DrawBottomBattleBox:
+    xor a
+    ldh [rVBK], a
+    ld hl, _SCRN0 + 32 * 12
+    ld a, TILE_WIN_TL
+    ld [hl+], a
+    ld b, 18
+    ld a, TILE_WIN_T
+.t:
+    ld [hl+], a
+    dec b
+    jr nz, .t
+    ld a, TILE_WIN_TR
+    ld [hl], a
+    ld bc, 13
+    add hl, bc
+    ld c, 4
+.mid:
+    ld a, TILE_WIN_L
+    ld [hl+], a
+    ld b, 18
+    ld a, TILE_BLUE
+.m:
+    ld [hl+], a
+    dec b
+    jr nz, .m
+    ld a, TILE_WIN_R
+    ld [hl], a
+    ld de, 13
+    add hl, de
+    dec c
+    jr nz, .mid
+    ld a, TILE_WIN_BL
+    ld [hl+], a
+    ld b, 18
+    ld a, TILE_WIN_B
+.bot:
+    ld [hl+], a
+    dec b
+    jr nz, .bot
+    ld a, TILE_WIN_BR
+    ld [hl], a
+
+    ld a, 1
+    ldh [rVBK], a
+    ld hl, _SCRN0 + 32 * 12
+    ld bc, 32 * 6
+    call MemClear
+    xor a
+    ldh [rVBK], a
+    ret
+
+WriteStrP4:
+    ld a, [hl+]
+    or a
+    ret z
+    ld [de], a
+    inc de
+    jr WriteStrP4
+
+StrP4Fight:     db "Fight", 0
+StrP4Magic:     db "Magic", 0
+StrP4Item:      db "Item", 0
+StrP4Flee:      db "Flee", 0
+StrP4Party1:    db "Firion", 0
+StrP4Party2:    db "Maria", 0
+StrP4Party3:    db "Guy", 0
+StrP4Party4:    db "Minwu", 0
+
+StrP4Spell1:    db "Maria casts Fire!", 0
+StrP4Spell2:    db "Weakness! 2x DMG!", 0
+StrP4Status1:   db "Zombie: Poisoned!", 0
+StrP4Status2:   db "Poison ticks DMG!", 0
+StrP4Victory1:  db "VICTORY! 200 Gil", 0
+StrP4Victory2:  db "Drop: Mythril Swd", 0
+StrGameOver1:   db "GAME  OVER", 0
+StrGameOver2:   db "Press A for Title", 0
+
+SECTION "P4BattleUIWRAM", WRAM0
+wP4UICur::      db
+wP4BannerMode:: db ; 0=Cmds, 1=Spell, 2=Status, 3=Victory
+wP4BannerDirty:: db
+wP4DrCnt:       db
+wP4DrIdx:       db
+wP4DrTile:      db
+wP4DrPal:       db

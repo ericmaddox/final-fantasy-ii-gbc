@@ -7,7 +7,7 @@ RGBLINK  := rgblink
 RGBFIX   := rgbfix
 PYTHON   := python3
 
-ASM_SRCS := src/header.asm src/main.asm src/save.asm src/audio.asm src/title.asm src/overworld.asm src/town.asm src/dungeon.asm src/battle.asm src/menu.asm src/ending.asm src/interior.asm src/dialogue.asm src/naming.asm src/p3_core.asm src/p3_menu.asm src/assets.asm
+ASM_SRCS := src/header.asm src/main.asm src/save.asm src/audio.asm src/title.asm src/overworld.asm src/town.asm src/dungeon.asm src/battle.asm src/menu.asm src/ending.asm src/interior.asm src/dialogue.asm src/naming.asm src/p3_core.asm src/p3_menu.asm src/p4_battle.asm src/p4_ui.asm src/assets.asm
 OBJS     := $(patsubst src/%.asm,build/obj/%.o,$(ASM_SRCS))
 ASSETS   := build/assets/menu_font.2bpp \
             build/assets/title_serif.2bpp \
@@ -29,9 +29,10 @@ ASSETS   := build/assets/menu_font.2bpp \
             build/assets/int_bank3_chr.2bpp \
             build/assets/nes_dte1.bin \
             build/assets/nes_dialogue_p2.inc \
-            build/assets/p3_nes_chars.bin
+            build/assets/p3_nes_chars.bin \
+            build/assets/p4_nes_monsters.bin
 
-.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-all clean
+.PHONY: all assets test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-all clean
 
 all: $(ROM)
 
@@ -88,7 +89,10 @@ test-p2: $(ROM)
 test-p3: $(ROM)
 	$(PYTHON) tools/verify_p3.py
 
-test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3
+test-p4: $(ROM)
+	$(PYTHON) tools/verify_p4.py
+
+test-all: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4
 
 clean:
 	rm -rf build

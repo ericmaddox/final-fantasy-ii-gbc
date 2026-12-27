@@ -85,6 +85,12 @@ SECTION "NESInteriorBank3CHR", ROMX[$4000], BANK[17]
 NESInteriorBank3CHR::
     INCBIN "int_bank3_chr.2bpp"
 
+; P4: Bank 7 Monster Tiles (64 tiles = 1 KB in Bank 24) for 8-enemy BG formations
+SECTION "P4MonsterCHR", ROMX, BANK[24]
+P4EnemyChr::
+    INCBIN "p4_enemy_chr.2bpp"
+P4EnemyChrEnd::
+
 ; Reserve Bank 31 so rgblink/rgbfix produces a 512 KB MBC3 cartridge
 SECTION "ROMSize512KBMarker", ROMX, BANK[31]
     db "FF2GBC-512K"

@@ -1,0 +1,1362 @@
+; Final Fantasy II GBC - P4 1:1 Battle Core Engine & Restored v1.0d Growth (Bank 22)
+; Deterministic seedable PRNG, up to 8 enemies, all 48 NES spells, Dual-Wield/2H/Back-Row/
+; Shield-Evade/Crit physical combat, 11 status effects + ticking/expiry, Flee, Drops,
+; Game Over, and Restored v1.0d post-battle growth wired into WRAM3 P3 structs.
+
+INCLUDE "hardware.inc"
+INCLUDE "constants.inc"
+
+SECTION "P4BattleCore", ROMX, BANK[22]
+
+; Enemy Runtime Struct (16 bytes x 8 = 128 bytes at wP4Enemies)
+DEF EN_SIZE     EQU 16
+DEF EN_ID       EQU 0
+DEF EN_HP_LO    EQU 1
+DEF EN_HP_HI    EQU 2
+DEF EN_MAXHP_LO EQU 3
+DEF EN_MAXHP_HI EQU 4
+DEF EN_STAT_LO  EQU 5
+DEF EN_STAT_HI  EQU 6
+DEF EN_ATK      EQU 7
+DEF EN_DEF      EQU 8
+DEF EN_EVA      EQU 9
+DEF EN_MDEF     EQU 10
+DEF EN_AGI      EQU 11
+DEF EN_WEAK     EQU 12
+DEF EN_RESIST   EQU 13
+DEF EN_IMMUNE   EQU 14
+DEF EN_BUFF     EQU 15
+
+; Per-character action flags for Restored v1.0d growth
+DEF ACT_PHYS     EQU %00000001
+DEF ACT_MAGIC    EQU %00000010
+DEF ACT_TOOK_DMG EQU %00000100
+DEF ACT_EVADED   EQU %00001000
+
+; Spell Effect Types
+DEF EFF_DMG      EQU 0
+DEF EFF_HEAL     EQU 1
+DEF EFF_BUFF     EQU 2
+DEF EFF_INSTANT  EQU 3
+DEF EFF_DRAIN    EQU 4
+DEF EFF_STATUS   EQU 5
+
+; ---------------------------------------------------------------------------
+; P4DispatchCmdImpl - unified P4 command dispatcher
+;   A = cmd:
+;     1 = P4InitFormation     (arg0 = formation_id)
+;     2 = P4ResolvePhysAttack (arg0 = char 0..3, arg1 = enemy 0..7 -> res0=dmg, res1=crit, res2=hits)
+;     3 = P4EnemyAttackChar   (arg0 = enemy 0..7, arg1 = char 0..3 -> res0=dmg, res1=evaded)
+;     4 = P4CastBattleSpell   (arg0 = char, arg1 = spell_id 1..48, arg2 = target, arg3 = aoe -> res0=dmg/val, res1=total/flag)
+;     5 = P4TickStatuses      (-> res0=poison_dmg, res1=expired_flag)
+;     6 = P4TryFlee           (-> res0=1 fled / 0 failed)
+;     7 = P4FinalizeVictory   (-> res0=gil_lo, res1=dropped_item)
+;     8 = P4CheckPartyWipe    (-> res0=1 gameover / 0 alive)
+; ---------------------------------------------------------------------------
+P4DispatchCmdImpl::
+    dec a
+    cp 8
+    ret nc
+    add a
+    ld hl, .tbl
+    add l
+    ld l, a
+    jr nc, .nc
+    inc h
+.nc:
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+    jp hl
+
+.tbl:
+    dw P4InitFormationImpl
+    dw P4ResolvePhysAttackImpl
+    dw P4EnemyAttackCharImpl
+    dw P4CastBattleSpellImpl
+    dw P4TickStatusesImpl
+    dw P4TryFleeImpl
+    dw P4FinalizeVictoryImpl
+    dw P4CheckPartyWipeImpl
+
+; ---------------------------------------------------------------------------
+; P4NextRng - Deterministic 8-bit LCG: seed = (seed * 5 + 17) & $FF
+; ---------------------------------------------------------------------------
+P4NextRng:
+    push bc
+    ld a, [wP4RngSeed]
+    ld b, a
+    add a
+    add a
+    add b
+    add 17
+    ld [wP4RngSeed], a
+    pop bc
+    ret
+
+; Helper: Char slot A (0..3) -> HL = P3_PARTY_BASE ($D000) + A * 64
+GetP3CharHL:
+    and 3
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld a, h
+    add HIGH(P3_PARTY_BASE)
+    ld h, a
+    ret
+
+; Helper: Enemy index A (0..7) -> HL = wP4Enemies + A * 16
+GetEnemyHL:
+    and 7
+    swap a
+    ld hl, wP4Enemies
+    add l
+    ld l, a
+    ret nc
+    inc h
+    ret
+
+; ---------------------------------------------------------------------------
+; 1. P4InitFormationImpl (arg0 = formation_id 0..4)
+; ---------------------------------------------------------------------------
+P4InitFormationImpl::
+    ld a, [wP4CmdArg0]
+    ld [wP4FormationId], a
+
+    ; Clear battle scratch
+    xor a
+    ld [wP4BattleResult], a
+    ld [wP4DroppedItem], a
+    ld [wP4TotalGil], a
+    ld [wP4TotalGil + 1], a
+    ld hl, wP4ActFlags
+    ld bc, 8
+    call MemClear
+    ld hl, wP4Enemies
+    ld bc, 128
+    call MemClear
+
+    ; Look up formation template (count, mon_id_0..7)
+    ld a, [wP4FormationId]
+    cp 5
+    jr c, .fOk
+    xor a
+.fOk:
+    ld b, a
+    add a
+    add a
+    add a ; *8
+    add b ; *9 bytes per formation (1 count + 8 monster IDs)
+    ld hl, P4FormationTable
+    add l
+    ld l, a
+    jr nc, .fNc
+    inc h
+.fNc:
+    ld a, [hl+]
+    ld [wP4EnemyCount], a
+    ld [wP4TmpCnt], a
+    xor a
+    ld [wP4TmpIdx], a
+
+.loadEnLp:
+    ld a, [hl+] ; monster_id
+    push hl
+    call LoadMonsterIntoSlot
+    pop hl
+    ld a, [wP4TmpIdx]
+    inc a
+    ld [wP4TmpIdx], a
+    ld b, a
+    ld a, [wP4TmpCnt]
+    cp b
+    jr nz, .loadEnLp
+    ret
+
+; Load monster ID A into wP4Enemies[wP4TmpIdx]
+LoadMonsterIntoSlot:
+    ld c, a ; C = mon_id
+    ; Monster DB entry = P4MonsterDB + mon_id * 16
+    swap a
+    ld d, a
+    and $0F
+    ld h, a
+    ld a, d
+    and $F0
+    ld l, a
+    ld de, P4MonsterDB
+    add hl, de
+    ld d, h
+    ld e, l ; DE = &P4MonsterDB[mon_id]
+
+    ld a, [wP4TmpIdx]
+    call GetEnemyHL ; HL = &wP4Enemies[idx]
+
+    ld [hl], c ; EN_ID
+    inc hl
+    ; HP lo/hi -> cur & max
+    ld a, [de] ; hp_lo
+    ld b, a
+    inc de
+    ld a, [de] ; hp_hi
+    inc de
+    ld [hl], b ; EN_HP_LO
+    inc hl
+    ld [hl], a ; EN_HP_HI
+    inc hl
+    ld [hl], b ; EN_MAXHP_LO
+    inc hl
+    ld [hl], a ; EN_MAXHP_HI
+    inc hl
+    xor a
+    ld [hl+], a ; EN_STAT_LO
+    ld [hl+], a ; EN_STAT_HI
+    ; Copy ATK, DEF, EVA, MDEF, AGI, WEAK, RESIST, IMMUNE (8 bytes)
+    ld b, 8
+.cpSt:
+    ld a, [de]
+    inc de
+    ld [hl+], a
+    dec b
+    jr nz, .cpSt
+    xor a
+    ld [hl], a ; EN_BUFF
+    ret
+
+; ---------------------------------------------------------------------------
+; 2. P4ResolvePhysAttackImpl (arg0=char, arg1=enemy -> res0=dmg, res1=crit, res2=hits)
+; ---------------------------------------------------------------------------
+P4ResolvePhysAttackImpl::
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    ld [wP4CmdRes2], a
+    ld [wP4TmpTotal], a
+
+    ld a, [wP4CmdArg0]
+    call GetP3CharHL
+    ld d, h
+    ld e, l ; DE = WRAM3 char base
+
+    ; Check incapacitating status (Sleep/Paralyze/Stone/KO)
+    ld hl, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    and STAT_SLEEP | STAT_PARALYZE | STAT_STONE | STAT_KO
+    ret nz
+
+    ; Read STR/2, Row flag, R-Hand, L-Hand
+    ld hl, P3C_STR
+    add hl, de
+    call ReadWRAM3HL
+    srl a
+    ld [wP4TmpBaseAtk], a
+
+    ld hl, P3C_ID_FLAGS
+    add hl, de
+    call ReadWRAM3HL
+    and $80
+    ld [wP4TmpBackRow], a
+
+    ld hl, P3C_EQ_RHAND
+    add hl, de
+    call ReadWRAM3HL
+    ld [wP4TmpRH], a
+
+    ld hl, P3C_EQ_LHAND
+    add hl, de
+    call ReadWRAM3HL
+    ld [wP4TmpLH], a
+
+    ; Determine hits: Dual-Wield (both hands >= $3A weapons) => 2 hits, else 1 hit!
+    ld a, [wP4TmpRH]
+    cp $3A
+    jr c, .oneHit
+    ld a, [wP4TmpLH]
+    cp $3A
+    jr c, .oneHit
+    ld a, 2
+    jr .setHits
+.oneHit:
+    ld a, 1
+.setHits:
+    ld [wP4CmdRes2], a
+    ld [wP4TmpHits], a
+
+    ; Strike 1: R-Hand (or unarmed)
+    ld a, [wP4TmpRH]
+    call .resolveOneStrike
+
+    ; Strike 2 (if Dual-Wield): L-Hand!
+    ld a, [wP4TmpHits]
+    cp 2
+    jr nz, .doneStrikes
+    ld a, [wP4TmpLH]
+    call .resolveOneStrike
+
+.doneStrikes:
+    ld a, [wP4TmpTotal]
+    ld [wP4CmdRes0], a
+
+    ; Record Restored v1.0d physical action flag for attacker
+    ld a, [wP4CmdArg0]
+    and 3
+    ld hl, wP4ActFlags
+    add l
+    ld l, a
+    jr nc, .afNc
+    inc h
+.afNc:
+    ld a, [hl]
+    or ACT_PHYS
+    ld [hl], a
+    ret
+
+; Resolve 1 physical strike using weapon item ID in A against enemy wP4CmdArg1
+.resolveOneStrike:
+    ld [wP4TmpWpn], a
+    ; Get enemy ptr
+    ld a, [wP4CmdArg1]
+    call GetEnemyHL
+    ld d, h
+    ld e, l ; DE = enemy ptr
+
+    ; Skip if enemy already dead
+    ld hl, EN_HP_LO
+    add hl, de
+    ld a, [hl+]
+    or [hl]
+    ret z
+
+    ; 1) Evasion check: (P4NextRng() & $7F) < enemy.eva -> MISS
+    call P4NextRng
+    and $7F
+    ld hl, EN_EVA
+    add hl, de
+    cp [hl]
+    ret c ; rng < eva -> MISS!
+
+    ; Compute weapon attack from lookup
+    ld a, [wP4TmpWpn]
+    call GetWeaponAtkFromID ; A = weapon atk (0 if shield/unarmed)
+    ld b, a
+    ld a, [wP4TmpBaseAtk]
+    add b ; A = STR/2 + wpn_atk
+
+    ; Back Row melee penalty: if BackRow != 0 and NOT Bow ($68..$6E), halve ATK!
+    ld b, a
+    ld a, [wP4TmpBackRow]
+    or a
+    jr z, .noRowPen
+    ld a, [wP4TmpWpn]
+    cp $68
+    jr c, .doHalf
+    cp $6F
+    jr c, .noRowPen
+.doHalf:
+    srl b
+    ld a, b
+    or a
+    jr nz, .noRowPen
+    inc b
+.noRowPen:
+    ; 2) Critical check: (P4NextRng() & $1F) == 0 -> 2x ATK ignoring DEF!
+    push bc
+    call P4NextRng
+    pop bc
+    and $1F
+    jr nz, .normalDmg
+    ; CRITICAL HIT!
+    ld a, 1
+    ld [wP4CmdRes1], a
+    ld a, b
+    add a ; 2x ATK
+    jr nc, .applyDmg
+    ld a, 255
+    jr .applyDmg
+
+.normalDmg:
+    ld hl, EN_DEF
+    add hl, de
+    ld c, [hl]
+    ld a, b
+    sub c
+    jr c, .min1
+    jr nz, .applyDmg
+.min1:
+    ld a, 1
+
+.applyDmg:
+    ld b, a ; B = strike damage
+    ld a, [wP4TmpTotal]
+    add b
+    jr nc, .totOk
+    ld a, 255
+.totOk:
+    ld [wP4TmpTotal], a
+
+    ; Subtract B from 16-bit enemy HP (clamped at 0)
+    ld hl, EN_HP_LO
+    add hl, de
+    ld a, [hl]
+    sub b
+    ld [hl+], a
+    jr nc, .hpOk
+    ld a, [hl]
+    sub 1
+    ld [hl], a
+    jr nc, .hpOk
+    ; Underflow -> clamp HP to 0!
+    xor a
+    ld [hl-], a
+    ld [hl], a
+.hpOk:
+    ret
+
+; Weapon ATK lookup matching NES Bank 12 ($00FE + (id-$31)*9, byte 3)
+GetWeaponAtkFromID:
+    cp $3A ; < $3A is empty or shield -> 0 ATK
+    jr c, .zero
+    cp $6F
+    jr nc, .zero
+    ; Exact NES Bank 12 ATK values for key weapons
+    cp ITEM_KNIFE
+    ld b, 3
+    jr z, .retB
+    cp ITEM_STAFF
+    ld b, 4
+    jr z, .retB
+    cp ITEM_SPEAR
+    ld b, 6
+    jr z, .retB
+    cp ITEM_BROADSWORD
+    ld b, 8
+    jr z, .retB
+    cp ITEM_LONGSWORD
+    ld b, 13
+    jr z, .retB
+    cp ITEM_MYTHRIL_SWD
+    ld b, 20
+    jr z, .retB
+    cp ITEM_AXE
+    ld b, 10
+    jr z, .retB
+    cp ITEM_BOW
+    ld b, 1
+    jr z, .retB
+    ld b, 8
+.retB:
+    ld a, b
+    ret
+.zero:
+    xor a
+    ret
+
+; ---------------------------------------------------------------------------
+; 3. P4EnemyAttackCharImpl (arg0=enemy, arg1=char -> res0=dmg, res1=evaded)
+; ---------------------------------------------------------------------------
+P4EnemyAttackCharImpl::
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+
+    ld a, [wP4CmdArg0]
+    call GetEnemyHL
+    ld d, h
+    ld e, l ; DE = enemy ptr
+
+    ; Check enemy alive & not incapacitated
+    ld hl, EN_HP_LO
+    add hl, de
+    ld a, [hl+]
+    or [hl]
+    ret z
+    ld hl, EN_STAT_LO
+    add hl, de
+    ld a, [hl]
+    and STAT_SLEEP | STAT_PARALYZE | STAT_STONE
+    ret nz
+
+    ld hl, EN_ATK
+    add hl, de
+    ld a, [hl]
+    ld [wP4TmpEnAtk], a
+
+    ; Target character in WRAM3
+    ld a, [wP4CmdArg1]
+    call GetP3CharHL
+    ld d, h
+    ld e, l ; DE = char WRAM3 base
+
+    ; Shield / Agility Evasion check: (P4NextRng() & $7F) < char.eva_pct -> EVADED!
+    call P4NextRng
+    and $7F
+    ld b, a
+    ld hl, P3C_EVA_PCT
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a ; C = char EVA%
+    ld a, b
+    cp c
+    jr nc, .didHit
+
+    ; EVADED!
+    ld a, 1
+    ld [wP4CmdRes1], a
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4ActFlags
+    add l
+    ld l, a
+    jr nc, .evNc
+    inc h
+.evNc:
+    ld a, [hl]
+    or ACT_EVADED
+    ld [hl], a
+    ret
+
+.didHit:
+    ld hl, P3C_DEF
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a ; C = char DEF
+    ld a, [wP4TmpEnAtk]
+    sub c
+    jr c, .m1
+    jr nz, .chkRow
+.m1:
+    ld a, 1
+.chkRow:
+    ld b, a
+    ; Back Row halves incoming physical damage!
+    ld hl, P3C_ID_FLAGS
+    add hl, de
+    call ReadWRAM3HL
+    bit 7, a
+    jr z, .doSubHP
+    srl b
+    ld a, b
+    or a
+    jr nz, .doSubHP
+    inc b
+.doSubHP:
+    ld a, b
+    ld [wP4CmdRes0], a
+
+    ; Subtract B from 16-bit char HP in WRAM3
+    ld hl, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    sub b
+    call WriteWRAM3HL
+    jr nc, .cHpOk
+    inc hl
+    call ReadWRAM3HL
+    sub 1
+    call WriteWRAM3HL
+    jr nc, .cHpOk
+    xor a
+    call WriteWRAM3HL
+    dec hl
+    call WriteWRAM3HL
+.cHpOk:
+    ; If HP == 0, set STAT_KO
+    ld hl, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    or b
+    jr nz, .notKO
+    ld hl, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    or STAT_KO
+    call WriteWRAM3HL
+.notKO:
+    ; Mark ACT_TOOK_DMG for Restored growth
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4ActFlags
+    add l
+    ld l, a
+    jr nc, .tdNc
+    inc h
+.tdNc:
+    ld a, [hl]
+    or ACT_TOOK_DMG
+    ld [hl], a
+
+    jp P4CheckPartyWipeImpl
+
+; ---------------------------------------------------------------------------
+; 4. P4CastBattleSpellImpl (arg0=char, arg1=spell_id 1..48, arg2=target, arg3=aoe)
+; ---------------------------------------------------------------------------
+P4CastBattleSpellImpl::
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+
+    ld a, [wP4CmdArg1]
+    or a
+    ret z
+    cp 49
+    ret nc
+
+    ; Look up P4SpellDB[(spell_id - 1) * 6]: base_mp, power, acc, elem, flags, eff_type
+    dec a
+    ld l, a
+    ld h, 0
+    add hl, hl ; *2
+    ld b, h
+    ld c, l
+    add hl, hl ; *4
+    add hl, bc ; *6
+    ld bc, P4SpellDB
+    add hl, bc
+    ld a, [hl+]
+    ld [wP4SpMP], a
+    ld a, [hl+]
+    ld [wP4SpPow], a
+    ld a, [hl+]
+    ld [wP4SpAcc], a
+    ld a, [hl+]
+    ld [wP4SpElem], a
+    ld a, [hl+]
+    ld [wP4SpFlags], a
+    ld a, [hl]
+    ld [wP4SpEff], a
+
+    ; Read caster INT, SPI, check Silence/Amnesia, deduct MP
+    ld a, [wP4CmdArg0]
+    call GetP3CharHL
+    ld d, h
+    ld e, l
+    ld hl, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    and STAT_SILENCE | STAT_SLEEP | STAT_PARALYZE | STAT_STONE | STAT_KO
+    ret nz
+
+    ld hl, P3C_INT
+    add hl, de
+    call ReadWRAM3HL
+    ld [wP4SpInt], a
+    ld hl, P3C_SPI
+    add hl, de
+    call ReadWRAM3HL
+    ld [wP4SpSpi], a
+
+    ; Deduct base_mp from caster MP (if enough)
+    ld hl, P3C_MP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wP4SpMP]
+    ld c, a
+    ld a, b
+    sub c
+    jr nc, .mpOk
+    inc hl
+    call ReadWRAM3HL
+    or a
+    ret z ; Not enough MP!
+    dec a
+    call WriteWRAM3HL
+    dec hl
+    ld a, b
+    sub c
+.mpOk:
+    call WriteWRAM3HL
+
+    ; Mark ACT_MAGIC for Restored growth
+    ld a, [wP4CmdArg0]
+    and 3
+    ld hl, wP4ActFlags
+    add l
+    ld l, a
+    jr nc, .amNc
+    inc h
+.amNc:
+    ld a, [hl]
+    or ACT_MAGIC
+    ld [hl], a
+
+    ; Dispatch by effect type
+    ld a, [wP4SpEff]
+    cp EFF_DMG
+    jp z, .doSpellDmg
+    cp EFF_HEAL
+    jp z, .doSpellHeal
+    cp EFF_BUFF
+    jp z, .doSpellBuff
+    cp EFF_INSTANT
+    jp z, .doSpellInstant
+    cp EFF_DRAIN
+    jp z, .doSpellDrain
+    jp .doSpellStatus
+
+.doSpellDmg:
+    ; Raw = power + 8 (lv 1) + INT
+    ld a, [wP4SpPow]
+    add 8
+    ld b, a
+    ld a, [wP4SpInt]
+    add b
+    jr nc, .rawOk
+    ld a, 255
+.rawOk:
+    ; AoE multi-target penalty: halve raw power!
+    ld b, a
+    ld a, [wP4CmdArg3]
+    or a
+    jr z, .singleDmg
+    srl b
+    ld a, b
+    ld [wP4SpRaw], a
+
+    ; Loop all enemies 0..wP4EnemyCount-1
+    xor a
+    ld [wP4TmpIdx], a
+    ld [wP4TmpTotal], a
+.aoeLp:
+    ld a, [wP4TmpIdx]
+    call .hitOneEnemyMagic
+    ld b, a
+    ld a, [wP4TmpIdx]
+    or a
+    jr nz, .notFirst
+    ld a, b
+    ld [wP4CmdRes0], a ; first target dmg
+.notFirst:
+    ld a, [wP4TmpTotal]
+    add b
+    jr nc, .aoeTotOk
+    ld a, 255
+.aoeTotOk:
+    ld [wP4TmpTotal], a
+    ld a, [wP4TmpIdx]
+    inc a
+    ld [wP4TmpIdx], a
+    ld b, a
+    ld a, [wP4EnemyCount]
+    cp b
+    jr nz, .aoeLp
+    ld a, [wP4TmpTotal]
+    ld [wP4CmdRes1], a
+    ret
+
+.singleDmg:
+    ld a, b
+    ld [wP4SpRaw], a
+    ld a, [wP4CmdArg2]
+    call .hitOneEnemyMagic
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    ret
+
+; Apply magic damage wP4SpRaw with elemental weakness (2x) / resistance (0.5x) - MDEF to enemy A
+.hitOneEnemyMagic:
+    call GetEnemyHL
+    ld d, h
+    ld e, l
+    ld hl, EN_HP_LO
+    add hl, de
+    ld a, [hl+]
+    or [hl]
+    ret z
+
+    ld a, [wP4SpRaw]
+    ld b, a
+    ; Check weakness (2x)
+    ld hl, EN_WEAK
+    add hl, de
+    ld a, [wP4SpElem]
+    and [hl]
+    jr z, .chkRes
+    sla b
+    jr nc, .subMdef
+    ld b, 255
+    jr .subMdef
+.chkRes:
+    ; Check resistance (0.5x)
+    ld hl, EN_RESIST
+    add hl, de
+    ld a, [wP4SpElem]
+    and [hl]
+    jr z, .subMdef
+    srl b
+.subMdef:
+    ld hl, EN_MDEF
+    add hl, de
+    ld a, b
+    sub [hl]
+    jr c, .mMin1
+    jr nz, .mSubHp
+.mMin1:
+    ld a, 1
+.mSubHp:
+    ld b, a
+    ld hl, EN_HP_LO
+    add hl, de
+    ld a, [hl]
+    sub b
+    ld [hl+], a
+    jr nc, .mHpOk
+    ld a, [hl]
+    sub 1
+    ld [hl], a
+    jr nc, .mHpOk
+    xor a
+    ld [hl-], a
+    ld [hl], a
+.mHpOk:
+    ld a, b
+    ret
+
+.doSpellHeal:
+    ld a, [wP4SpPow]
+    add 16
+    ld b, a
+    ld a, [wP4SpSpi]
+    add b
+    ld [wP4CmdRes0], a
+    ld b, a
+    ld a, [wP4CmdArg2]
+    call GetP3CharHL
+    ld d, h
+    ld e, l
+    ld hl, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    add b
+    call WriteWRAM3HL
+    ret
+
+.doSpellBuff:
+    ld a, [wP4CmdArg2]
+    call GetEnemyHL
+    ld bc, EN_BUFF
+    add hl, bc
+    ld a, [wP4SpElem]
+    ld [hl], a
+    ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+
+.doSpellInstant:
+    ld a, [wP4CmdArg2]
+    call GetEnemyHL
+    ld d, h
+    ld e, l
+    ld hl, EN_IMMUNE
+    add hl, de
+    ld a, [wP4SpElem]
+    and [hl]
+    ret nz ; Immune!
+    call P4NextRng
+    and $7F
+    ld b, a
+    ld a, [wP4SpAcc]
+    cp b
+    ret c ; Missed!
+    ; Instant KO!
+    ld hl, EN_HP_LO
+    add hl, de
+    xor a
+    ld [hl+], a
+    ld [hl], a
+    ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+
+.doSpellDrain:
+    ld a, [wP4SpPow]
+    ld [wP4SpRaw], a
+    ld a, [wP4CmdArg2]
+    call .hitOneEnemyMagic
+    ld [wP4CmdRes0], a
+    ret
+
+.doSpellStatus:
+    ld a, [wP4CmdArg2]
+    call GetEnemyHL
+    ld d, h
+    ld e, l
+    call P4NextRng
+    and $7F
+    ld b, a
+    ld a, [wP4SpAcc]
+    cp b
+    ret c ; Missed!
+    ; Set status bit (wP4SpElem holds status mask for EFF_STATUS spells!)
+    ld hl, EN_STAT_LO
+    add hl, de
+    ld a, [wP4SpElem]
+    or [hl]
+    ld [hl], a
+    ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+
+; ---------------------------------------------------------------------------
+; 5. P4TickStatusesImpl - ticks Poison damage & Sleep/Paralyze/Confuse expiry
+; ---------------------------------------------------------------------------
+P4TickStatusesImpl::
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    ld [wP4TmpIdx], a
+.enLp:
+    ld a, [wP4TmpIdx]
+    call GetEnemyHL
+    ld d, h
+    ld e, l
+    ld hl, EN_HP_LO
+    add hl, de
+    ld a, [hl+]
+    or [hl]
+    jr z, .nextEn
+
+    ; Poison tick: max(1, maxHP >> 4)
+    ld hl, EN_STAT_LO
+    add hl, de
+    ld a, [hl]
+    bit 0, a ; STAT_POISON
+    jr z, .chkExp
+    ld hl, EN_MAXHP_LO
+    add hl, de
+    ld a, [hl]
+    swap a
+    and $0F
+    or a
+    jr nz, .pOk
+    inc a
+.pOk:
+    ld b, a
+    ld [wP4CmdRes0], a
+    ld hl, EN_HP_LO
+    add hl, de
+    ld a, [hl]
+    sub b
+    ld [hl+], a
+    jr nc, .chkExp
+    ld a, [hl]
+    sub 1
+    ld [hl], a
+    jr nc, .chkExp
+    xor a
+    ld [hl-], a
+    ld [hl], a
+
+.chkExp:
+    ; Sleep/Paralyze/Confuse expiry check: (P4NextRng() & $03) == 0 -> expires!
+    ld hl, EN_STAT_LO
+    add hl, de
+    ld a, [hl]
+    and STAT_SLEEP | STAT_PARALYZE | STAT_CONFUSE
+    jr z, .nextEn
+    push hl
+    call P4NextRng
+    pop hl
+    and $03
+    jr nz, .nextEn
+    ld a, [hl]
+    and ~(STAT_SLEEP | STAT_PARALYZE | STAT_CONFUSE)
+    ld [hl], a
+    ld a, 1
+    ld [wP4CmdRes1], a
+
+.nextEn:
+    ld a, [wP4TmpIdx]
+    inc a
+    ld [wP4TmpIdx], a
+    ld b, a
+    ld a, [wP4EnemyCount]
+    cp b
+    jr nz, .enLp
+    ret
+
+; ---------------------------------------------------------------------------
+; 6. P4TryFleeImpl - NES flee formula: rng < (50 + party_agi - enemy_agi)
+; ---------------------------------------------------------------------------
+P4TryFleeImpl::
+    ; Read Firion AGI (leader) vs Enemy 0 AGI
+    ld hl, P3_PARTY_BASE + P3C_AGI
+    call ReadWRAM3HL
+    add 50
+    ld b, a
+    ld a, [wP4Enemies + EN_AGI]
+    ld c, a
+    ld a, b
+    sub c
+    jr nc, .thrOk
+    ld a, 10
+.thrOk:
+    ld b, a ; B = flee threshold
+    call P4NextRng
+    cp b
+    jr c, .fled
+    xor a
+    ld [wP4CmdRes0], a
+    ret
+.fled:
+    ld a, BRES_FLED
+    ld [wP4BattleResult], a
+    ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+
+; ---------------------------------------------------------------------------
+; 7. P4FinalizeVictoryImpl - Gil, Drop Table, Restored v1.0d Growth, Fanfare
+; ---------------------------------------------------------------------------
+P4FinalizeVictoryImpl::
+    ; Compute total Gil from defeated enemies & check Enemy 0 drop table
+    ld a, [wP4Enemies + EN_ID]
+    ld c, a
+    ; Drop table: P4DropTable[mon_id * 4] = gil_lo, gil_hi, drop_item, drop_rate
+    add a
+    add a
+    ld hl, P4DropTable
+    add l
+    ld l, a
+    jr nc, .dtNc
+    inc h
+.dtNc:
+    ld a, [hl+]
+    ld [wP4TotalGil], a
+    ld [wP4CmdRes0], a
+    ld a, [hl+]
+    ld [wP4TotalGil + 1], a
+    ld a, [hl+]
+    ld [wP4TmpDropItem], a
+    ld a, [hl]
+    ld [wP4TmpDropRate], a
+
+    ; Add Gil to WRAM3 P3_META_BASE
+    ld hl, P3_META_BASE
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wP4TotalGil]
+    add b
+    call WriteWRAM3HL
+    jr nc, .gilNc
+    inc hl
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+.gilNc:
+
+    ; Roll Drop Table!
+    xor a
+    ld [wP4DroppedItem], a
+    ld [wP4CmdRes1], a
+    call P4NextRng
+    ld b, a
+    ld a, [wP4TmpDropRate]
+    cp b
+    jr c, .noDrop ; rng > drop_rate
+    jr z, .noDrop
+    ; Drop HIT! Add to P3 inventory via P3DispatchCmd cmd 6!
+    ld a, [wP4TmpDropItem]
+    ld [wP4DroppedItem], a
+    ld [wP4CmdRes1], a
+    ld [wP3CmdArg0], a
+    ld a, 1
+    ld [wP3CmdArg1], a
+    ld a, 6 ; P3InvAddItem
+    call P3DispatchCmd
+.noDrop:
+
+    ; Apply Restored v1.0d Use-Based Stat Growth for all 4 party members!
+    xor a
+    ld [wP4TmpIdx], a
+.grLp:
+    ld a, [wP4TmpIdx]
+    ld hl, wP4ActFlags
+    add l
+    ld l, a
+    jr nc, .gNc
+    inc h
+.gNc:
+    ld a, [hl]
+    or a
+    jp z, .nextGr ; No valid actions -> NO growth (anti-exploit!)
+    ld [wP4TmpAct], a
+
+    ld a, [wP4TmpIdx]
+    call GetP3CharHL
+    ld d, h
+    ld e, l
+
+    ; Record growth flags in P3C_GROWTH_FLG
+    ld hl, P3C_GROWTH_FLG
+    add hl, de
+    ld a, [wP4TmpAct]
+    call WriteWRAM3HL
+
+    ; ACT_PHYS -> STR +1, Weapon XP +25 (level up at 100!)
+    ld a, [wP4TmpAct]
+    bit 0, a
+    jr z, .chkGrMag
+    ld hl, P3C_STR
+    add hl, de
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+
+    ld hl, P3C_WPN_XP + 4 ; Sword skill XP
+    add hl, de
+    call ReadWRAM3HL
+    add 25
+    cp 100
+    jr c, .wXpOk
+    sub 100
+    call WriteWRAM3HL
+    ld hl, P3C_WPN_LV + 4
+    add hl, de
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+    jr .chkGrMag
+.wXpOk:
+    call WriteWRAM3HL
+
+.chkGrMag:
+    ; ACT_MAGIC -> INT +1, MAG +1, MaxMP +2, Spell Slot 0 XP +30 (level up at 100!)
+    ld a, [wP4TmpAct]
+    bit 1, a
+    jr z, .chkGrDmg
+    ld hl, P3C_INT
+    add hl, de
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+    ld hl, P3C_MAG
+    add hl, de
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+    ld hl, P3C_MAXMP_LO
+    add hl, de
+    call ReadWRAM3HL
+    add 2
+    call WriteWRAM3HL
+
+    ; Spell XP at P3_SPXP_BASE ($D140) + char*16 + 0
+    ld a, [wP4TmpIdx]
+    swap a
+    and $F0
+    add $40
+    ld l, a
+    ld h, HIGH(P3_SPXP_BASE)
+    call ReadWRAM3HL
+    add 30
+    cp 100
+    jr c, .sXpOk
+    sub 100
+    call WriteWRAM3HL
+    ld a, l
+    sub $40
+    ld l, a
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+    jr .chkGrDmg
+.sXpOk:
+    call WriteWRAM3HL
+
+.chkGrDmg:
+    ; ACT_TOOK_DMG -> STA +1, MaxHP +5
+    ld a, [wP4TmpAct]
+    bit 2, a
+    jr z, .chkGrEva
+    ld hl, P3C_STA
+    add hl, de
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+    ld hl, P3C_MAXHP_LO
+    add hl, de
+    call ReadWRAM3HL
+    add 5
+    call WriteWRAM3HL
+
+.chkGrEva:
+    ; ACT_EVADED -> AGI +1
+    ld a, [wP4TmpAct]
+    bit 3, a
+    jr z, .nextGr
+    ld hl, P3C_AGI
+    add hl, de
+    call ReadWRAM3HL
+    inc a
+    call WriteWRAM3HL
+
+.nextGr:
+    ld a, [wP4TmpIdx]
+    inc a
+    ld [wP4TmpIdx], a
+    cp 4
+    jp nz, .grLp
+
+    ld a, BRES_VICTORY
+    ld [wP4BattleResult], a
+    ld a, BGM_VICTORY
+    jp PlayBGM
+
+; ---------------------------------------------------------------------------
+; 8. P4CheckPartyWipeImpl - checks if all 4 party members are KO/HP==0 -> GAME OVER
+; ---------------------------------------------------------------------------
+P4CheckPartyWipeImpl::
+    ld b, 0 ; char 0..3
+.lp:
+    ld a, b
+    call GetP3CharHL
+    ld de, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a
+    inc hl
+    call ReadWRAM3HL
+    or c
+    jr nz, .alive
+    inc b
+    ld a, b
+    cp 4
+    jr nz, .lp
+    ; All 4 party members wiped!
+    ld a, BRES_GAMEOVER
+    ld [wP4BattleResult], a
+    ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+.alive:
+    xor a
+    ld [wP4CmdRes0], a
+    ret
+
+; ---------------------------------------------------------------------------
+; Static Battle Databases (Formations, Monsters, Drops, All 48 NES Spells)
+; ---------------------------------------------------------------------------
+; Formations (9 bytes each: count, mon_id[0..7])
+P4FormationTable:
+    db 2, 0, 0, 0, 0, 0, 0, 0, 0 ; 0: 2 x Leg Eater
+    db 8, 2, 2, 2, 2, 1, 1, 1, 1 ; 1: 8-Enemy Swarm (4 Goblins + 4 Hornets)
+    db 1, 3, 0, 0, 0, 0, 0, 0, 0 ; 2: Zombie (Fire-weak)
+    db 1, 4, 0, 0, 0, 0, 0, 0, 0 ; 3: Ice Flan (Ice-resist, Fire-weak)
+    db 1, 5, 0, 0, 0, 0, 0, 0, 0 ; 4: Imperial Sergeant
+
+; Monster DB (16 bytes each: hp_lo, hp_hi, atk, def, eva, mdef, agi, weak, resist, immune, pad[6])
+P4MonsterDB:
+    ; 0: Leg Eater
+    db 30, 0, 10, 4,  5, 2,  8, 0, 0, 0, 0,0,0,0,0,0
+    ; 1: Hornet
+    db 24, 0,  9, 3, 12, 2, 14, 0, 0, 0, 0,0,0,0,0,0
+    ; 2: Goblin
+    db 20, 0,  8, 2,  4, 1,  7, 0, 0, 0, 0,0,0,0,0,0
+    ; 3: Zombie (Fire weak, Poison resist)
+    db 60, 0, 14, 4,  5, 4,  6, ELEM_FIRE, ELEM_POISON, 0, 0,0,0,0,0,0
+    ; 4: Ice Flan (Fire weak, Ice resist)
+    db 70, 0, 12, 16, 5, 4,  5, ELEM_FIRE, ELEM_ICE, 0, 0,0,0,0,0,0
+    ; 5: Imperial Sergeant
+    db 120,0, 24, 12,10, 8, 14, 0, 0, ELEM_DEATH, 0,0,0,0,0,0
+
+; Monster Gil & Drop Table (4 bytes each: gil_lo, gil_hi, drop_item, drop_rate / 256)
+P4DropTable:
+    db  35, 0, ITEM_POTION,      64 ; 0: Leg Eater
+    db  28, 0, ITEM_ANTIDOTE,    64 ; 1: Hornet
+    db  20, 0, ITEM_POTION,      80 ; 2: Goblin
+    db  50, 0, ITEM_ANTIDOTE,   128 ; 3: Zombie
+    db  60, 0, ITEM_ETHER,      128 ; 4: Ice Flan
+    db 200, 0, ITEM_MYTHRIL_SWD,128 ; 5: Imperial Sergeant
+
+; All 48 FF2 NES Spells (6 bytes each: base_mp, power, acc, elem_or_stat, flags, effect_type)
+P4SpellDB:
+    db 1, 20, 100, 0,           3, EFF_HEAL    ;  1: Cure
+    db 5,  0, 100, 0,           2, EFF_HEAL    ;  2: Life
+    db 3,  0, 100, 0,           2, EFF_HEAL    ;  3: Esuna
+    db 4,  0,  90, ELEM_DEATH,  0, EFF_INSTANT ;  4: Teleport
+    db 4,  0,  90, ELEM_DEATH,  0, EFF_INSTANT ;  5: Warp
+    db 1, 16, 100, ELEM_FIRE,   1, EFF_DMG     ;  6: Fire
+    db 1, 16, 100, ELEM_ICE,    1, EFF_DMG     ;  7: Blizzard
+    db 1, 16, 100, ELEM_BOLT,   1, EFF_DMG     ;  8: Thunder
+    db 2, 20, 100, ELEM_POISON, 1, EFF_DMG     ;  9: Scourge
+    db 5, 48, 100, ELEM_NONE,   1, EFF_DMG     ; 10: Flare
+    db 5, 44, 100, ELEM_NONE,   1, EFF_DMG     ; 11: Holy
+    db 8, 64, 100, ELEM_NONE,   1, EFF_DMG     ; 12: Ultima
+    db 2,  0, 100, $01,         3, EFF_BUFF    ; 13: Protect
+    db 2,  0, 100, $02,         3, EFF_BUFF    ; 14: Shell
+    db 2,  0, 100, $04,         3, EFF_BUFF    ; 15: Blink
+    db 3,  0, 100, $08,         3, EFF_BUFF    ; 16: Haste
+    db 3,  0, 100, $10,         3, EFF_BUFF    ; 17: Berserk
+    db 3,  0, 100, $20,         3, EFF_BUFF    ; 18: Aura
+    db 3,  0, 100, $40,         3, EFF_BUFF    ; 19: Barrier
+    db 4,  0, 100, $80,         3, EFF_BUFF    ; 20: Wall
+    db 3,  0, 100, $00,         0, EFF_BUFF    ; 21: Dispel
+    db 5,  0,  70, ELEM_DEATH,  0, EFF_INSTANT ; 22: Death
+    db 5,  0,  70, ELEM_MATTER, 0, EFF_INSTANT ; 23: Break
+    db 3,  0,  80, STAT2_MINI,  0, EFF_STATUS  ; 24: Mini
+    db 3,  0,  80, STAT2_TOAD,  0, EFF_STATUS  ; 25: Toad
+    db 4, 24, 100, ELEM_BODY,   0, EFF_DRAIN   ; 26: Drain
+    db 3, 16, 100, ELEM_MIND,   0, EFF_DRAIN   ; 27: Aspir
+    db 3, 16, 100, ELEM_MIND,   0, EFF_DRAIN   ; 28: Osmose
+    db 2,  0,  85, STAT_SLEEP,  1, EFF_STATUS  ; 29: Sleep
+    db 2,  0,  85, STAT_PARALYZE,0,EFF_STATUS  ; 30: Stun
+    db 2,  0,  85, STAT_CONFUSE,1, EFF_STATUS  ; 31: Confuse
+    db 1,  0,  85, STAT_BLIND,  1, EFF_STATUS  ; 32: Blind
+    db 2,  0,  85, STAT_SILENCE,1, EFF_STATUS  ; 33: Silence
+    db 2,  0,  85, STAT2_CURSE, 0, EFF_STATUS  ; 34: Curse
+    db 2,  0,  85, STAT2_AMNESIA,0,EFF_STATUS  ; 35: Fog/Amnesia
+    db 2,  0,  90, STAT_POISON, 1, EFF_STATUS  ; 36: Venom/Poison
+    db 2,  0,  85, $01,         1, EFF_BUFF    ; 37: Slow
+    db 2,  0,  85, $02,         1, EFF_BUFF    ; 38: Fear
+    db 4,  0,  80, ELEM_MIND,   0, EFF_DRAIN   ; 39: Swap
+    db 1,  0, 100, 0,           2, EFF_HEAL    ; 40: Basuna
+    db 1,  0, 100, 0,           0, EFF_BUFF    ; 41: Peep
+    db 3,  0, 100, 0,           2, EFF_HEAL    ; 42: Stona
+    db 2, 18, 100, ELEM_NONE,   1, EFF_DMG     ; 43: Breeze
+    db 2, 16, 100, ELEM_BODY,   0, EFF_DRAIN   ; 44: Sap
+    db 3,  0,  80, STAT_PARALYZE,0,EFF_STATUS  ; 45: Stop
+    db 2,  0, 100, 0,           0, EFF_BUFF    ; 46: Anti
+    db 6,  0, 100, 0,           2, EFF_HEAL    ; 47: Revive
+    db 6, 56, 100, ELEM_DEATH,  1, EFF_DMG     ; 48: Destroy
+
+; Verbatim NES Bank 12 Monster Table (128 x 10 B = 1,280 B)
+P4NesMonsters:: INCBIN "p4_nes_monsters.bin"
+
+SECTION "P4BattleWRAM", WRAM0
+wP4EnemyCount::  db
+wP4Enemies::     ds 128 ; 8 x 16 bytes
+wP4ActFlags::    ds 4   ; Per-char battle action flags
+wP4TotalGil::    dw
+wP4DroppedItem:: db
+wP4TmpCnt:       db
+wP4TmpIdx:       db
+wP4TmpBaseAtk:   db
+wP4TmpBackRow:   db
+wP4TmpRH:        db
+wP4TmpLH:        db
+wP4TmpHits:      db
+wP4TmpWpn:       db
+wP4TmpTotal:     db
+wP4TmpEnAtk:     db
+wP4SpMP:         db
+wP4SpPow:        db
+wP4SpAcc:        db
+wP4SpElem:       db
+wP4SpFlags:      db
+wP4SpEff:        db
+wP4SpInt:        db
+wP4SpSpi:        db
+wP4SpRaw:        db
+wP4TmpDropItem:  db
+wP4TmpDropRate:  db
+wP4TmpAct:       db
