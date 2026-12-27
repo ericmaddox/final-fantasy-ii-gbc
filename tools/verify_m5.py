@@ -93,6 +93,7 @@ def main():
     assert (pb1.memory[syms["wPlayerX"]], pb1.memory[syms["wPlayerY"]]) == (89, 120)
 
     # Trigger Leg Eater battle & win with Firion Fight + Maria Fire + Enemy Hit + Guy Fight
+    pb1.memory[syms["wDebugMode"]] = 1
     press(pb1, "select", hold=4, wait=12)
     press(pb1, "a")       # Firion Fight (14)
     press(pb1, "a")       # dismiss -> Maria
@@ -159,6 +160,7 @@ def main():
     print(f"[PASS] Session 2 (Cold Reboot): Continue restored exact pos=({px},{py}), KW=${kw:02X}, Flags=${flags:02X}, Gil={gil}, Firion=24/35 STR 9, Maria=12/17 INT 11!")
 
     # Trigger battle to visually confirm persisted FIR 24-35 on screen!
+    pb2.memory[syms["wDebugMode"]] = 1
     press(pb2, "select", hold=4, wait=12)
     pb2.screen.image.save("build/m5_loaded_battle.png")
     print("[PASS] Captured build/m5_loaded_overworld.png & build/m5_loaded_battle.png")

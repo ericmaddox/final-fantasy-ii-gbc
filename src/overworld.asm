@@ -312,13 +312,59 @@ OverworldUpdate::
     or a
     jp nz, .continueStep
 
-    ; Idle: A button cycles Overworld Vehicle (Foot -> Canoe -> Ship -> Airship)
+    ; Idle: A button cycles ONLY story-unlocked Overworld Vehicles (unless wDebugMode != 0)
+    ;   0=Foot (always), 1=Canoe (Minwu/KEYITEM_CANOE), 2=Ship (Dreadnought/Leila), 3=Airship (Cid)
     ld a, [wJoypadPressed]
     and PADF_A
     jr z, .checkB
+    ld c, 4 ; try up to 4 candidate vehicle modes
     ld a, [wVehicleMode]
+.tryNextVeh:
     inc a
     and 3
+    ld b, a
+    or a
+    jr z, .vehAllowed ; 0 = Foot always allowed
+    ld a, [wDebugMode]
+    or a
+    jr nz, .vehAllowed ; debug harness override
+    ld a, b
+    cp VEH_CANOE
+    jr z, .vChkCanoe
+    cp VEH_SHIP
+    jr z, .vChkShip
+    ; VEH_AIRSHIP (3): requires Cid's Airship unlock (P7_WORLD_FLAGS bit 2)
+    ld hl, P7_WORLD_FLAGS
+    call ReadWRAM3HL
+    bit 2, a
+    jr nz, .vehAllowed
+    jr .vehBlocked
+.vChkCanoe:
+    ; VEH_CANOE (1): requires KEYITEM_CANOE or Minwu joined (P7_FLAGS_LO bit 3)
+    ld a, [wKeyItemsLo]
+    and KEYITEM_CANOE
+    jr nz, .vehAllowed
+    ld hl, P7_FLAGS_LO
+    call ReadWRAM3HL
+    bit 3, a
+    jr nz, .vehAllowed
+    jr .vehBlocked
+.vChkShip:
+    ; VEH_SHIP (2): requires Dreadnought destroyed / Leila joined (P7_FLAGS_HI bit 0)
+    ld hl, P7_FLAGS_HI
+    call ReadWRAM3HL
+    bit 0, a
+    jr nz, .vehAllowed
+.vehBlocked:
+    ld a, b
+    dec c
+    jr nz, .tryNextVeh
+    ret
+.vehAllowed:
+    ld a, [wVehicleMode]
+    cp b
+    ret z ; no other vehicle unlocked -> stay on Foot silently!
+    ld a, b
     ld [wVehicleMode], a
     ld a, SFX_CONFIRM
     call PlaySFX
@@ -366,7 +412,10 @@ OverworldUpdate::
     ret
 
 .checkSelect:
-    ; Idle: Select button triggers an immediate Leg Eater test encounter on Overworld
+    ; SELECT encounter shortcut is DISABLED in release builds (wDebugMode == 0)!
+    ld a, [wDebugMode]
+    or a
+    jr z, .checkPad
     ld a, [wJoypadPressed]
     and PADF_SELECT
     jr z, .checkPad

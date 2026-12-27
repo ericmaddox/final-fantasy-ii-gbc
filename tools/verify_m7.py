@@ -87,6 +87,7 @@ def main():
     assert pb.memory[syms["wCurrentBGM"]] == 1, "Expected BGM_OVERWORLD (1) after leaving Altair"
 
     # 5. Enter Battle -> verify BGM_BATTLE (3), SFX_HIT (3), SFX_MAGIC (4), BGM_VICTORY (4)
+    pb.memory[syms["wDebugMode"]] = 1
     press(pb, "select", hold=4, wait=12)
     assert pb.memory[syms["wCurrentBGM"]] == 3, f"Expected BGM_BATTLE (3), got {pb.memory[syms['wCurrentBGM']]}"
     press(pb, "a") # Firion Fight -> SFX_HIT (3)

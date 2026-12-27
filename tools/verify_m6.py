@@ -52,6 +52,7 @@ def main():
 
     # New Game -> Overworld -> Win 1 Leg Eater battle
     press(pb, "start", hold=4, wait=12)
+    pb.memory[syms["wDebugMode"]] = 1
     press(pb, "select", hold=4, wait=12)
     press(pb, "a")       # Firion Fight
     press(pb, "a")       # -> Maria

@@ -55,6 +55,7 @@ def main():
     assert pyboy.memory[syms["wGameState"]] == 1, "Failed to enter Overworld"
 
     # Trigger battle via Select on Overworld
+    pyboy.memory[syms["wDebugMode"]] = 1
     press(pyboy, "select", hold=4, wait=12)
     assert pyboy.memory[syms["wGameState"]] == 4, f"Expected STATE_BATTLE (4), got {pyboy.memory[syms['wGameState']]}"
     assert pyboy.memory[syms["wEnemyHP"]] == 45, "Expected Leg Eater 45 HP"

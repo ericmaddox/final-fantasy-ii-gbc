@@ -197,6 +197,7 @@ wStripQueue::      ds 12 * 7
 
 wSavedBank:        db
 wP8LastEndLY::     db ; P8: rLY recorded at end of each frame before WaitVBlank
+wDebugMode::       db ; 0 in release builds (debug shortcuts disabled); 1 only for M4-M8c harnesses
 
 ; ---------------------------------------------------------------------------
 ; HRAM ($FF80-$FFFE)

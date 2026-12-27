@@ -280,11 +280,47 @@ def audit_4_pure_joypad_playtest(syms):
         hp = pb.memory[syms["wParty"]]
         assert hp > 0, f"Party wiped at beat '{label}' (Firion HP={hp})!"
 
-    # Beat 1: Title -> New Game -> Overworld (91, 118)
+    # Beat 1: Title -> New Game -> Overworld (91, 118) + Release-Mode Gating Check (wDebugMode == 0!)
     press(pb, "start", hold=4, wait=15)
     assert pb.memory[syms["wGameState"]] == 1
     assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
-    beats.append("1. New Game -> Overworld (91,118)")
+    assert pb.memory[syms["wDebugMode"]] == 0, "wDebugMode MUST be 0 in release builds!"
+
+    # Verify SELECT debug encounter shortcut is DISABLED in release builds
+    press(pb, "select", hold=4, wait=12)
+    assert pb.memory[syms["wGameState"]] == 1, "SELECT triggered debug encounter in release mode!"
+
+    # Verify vehicles CANNOT be boarded before their story beats!
+    for _ in range(4):
+        press(pb, "a")
+        assert pb.memory[syms["wVehicleMode"]] == 0, "Vehicle boarded before story unlock!"
+
+    # Verify progressive story gating: Canoe -> Ship -> Airship
+    def set_w3(addr, val):
+        s = pb.memory[0xFF70]; pb.memory[0xFF70] = 3; pb.memory[addr] = val; pb.memory[0xFF70] = s
+
+    # 1) Unlock Canoe only (P7_FLAGS_LO bit 3 = Minwu joined): A toggles 0 <-> 1, blocks Ship/Airship
+    set_w3(0xD1F1, 0x08)
+    press(pb, "a")
+    assert pb.memory[syms["wVehicleMode"]] == 1, "Canoe should unlock after Minwu"
+    press(pb, "a")
+    assert pb.memory[syms["wVehicleMode"]] == 0, "Ship/Airship must remain blocked before Dreadnought/Cid!"
+
+    # 2) Unlock Ship (P7_FLAGS_HI bit 0 = Dreadnought/Leila): A cycles 0 -> 1 -> 2 -> 0, blocks Airship
+    set_w3(0xD1F2, 0x01)
+    press(pb, "a"); assert pb.memory[syms["wVehicleMode"]] == 1
+    press(pb, "a"); assert pb.memory[syms["wVehicleMode"]] == 2, "Ship should unlock after Dreadnought/Leila"
+    press(pb, "a"); assert pb.memory[syms["wVehicleMode"]] == 0, "Airship must remain blocked before Cid!"
+
+    # 3) Unlock Airship (P7_WORLD_FLAGS bit 2 = Cid): A now reaches Airship (3)!
+    set_w3(0xD1F3, 0x04)
+    press(pb, "a"); press(pb, "a"); press(pb, "a")
+    assert pb.memory[syms["wVehicleMode"]] == 3, "Airship should unlock after Cid"
+    press(pb, "a")  # back to Foot (0)
+    assert pb.memory[syms["wVehicleMode"]] == 0
+    # Reset story flags cleanly before continuing pure-joypad Altair opening
+    set_w3(0xD1F1, 0x00); set_w3(0xD1F2, 0x00); set_w3(0xD1F3, 0x00)
+    beats.append("1. Release-Mode Gating (SELECT off, Canoe/Ship/Airship story-locked) + Overworld (91,118)")
 
     # Beat 2: Walk North into Altair -> Hilda (Wild Rose) -> Rebel Guard (Ask Wild Rose) -> Exit
     press(pb, "up", hold=3 * 8, wait=15)
@@ -313,6 +349,8 @@ def audit_4_pure_joypad_playtest(syms):
     beats.append("2. Altair: Hilda (Wild Rose) + Rebel Guard + Exit")
 
     # Beat 3: Airship -> Gatrea (78, 86) -> Learn Mythril -> Exit
+    # Enable wDebugMode=1 for fast-traveling through M8a-M8c regression beats after release gating passed above
+    pb.memory[syms["wDebugMode"]] = 1
     for _ in range(3):
         press(pb, "a")  # Foot -> Canoe -> Ship -> Airship
     assert pb.memory[syms["wVehicleMode"]] == 3

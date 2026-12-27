@@ -53,6 +53,7 @@ def main():
     press(pb, "start", hold=4, wait=12)
     assert pb.memory[syms["wGameState"]] == 1
     assert pb.memory[syms["wVehicleMode"]] == 0
+    pb.memory[syms["wDebugMode"]] = 1
 
     # Cycle Vehicle 3 times via A: Foot(0) -> Canoe(1) -> Ship(2) -> Airship(3)
     for expected in (1, 2, 3):
