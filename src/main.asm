@@ -130,6 +130,24 @@ wP4CmdRes1::         db
 wP4CmdRes2::         db
 wP4CmdRes3::         db
 
+; P5 Overworld Systems: NES 256B RNG, 64x64 Zones, Vehicles, Teleport/Warp, World Map
+wWorldMapNeedInit::  db
+wP5RngIdx::          db ; Index 0..255 into exact NES Bank 15 $F900 RNG table
+wP5StepCount::       db
+wP5Vehicle::         db ; P5VEH_FOOT(0)..P5VEH_AIRSHIP(5)
+wP5OwRetX::          db ; Saved Overworld X for Teleport/Warp/Exit
+wP5OwRetY::          db ; Saved Overworld Y for Teleport/Warp/Exit
+wP5FloorDepth::      db ; Dungeon floor stack depth (0..15)
+wP5CmdReq::          db
+wP5CmdArg0::         db
+wP5CmdArg1::         db
+wP5CmdArg2::         db
+wP5CmdArg3::         db
+wP5CmdRes0::         db
+wP5CmdRes1::         db
+wP5CmdRes2::         db
+wP5CmdRes3::         db
+
 ; Audio Driver State (M7)
 wCurrentBGM::      db
 wBgmTempo::        db
@@ -277,6 +295,17 @@ MainLoop::
     call P4DispatchCmd
 .noP4Cmd:
 
+    ; Optional P5 overworld systems command hook (RNG/zones/vehicles/Teleport/Warp/entrances)
+    ld a, [wP5CmdReq]
+    or a
+    jr z, .noP5Cmd
+    ld b, a
+    xor a
+    ld [wP5CmdReq], a
+    ld a, b
+    call P5DispatchCmd
+.noP5Cmd:
+
     ld a, [wGameState]
     cp STATE_TITLE
     jp z, .doTitle
@@ -302,11 +331,29 @@ MainLoop::
     jp z, .doP3Menu
     cp STATE_P4_BATTLE
     jp z, .doP4Battle
+    cp STATE_WORLDMAP
+    jp z, .doWorldMap
 
     ; Continue placeholder
     ld a, BANK(TitlePostSelectUpdate)
     call SwitchROMBank
     call TitlePostSelectUpdate
+    jp MainLoop
+
+.doWorldMap:
+    ld a, [wWorldMapNeedInit]
+    or a
+    jr z, .wmUpdate
+    xor a
+    ld [wWorldMapNeedInit], a
+    ld a, BANK(WorldMapInit)
+    call SwitchROMBank
+    call WorldMapInit
+    jp MainLoop
+.wmUpdate:
+    ld a, BANK(WorldMapUpdate)
+    call SwitchROMBank
+    call WorldMapUpdate
     jp MainLoop
 
 .doP4Battle:
@@ -987,6 +1034,26 @@ P4DispatchCmd::
     call SwitchROMBank
     pop af
     call P4DispatchCmdImpl
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+; Bank 0 Trampoline for returning safely to Title Screen from any ROMX bank
+ReturnToTitleScreen::
+    xor a
+    ld [wGameState], a
+    ld a, BANK(TitleScreenInit)
+    call SwitchROMBank
+    jp TitleScreenInit
+
+; Bank 0 Trampoline for P5 Overworld Systems (Bank 25)
+P5DispatchCmd::
+    push af
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(P5DispatchCmdImpl)
+    call SwitchROMBank
+    pop af
+    call P5DispatchCmdImpl
     ld a, [wSavedBank]
     jp SwitchROMBank
 

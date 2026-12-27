@@ -222,11 +222,7 @@ P4BattleUIUpdate::
     ld a, b
     and $09 ; A or START
     ret z
-    xor a
-    ld [wGameState], a ; STATE_TITLE
-    ld a, BANK(TitleScreenInit)
-    call SwitchROMBank
-    jp TitleScreenInit
+    jp ReturnToTitleScreen
 
 .notGO:
     ; Command cursor navigation (0=Fight, 1=Magic, 2=Item, 3=Flee)

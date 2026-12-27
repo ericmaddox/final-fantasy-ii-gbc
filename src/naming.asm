@@ -73,7 +73,6 @@ CHARMAP "y", $4C
 CHARMAP "z", $4D
 CHARMAP ":", $51
 CHARMAP "-", $52
-CHARMAP "/", $56
 SETCHARMAP nmfont
 
 NamingBGPal:
@@ -538,7 +537,7 @@ NamingUpdate::
     ld [wGameState], a
     ret
 
-StrNameCharHdr: db "NAME CHAR 1/4", 0
+StrNameCharHdr: db "NAME CHAR 1 OF 4", 0
 StrNamingHint:  db "A:Add B:Del ST:OK", 0
 
 SECTION "NamingWRAMScratch", WRAM0

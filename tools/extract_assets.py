@@ -305,9 +305,9 @@ def main():
     open(os.path.join(OUT_DIR, "enemy_hornet.2bpp"), "wb").write(extract_tiles(prg, 0x1C100, 16))
     open(os.path.join(OUT_DIR, "enemy_goblin.2bpp"), "wb").write(extract_tiles(prg, 0x1C200, 16))
 
-    # 2. Overworld Vehicles (Bank 2): Canoe (0x09300), Ship (0x09100), Airship (0x09600) = 12 tiles
+    # 2. Overworld Vehicles (Bank 2): Canoe (0x09400), Ship (0x09100), Airship (0x09280) = 12 tiles
     veh_spr = bytearray()
-    for off in [0x09300, 0x09100, 0x09600]:
+    for off in [0x09400, 0x09100, 0x09280]:
         veh_spr.extend(extract_tiles(prg, off, 4))
     open(os.path.join(OUT_DIR, "vehicles_ow.2bpp"), "wb").write(veh_spr)
 
@@ -459,7 +459,29 @@ def main():
     # Extract 64 monster tiles (4 distinct 4x4=16-tile enemies from Bank 7: Leg Eater, Hornet, Goblin, Sergeant)
     open(os.path.join(OUT_DIR, "p4_enemy_chr.2bpp"), "wb").write(extract_tiles(prg, 0x1C000, 64))
 
-    print(f"Extracted M0-P4 assets (rooms, CHR, DTE, party/weapons/armor, monsters) to {OUT_DIR} successfully.")
+    # --- P5: Exact NES 256-Byte RNG Table (Bank 15 $F900) & 16x12 Downsampled World Map ---
+    open(os.path.join(OUT_DIR, "nes_rng_256.bin"), "wb").write(prg[0x3F900 : 0x3FA00])
+
+    # Downsample real 256x256 FF2 overworld (ow_map) into 16x12 minimap tiles (192 bytes):
+    # 0 = Ocean/Water, 1 = Plains/Grass, 2 = Forest/Desert/Snow, 3 = Mountain/Town
+    wm_tiles = bytearray()
+    for my in range(12):
+        wy = (my * 256) // 12 + 10
+        for mx in range(16):
+            wx = mx * 16 + 8
+            mt = ow_map[wy * 256 + wx]
+            p0 = b0[mt * 2]
+            if p0 & 0x80:
+                wm_tiles.append(3)  # Town / Dungeon landmark
+            elif (p0 & 0x04) and not (p0 & 0x01):
+                wm_tiles.append(0)  # Ocean
+            elif p0 & 0x01:
+                wm_tiles.append(1)  # Walkable land
+            else:
+                wm_tiles.append(2)  # Mountain / Impassable
+    open(os.path.join(OUT_DIR, "p5_worldmap.bin"), "wb").write(wm_tiles)
+
+    print(f"Extracted M0-P5 assets (rooms, CHR, DTE, party/weapons/armor, monsters, 256B RNG, world map) to {OUT_DIR} successfully.")
 
 
 if __name__ == "__main__":

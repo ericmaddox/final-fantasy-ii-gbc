@@ -149,12 +149,8 @@ EndingUpdate::
     ld a, [wJoypadPressed]
     and PADF_START | PADF_A
     ret z
-    ; Return cleanly to Title Screen!
-    xor a
-    ld [wGameState], a
-    ld a, BANK(TitleScreenInit)
-    call SwitchROMBank
-    jp TitleScreenInit
+    ; Return cleanly to Title Screen via Bank 0 trampoline!
+    jp ReturnToTitleScreen
 
 ; DrawEndStr: HL = _SCRN0 dest, DE = $FF-terminated string, B = CGB BG palette
 DrawEndStr:

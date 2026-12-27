@@ -326,6 +326,21 @@ OverworldUpdate::
     ret
 
 .checkB:
+    ; P5: B + SELECT simultaneously opens the authentic FF2 World Map!
+    ld a, [wJoypadHeld]
+    and PADF_B | PADF_SELECT
+    cp PADF_B | PADF_SELECT
+    jr nz, .onlyB
+    ld a, [wPlayerX]
+    ld [wReturnX], a
+    ld a, [wPlayerY]
+    ld [wReturnY], a
+    ld a, 1
+    ld [wWorldMapNeedInit], a
+    ld a, STATE_WORLDMAP
+    ld [wGameState], a
+    ret
+.onlyB:
     ; Idle: B button opens FF2 Party Menu
     ld a, [wJoypadPressed]
     and PADF_B
