@@ -90,6 +90,8 @@ def main():
     town = pyboy.memory[syms["wEnteredTown"]]
     assert (px, py) == (91, 115), f"Expected (91, 115), got ({px}, {py})"
     assert town == 1, f"Expected wEnteredTown == 1 (Altair), got {town}"
+    for _ in range(6):
+        pyboy.tick()
     pyboy.screen.image.save("build/m2_altair_gate.png")
     print(f"[PASS] Entered Altair at ({px}, {py}) (wEnteredTown={town}); captured build/m2_altair_gate.png")
 

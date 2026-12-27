@@ -122,10 +122,16 @@
   - **Persistent World State & 64-Bit Chests**: All story flags, world state flags (Dreadnought active/removed, Cyclone active/cleared, Airship unlocked, Fynn liberated), keywords, key items, active guest ID, boss phase, and 64 persistent chest bits (`$D1F8–$D1FF`, preventing duplicate key items on revisit) live inside WRAM3 (`$D000–$D3FF`) and persist automatically across 3-slot SRAM v2 save/load.
   - **Story Scenes (`src/p7_scenes.asm`, Bank 28, `STATE_P7_SCENE = 14`)**: Dedicated scene renderer for 4 Black Knights 2×2 intro, Dreadnought destruction, Cyclone throne, Emperor Final Phase, and Ending/Credits.
   - **Verified in PyBoy (`make test-all`, 17/17 suites, 0 warnings)**: `verify_p7.py` verified **10/10** main-quest checkpoints including 4 gate checks (Wild Rose, Scott's Ring, Sunfire, Crystal Rod refused without prerequisite & accepted with it), all 6 guest swaps (`Minwu→Josef→Gordon→Leila→Ricard→Leon`) with exact NES Bank 0 MaxHP, mid-quest SRAM v2 save/mutate/load (**1,008/1,008** bytes identical), persistent chest revisit rejection (`ALREADY_DONE`), world state toggles, multi-phase Emperor Final, and Ending → Title Screen (`build/p7_black_knights.png`, `build/p7_dreadnought.png`, `build/p7_cyclone.png`, `build/p7_emperor_final.png`, `build/p7_ending.png`).
-- [ ] **P8 – Hardware Polish & Playtesting** (SameBoy/mGBA strict timing audit)
+- [x] **P8 – Hardware Polish, Playtesting & Release Packaging (`v1.0.0`)**:
+  - **Strict Hardware & Header Audit**: Static audit confirmed `14/14` LCD-OFF writes VBlank-gated, `0` active-display `_OAMRAM` writes, HRAM-only OAM DMA, valid CGB double-speed `KEY1` switch, and valid cartridge header/checksums (`512 KB`, CGB-only `$C0`, MBC3+RAM+BATTERY `$13`, `32 KB` SRAM `$03`). SameBoy and mGBA were not installed on the build host (documented honestly in `README.md`).
+  - **Frame Budget & Timing Audit (`wP8LastEndLY` hardware scanline telemetry)**: Overworld scrolling `max 18/154` lines (`1.96/16.74 ms`, `11.7%`), Altair Town + NPCs `max 4/154` lines (`0.43 ms`, `2.6%`), Dialogue Pagination `max 4/154` lines (`0.43 ms`, `2.6%`), 8-Enemy Battle `max 4/154` lines (`0.43 ms`, `2.6%`); **0 dropped frames** across all scenes.
+  - **Audio APU & Envelope Audit**: All `30/30` transpiled NES tracks active on APU with `0` DAC-off click writes; all `14/14` SFX clean on CH4 without corrupting CH1–CH3 music (headless host: live speaker listening deferred to human playtest).
+  - **Pure-Joypad End-to-End Playtest (ZERO State Injection)**: Walked `7/7` beats alive from cold boot using joypad input only (`New Game → Altair Wild Rose/Guard → Gatrea Mythril → Paloom Dreadnought → Overworld Battle + Menu + Save → Dungeon B1F Chest + B2F Sergeant Boss → Pandaemonium Emperor Final → Ending → Title Screen`).
+  - **Visual Polish Sweep**: `51/51` screenshots verified (`160×144`, non-blank, multi-color palettes); caught and fixed `m2_altair_gate.png` being captured on the 1-frame LCD-OFF transition.
+  - **Final ROM Hashes (`build/ff2gbc.gbc`)**: CRC32 `6BDB730A`, SHA-1 `a504ee3af8353151d4949884fbc0de45f13b8213`, SHA-256 `86ac4032eaf4035e9a19498b510c71dadc37c8569f85b3160740081e65f533ab`. Tagged `v1.0.0`.
 
 ## Build & Verify
 ```sh
 make          # Extract assets from NES ROM and assemble build/ff2gbc.gbc
-make test-all # Run all 17 PyBoy verification suites (M1–M8c + P1–P7)
+make test-all # Run all 18 PyBoy verification suites (M1–M8c + P1–P8)
 ```

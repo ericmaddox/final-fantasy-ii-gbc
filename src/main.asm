@@ -196,6 +196,7 @@ wStripCount::      db ; 0 = nothing queued, 1..12 = metatiles to flush in VBlank
 wStripQueue::      ds 12 * 7
 
 wSavedBank:        db
+wP8LastEndLY::     db ; P8: rLY recorded at end of each frame before WaitVBlank
 
 ; ---------------------------------------------------------------------------
 ; HRAM ($FF80-$FFFE)
@@ -276,6 +277,8 @@ EntryPoint::
     call TitleScreenInit
 
 MainLoop::
+    ldh a, [rLY]
+    ld [wP8LastEndLY], a
     call WaitVBlank
     call ReadJoypad
 
