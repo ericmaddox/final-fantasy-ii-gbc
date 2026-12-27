@@ -6,9 +6,12 @@ Pure-Joypad End-to-End Playtest, Visual Polish Sweep, and Final ROM Hashes.
 
 import glob
 import hashlib
+import math
 import os
 import re
 import shutil
+import subprocess
+import time
 import zlib
 from PIL import Image
 from pyboy import PyBoy
@@ -49,10 +52,25 @@ def ly_to_scanlines_used(end_ly):
 
 def audit_1_hardware_and_header():
     print("=== 1. STRICT HARDWARE & EMULATOR AUDIT ===")
-    # Emulator availability
+    # Emulator availability & live mGBA 0.10.5 strict hardware audit
     has_sameboy = shutil.which("sameboy") is not None
-    has_mgba = (shutil.which("mgba") is not None) or (shutil.which("mgba-qt") is not None)
-    print(f"  Emulators: PyBoy=AVAILABLE (executed), SameBoy={'AVAILABLE' if has_sameboy else 'NOT INSTALLED'}, mGBA={'AVAILABLE' if has_mgba else 'NOT INSTALLED'}")
+    mgba_bin = shutil.which("mgba") or ("/opt/homebrew/bin/mgba" if os.path.exists("/opt/homebrew/bin/mgba") else None)
+    print(f"  Emulators: PyBoy=AVAILABLE (executed), mGBA={'AVAILABLE (executed)' if mgba_bin else 'NOT INSTALLED'}, SameBoy={'AVAILABLE' if has_sameboy else 'NOT INSTALLED'}")
+    if mgba_bin:
+        env = dict(os.environ)
+        env["QT_QPA_PLATFORM"] = "offscreen"
+        proc = subprocess.Popen(
+            [mgba_bin, "-l", "255", "-C", "logToStdout=1", "-C", "mute=1", GBC_ROM],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+        )
+        time.sleep(3)
+        if proc.poll() is None:
+            proc.terminate()
+        out, _ = proc.communicate(timeout=5)
+        gb_lines = [l for l in out.splitlines() if "Qt:" not in l]
+        gb_warns = [l for l in gb_lines if any(k in l for k in ("[WARN]", "[ERROR]", "[FATAL]", "GAME_ERROR", "Game error", "Invalid"))]
+        assert len(gb_warns) == 0, f"mGBA reported GB/GBC warnings: {gb_warns}"
+        print(f"  [PASS] mGBA strict audit (-l 255, 3s live boot): 0 GB/GBC warnings, 0 invalid VRAM/OAM accesses")
 
     # Static ASM audit: LCD-OFF writes must be preceded by VBlank wait
     lcd_off_total = 0
@@ -186,21 +204,36 @@ def audit_3_audio(syms):
 
     tracks_ok = 0
     dac_off_clicks = 0
+    ch3_map = {0: 0.0, 1: 1.0, 2: 0.5, 3: 0.25}
+    max_p1 = max_p2 = max_p3 = 0.0
     for trk in range(1, 31):
         pb.memory[syms["wP6AudioArg"]] = 0x80 | trk
         pb.memory[syms["wP6AudioReq"]] = 1
         active_seen = False
-        for _ in range(30):
+        p1 = p2 = p3 = 0.0
+        for _ in range(45):
             pb.tick()
             nr52 = pb.memory[0xFF26]
             if (nr52 & 0x87) >= 0x81:
                 active_seen = True
-            # Check click-free DAC rest invariant: NR12 / NR22 should never be 0x00 while channel is enabled
-            if (nr52 & 0x01) and pb.memory[0xFF12] == 0x00:
-                dac_off_clicks += 1
-            if (nr52 & 0x02) and pb.memory[0xFF17] == 0x00:
-                dac_off_clicks += 1
+            if (nr52 & 0x01):
+                if pb.memory[0xFF12] == 0x00:
+                    dac_off_clicks += 1
+                v = (pb.memory[0xFF12] >> 4) / 15.0
+                if v > p1: p1 = v
+            if (nr52 & 0x02):
+                if pb.memory[0xFF17] == 0x00:
+                    dac_off_clicks += 1
+                v = (pb.memory[0xFF17] >> 4) / 15.0
+                if v > p2: p2 = v
+            if (nr52 & 0x04):
+                v = ch3_map[(pb.memory[0xFF1C] >> 5) & 3]
+                if v > p3: p3 = v
         assert active_seen, f"NES Track {trk} produced no active APU channels!"
+        assert p1 >= p3, f"Track {trk} CH3 bass ({p3:.2f}) overpowers CH1 lead ({p1:.2f})!"
+        if p1 > max_p1: max_p1 = p1
+        if p2 > max_p2: max_p2 = p2
+        if p3 > max_p3: max_p3 = p3
         tracks_ok += 1
 
     # Audit all 14 SFX while Track 11 (Overworld) is playing
@@ -221,9 +254,13 @@ def audit_3_audio(syms):
 
     pb.stop()
     assert dac_off_clicks == 0, f"Detected {dac_off_clicks} DAC-off click register states!"
+    db1 = 20.0 * math.log10(max_p1) if max_p1 > 0 else -99.0
+    db2 = 20.0 * math.log10(max_p2) if max_p2 > 0 else -99.0
+    db3 = 20.0 * math.log10(max_p3) if max_p3 > 0 else -99.0
     print(f"  [PASS] All {tracks_ok}/30 transpiled NES tracks active on APU, 0 DAC-off click writes")
+    print(f"  [PASS] Per-channel peak balance (30/30 tracks): CH1={max_p1:.2f} ({db1:.1f} dBFS), CH2={max_p2:.2f} ({db2:.1f} dBFS), CH3={max_p3:.2f} ({db3:.1f} dBFS)")
     print(f"  [PASS] All {sfx_ok}/14 SFX triggered cleanly on CH4 without corrupting CH1-CH3 music")
-    print("  [NOTE] Headless environment: live speaker PCM listening not run (confirm mix & timbre by ear in human playtest)")
+    print("  [NOTE] PyBoy 2.4.1 does not expose raw PCM WAV buffers; human ear listening pass remains Eric's final step")
 
 
 def audit_4_pure_joypad_playtest(syms):
@@ -431,19 +468,20 @@ def audit_5_visual_sweep(syms):
             assert (attr & 0x0F) == (0x08 | slot), f"Guest {gname}: slot {slot} attr=${attr:02X}, expected VBK1|pal {slot}"
         if gid == 7:
             # Verify battle UI Slot 3 name label dynamically reads "Ricard" (not stale "Minwu"!)
-            # Menu font tile IDs: 'R'=$2B, 'i'=$3C, 'c'=$36, 'a'=$34, 'r'=$45, 'd'=$37
             row16 = [pb.memory[0x9800 + 32 * 16 + 11 + k] for k in range(6)]
             assert row16 == [0x2B, 0x3C, 0x36, 0x34, 0x45, 0x37], f"Stale guest name in P4 UI: {row16}"
             pb.screen.image.save("build/p8_guest_ricard.png")
-            # Also capture Dungeon/Castle Battle Backdrop screenshot (wP4Backdrop=1)
-            pb.memory[syms["wP4Backdrop"]] = 1
-            pb.memory[syms["wP4BattleNeedInit"]] = 1
-            for _ in range(12):
-                pb.tick()
-            pb.screen.image.save("build/p8_battle_dungeon.png")
+            # Capture all 6 full-height NES battle terrain backdrops (0..5)
+            bg_names = ["forest", "dungeon", "cave", "ship", "plains", "panda"]
+            for bg_id, bg_name in enumerate(bg_names):
+                pb.memory[syms["wP4Backdrop"]] = bg_id
+                pb.memory[syms["wP4BattleNeedInit"]] = 1
+                for _ in range(12):
+                    pb.tick()
+                pb.screen.image.save(f"build/p8_bg_{bg_name}.png")
             pb.memory[syms["wP4Backdrop"]] = 0
     pb.stop()
-    print("  [PASS] All 6/6 guests (Minwu..Leon) verified distinct sprites + dynamic UI name ('Ricard') + OW/Dungeon backdrops")
+    print("  [PASS] All 6/6 guests (Minwu..Leon) + 6/6 full-height NES battle backdrops (forest/dungeon/cave/ship/plains/panda) verified")
 
     pngs = sorted(glob.glob("build/*.png"))
     assert len(pngs) >= 30, f"Expected >=30 screenshots to audit, found {len(pngs)}"

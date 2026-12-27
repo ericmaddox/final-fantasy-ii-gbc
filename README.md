@@ -1,14 +1,14 @@
-# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.2`)
+# Final Fantasy II (NES) — Game Boy Color Port (`v1.0.3`)
 
-A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, dialogue, and music directly at build time from a user-supplied NES ROM. All vertical-slice milestones (**M0–M8c**) and 1:1 parity phases (**P1–P8**) are complete and verified across **18/18** automated PyBoy test suites (`0` warnings, `0` dropped frames).
+A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, dialogue, and music directly at build time from a user-supplied NES ROM. All vertical-slice milestones (**M0–M8c**) and 1:1 parity phases (**P1–P8**) are complete and verified across **18/18** automated PyBoy + mGBA test suites (`0` warnings, `0` dropped frames).
 
 ## Target Hardware Specs & Final ROM Hashes
 - **Cartridge:** 512 KB ROM (`32 × 16 KB` banks), **MBC3 + RAM + BATTERY** (`$13`), **32 KB SRAM** (`$03`)
 - **Mode:** **CGB-only** (`$0143 = $C0`), double-speed CPU (`8.388 MHz`), dual VRAM banks, 8 BG + 8 OBJ RGB555 palettes
-- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.2`):**
-  - **CRC32:** `6D3F5A71`
-  - **SHA-1:** `e1d1399441a46be689aadc44b84c6e65d693453a`
-  - **SHA-256:** `995e88884ad184de7246423d7782a54bcc0ffe2e010fba609cfda8ee1a0c49cc`
+- **Final Release ROM (`build/ff2gbc.gbc`, 524,288 bytes, `v1.0.3`):**
+  - **CRC32:** `307AFCC1`
+  - **SHA-1:** `ebe08041109e73dc2c7ee75bac261872f28140a6`
+  - **SHA-256:** `83e4cd157adb2a00fdc8d7905fb36d204250fadefb3bcdbc35f1125327d44637`
 
 ## Prerequisites
 - **RGBDS** (`rgbasm`, `rgblink`, `rgbfix`, `rgbgfx`) — e.g. `brew install rgbds`
@@ -54,8 +54,8 @@ make clean
 - **Important:** SRAM v2 intentionally invalidates earlier **M5 v1** (`"FF2G"`, Bank 0) test saves. Corrupted checksums and empty slots are detected and cleanly rejected on load.
 
 ## Known Limitations & Human Playtest Notes
-- **SameBoy / mGBA External Audit:** Neither `sameboy` nor `mgba` binaries were installed on the automated build host. Hardware compliance was verified via a full static SM83 audit (14/14 LCD-OFF writes VBlank-gated, 0 active-display OAM writes, HRAM-only DMA, double-speed `KEY1` check) and PyBoy cycle/scanline telemetry (`<= 18/154` scanlines max, `0` dropped frames). Running a manual sanity pass in SameBoy / mGBA or on real CGB hardware is still recommended.
-- **Audio Listening Pass:** All **30/30** transpiled NES tracks (`4,376/4,376` notes, `90/90` loop points) and **14/14** SFX were verified structurally and via live PyBoy APU register traces (`0` DAC-off click writes), but headless CI has no speaker output. A human ear playtest should confirm channel volume balance (pulse vs. CH3 wave bass vs. CH4 SFX) on real speakers/headphones.
+- **Emulator Audits:** Verified live in **PyBoy 2.4.1** (18/18 suites, `<= 18/154` scanlines max, `0` dropped frames) and **mGBA 0.10.5** (`-l 255 -C logToStdout=1`, `0` GB/GBC hardware warnings, `0` invalid VRAM/OAM accesses), plus static SM83 audit (`14/14` LCD-OFF writes VBlank-gated, `0` active-display OAM writes, HRAM-only DMA). **SameBoy** is distributed as a GUI macOS cask (`SameBoy.app`) without a headless CLI runner and remains for manual interactive playtesting alongside real CGB hardware.
+- **Audio Listening Pass:** All **30/30** transpiled NES tracks (`4,376/4,376` notes, `90/90` loop points) and **14/14** SFX were verified structurally and via live PyBoy APU register traces (`0` DAC-off click writes). Per-channel peak balance was measured and tuned across all 30 tracks (`CH1 = 0.67 / -3.5 dBFS`, `CH2 = 0.53 / -5.5 dBFS`, `CH3 = 0.50 / -6.0 dBFS`, rebalanced from CH3 `1.00 / 0.0 dBFS`). Because PyBoy 2.4.1 does not expose raw PCM WAV buffers, a human ear listening pass on speakers/real hardware remains the final step.
 - **Playtest Architecture:** Both the M1–M8c vertical-slice states and the P1–P7 1:1 parity engines remain wired in the ROM so all `18/18` automated regression suites stay green.
 
 ## Project Layout

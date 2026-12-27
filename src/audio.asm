@@ -398,7 +398,7 @@ StepCh3:
     ld [wCh3Freq], a
     ld a, d
     ld [wCh3Freq + 1], a
-    ld a, $20
+    ld a, $40 ; 50% CH3 Wave output (-6.0 dBFS) — balanced below CH1 (-3.5 dBFS) lead melody!
     ldh [rNR32], a
     ld a, e
     ldh [rNR33], a

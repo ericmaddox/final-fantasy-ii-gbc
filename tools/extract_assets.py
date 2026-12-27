@@ -473,10 +473,32 @@ def main():
     p4_chr.extend(extract_tiles(prg, 0x20200, 16))
     open(os.path.join(OUT_DIR, "p4_enemy_chr.2bpp"), "wb").write(p4_chr)
 
-    # Extract 16 NES Bank 7 battle backdrop tiles (8 Overworld Forest $1F800 + 8 Dungeon/Castle $1FF00)
+    # Extract 6 full-height 4x4 (16-tile) NES Bank 7/8 battle backdrops + 1 subtle ground tile = 97 tiles
+    # 0=Overworld Forest ($1F800), 1=Dungeon/Castle ($1FF00), 2=Cave ($1FE00),
+    # 3=Ship/Ocean ($1F900), 4=Plains/Grass ($1FA00), 5=Final Dungeon/Pandaemonium ($23D00)
     p4_bg = bytearray()
-    p4_bg.extend(extract_tiles(prg, 0x1F800, 8))  # $D0..$D7: Overworld forest canopy/trunks (4x2 repeat)
-    p4_bg.extend(extract_tiles(prg, 0x1FF00, 8))  # $D8..$DF: Dungeon/Castle stone archway (4x2 repeat)
+    for off in [0x1F800, 0x1FF00, 0x1FE00, 0x1F900, 0x1FA00, 0x23D00]:
+        p4_bg.extend(extract_tiles(prg, off, 16))
+    # Subtle dithered ground tile ($E0): uses Color 0 (deep terrain dark) + sparse Color 1 specks
+    ground_rows = [
+        "00000000",
+        "01000000",
+        "00000000",
+        "00000100",
+        "00000000",
+        "00100000",
+        "00000000",
+        "00000010",
+    ]
+    g_tile = bytearray(16)
+    for y, r in enumerate(ground_rows):
+        p0_b = 0
+        for x, ch in enumerate(r):
+            if ch == "1":
+                p0_b |= 1 << (7 - x)
+        g_tile[y * 2] = p0_b
+        g_tile[y * 2 + 1] = 0
+    p4_bg.extend(g_tile)
     open(os.path.join(OUT_DIR, "p4_backdrops.2bpp"), "wb").write(p4_bg)
 
     # --- P5: Exact NES 256-Byte RNG Table (Bank 15 $F900) & High-Res 128x96 World Map ---

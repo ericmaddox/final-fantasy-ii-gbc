@@ -108,16 +108,39 @@ P4BattleBGPal:
     RGB555  0,  0,  0
     RGB555  0,  0,  0
     RGB555 31, 14, 14
-    ; BGPAL 5: Overworld Forest/Plains Battle Backdrop (NES Bank 7 $1F800)
+
+; 6 Terrain Battle Backdrop Palettes (loaded dynamically into BGPAL 5 based on wP4Backdrop 0..5)
+P4BackdropPalTable:
+    ; 0: Overworld Forest (deep forest shadow, pine dark, lush mid, bright canopy)
     RGB555  1,  3,  1
-    RGB555  2,  9,  3
-    RGB555  6, 17,  5
-    RGB555 15, 25, 10
-    ; BGPAL 6: Dungeon/Castle Stone Battle Backdrop (NES Bank 7 $1FF00)
+    RGB555  3,  9,  3
+    RGB555  7, 18,  5
+    RGB555 16, 26, 10
+    ; 1: Dungeon / Castle Archway (deep slate, brick dark, stone violet, torchlight)
     RGB555  1,  1,  3
     RGB555  6,  6, 10
-    RGB555 13, 12, 18
-    RGB555 24, 21, 16
+    RGB555 14, 12, 18
+    RGB555 26, 22, 14
+    ; 2: Cave / Cavern (deep earth, dark rock, ochre stone, mineral highlight)
+    RGB555  2,  1,  1
+    RGB555  8,  5,  3
+    RGB555 16, 11,  6
+    RGB555 24, 19, 12
+    ; 3: Ship Deck / Ocean Horizon (deep sea, mid wave, sky blue, seafoam/clouds)
+    RGB555  1,  2,  5
+    RGB555  3,  9, 18
+    RGB555  8, 17, 26
+    RGB555 26, 29, 31
+    ; 4: Plains / Town Outskirts (deep meadow, grass dark, vibrant plains, sunlit tips)
+    RGB555  1,  3,  1
+    RGB555  4, 11,  3
+    RGB555 10, 20,  6
+    RGB555 22, 28, 12
+    ; 5: Final Dungeon / Pandaemonium (abyssal violet, imperial purple, crimson-gold, blinding steel)
+    RGB555  2,  0,  3
+    RGB555  9,  2, 14
+    RGB555 20,  6, 24
+    RGB555 30, 24, 14
 
 ; All 9 distinct NES character OBJ palettes (8 bytes each: 0=trans, 1=outline, 2=primary, 3=skin/highlight)
 P4PartyCharPalTable:
@@ -198,8 +221,26 @@ P4BattleUIInit::
     call MemClear
 
     ld hl, P4BattleBGPal
-    ld b, 56 ; 7 BG palettes (0=Window, 1-3=Enemies, 4=GameOver, 5=OW Backdrop, 6=Dungeon Backdrop)
+    ld b, 40 ; 5 BG palettes (0=Window, 1-3=Enemies, 4=GameOver)
     xor a
+    call LoadBGPalettes
+    ; Dynamically load BGPAL 5 from P4BackdropPalTable[wP4Backdrop * 8]
+    ld a, [wP4Backdrop]
+    cp 6
+    jr c, .bdPalOk
+    xor a
+.bdPalOk:
+    add a
+    add a
+    add a ; * 8
+    ld hl, P4BackdropPalTable
+    add l
+    ld l, a
+    jr nc, .bdPNc
+    inc h
+.bdPNc:
+    ld b, 8
+    ld a, 40 ; BGPAL 5 offset
     call LoadBGPalettes
     ; Load OBJ Pal 0..2 = Firion, Maria, Guy (24 bytes)
     ld hl, P4PartyCharPalTable
@@ -244,11 +285,25 @@ P4BattleUIInit::
     ld de, _VRAM8800
     ld bc, P4EnemyChrEnd - P4EnemyChr
     call CopyFromBankToVRAM
-    ; Load 16 NES Bank 7 Battle Backdrop tiles ($D0..$DF) into VRAM Bank 0 $8D00
-    ld a, BANK(P4BackdropTiles)
+    ; Dynamically load active terrain's 16-tile 4x4 NES backdrop ($D0..$DF) into VRAM Bank 0 $8D00
+    ld a, [wP4Backdrop]
+    cp 6
+    jr c, .bdChrOk
+    xor a
+.bdChrOk:
+    ; Offset = A * 256 (H += A, L += 0)
     ld hl, P4BackdropTiles
+    add h
+    ld h, a
+    ld a, BANK(P4BackdropTiles)
     ld de, _VRAM8800 + ($50 * 16) ; tiles $D0..$DF
-    ld bc, P4BackdropTilesEnd - P4BackdropTiles
+    ld bc, 16 * 16
+    call CopyFromBankToVRAM
+    ; Load subtle patterned ground tile ($E0) into VRAM Bank 0 $8E00
+    ld a, BANK(P4BackdropTiles)
+    ld hl, P4BackdropTiles + (6 * 256)
+    ld de, _VRAM8800 + ($60 * 16) ; tile $E0
+    ld bc, 16
     call CopyFromBankToVRAM
 
     ; VRAM Bank 1: All 9 Party & Guest Battle Sprites ($00..$23 = 36 tiles)
@@ -440,24 +495,24 @@ RenderP4BattleScreen:
     call WriteStrP4
     jp DrawP4PartyAndCursorOAM
 
-; Draw 2-row tiled NES Bank 7 battle backdrop across rows 0..1 (Overworld Forest or Dungeon Stone)
+; Draw full-height 12-row battle backdrop:
+;   Rows 0..3 : Full 4-row NES Bank 7/8 scenic horizon ($D0..$DF tiled 5x across 20 cols)
+;   Rows 4..11: Textured dark terrain ground ($E0) behind party & between enemies (zero pure-black void!)
 DrawP4BackdropStrip:
-    ld a, [wP4Backdrop]
-    or a
-    jr z, .bdOw
-    ld b, $D8 ; Dungeon/Castle archway tiles ($D8..$DF)
-    ld c, 6   ; BGPAL 6 (Dungeon stone)
-    jr .bdDraw
-.bdOw:
-    ld b, $D0 ; Overworld forest canopy/trunks ($D0..$D7)
-    ld c, 5   ; BGPAL 5 (Lush forest)
-.bdDraw:
-    ; Row 0: repeat 4 tiles (B, B+1, B+2, B+3) x 5 = 20 cols
+    ; Rows 0..3 tile IDs ($D0..$DF)
     xor a
     ldh [rVBK], a
     ld hl, _SCRN0
-    ld d, 5
-.r0:
+    ld c, 0 ; row 0..3
+.bdRowLp:
+    push bc
+    ld a, c
+    add a
+    add a
+    add $D0 ; row base tile = $D0, $D4, $D8, $DC
+    ld b, a
+    ld d, 5 ; 5 repeats x 4 tiles = 20 cols
+.bdColLp:
     ld a, b
     ld [hl+], a
     inc a
@@ -467,39 +522,45 @@ DrawP4BackdropStrip:
     inc a
     ld [hl+], a
     dec d
-    jr nz, .r0
-    ; Row 1: repeat 4 tiles (B+4, B+5, B+6, B+7) x 5 = 20 cols
-    ld hl, _SCRN0 + 32
-    ld d, 5
-.r1:
-    ld a, b
-    add 4
-    ld [hl+], a
-    inc a
-    ld [hl+], a
-    inc a
-    ld [hl+], a
-    inc a
+    jr nz, .bdColLp
+    ld de, 12 ; advance 32 - 20 to next screen row
+    add hl, de
+    pop bc
+    inc c
+    ld a, c
+    cp 4
+    jr nz, .bdRowLp
+
+    ; Rows 4..11: subtle patterned ground tile $E0 across all 20 cols
+    ld c, 8 ; 8 rows (rows 4..11)
+.gdRowLp:
+    ld d, 20
+    ld a, $E0
+.gdColLp:
     ld [hl+], a
     dec d
-    jr nz, .r1
-    ; Set VBK 1 attributes for rows 0..1 to palette C
+    jr nz, .gdColLp
+    ld de, 12
+    add hl, de
+    dec c
+    jr nz, .gdRowLp
+
+    ; Set VBK 1 attributes for all 12 arena rows (0..11) to BGPAL 5
     ld a, 1
     ldh [rVBK], a
     ld hl, _SCRN0
+    ld c, 12
+.atRowLp:
     ld d, 20
-.a0:
-    ld a, c
+    ld a, 5 ; BGPAL 5
+.atColLp:
     ld [hl+], a
     dec d
-    jr nz, .a0
-    ld hl, _SCRN0 + 32
-    ld d, 20
-.a1:
-    ld a, c
-    ld [hl+], a
-    dec d
-    jr nz, .a1
+    jr nz, .atColLp
+    ld de, 12
+    add hl, de
+    dec c
+    jr nz, .atRowLp
     xor a
     ldh [rVBK], a
     ret
@@ -561,7 +622,7 @@ DrawEnemiesOnBG:
     inc a ; BGPAL 1 or 2 (or 3 for Ice Flan/Sergeant)
     ld [wP4DrPal], a
 
-    ; Position: col = 1 + (idx & 3)*3, row = 2 if idx < 4 else 7 (below 2-row NES backdrop!)
+    ; Position: col = 1 + (idx & 3)*3, row = 4 if idx < 4 else 8 (below full 4-row NES backdrop!)
     ld a, [wP4DrIdx]
     and 3
     ld b, a
@@ -571,9 +632,9 @@ DrawEnemiesOnBG:
     ld c, a ; col
     ld a, [wP4DrIdx]
     cp 4
-    ld a, 2
+    ld a, 4
     jr c, .rowOk
-    ld a, 7
+    ld a, 8
 .rowOk:
     ; DE = _SCRN0 + row*32 + col
     ld l, a
@@ -647,7 +708,7 @@ DrawP4PartyAndCursorOAM:
 
     ld hl, wOAMBuffer
     ld c, 0 ; char 0..3
-    ld e, 24 ; Y = 24, 42, 60, 78 (18 px spacing -> ZERO scanline overlap between chars!)
+    ld e, 44 ; Y = 44, 60, 76, 92 -> standing cleanly on arena floor below 4-row horizon!
 .cLp:
     ; Determine sprite tile base: slots 0..2 -> c*4; slot 3 -> active guest_id*4
     ld a, c
@@ -711,7 +772,7 @@ DrawP4PartyAndCursorOAM:
     ld [hl+], a
 
     ld a, e
-    add 18
+    add 16
     ld e, a
     inc c
     ld a, c
