@@ -370,6 +370,8 @@ TryInteractNPC:
     ld a, b
     cp 5
     ret nz
+    xor a
+    ld [wActiveShopId], a ; Legacy M6 Altair Inn & Shop
     ld a, STATE_TOWN
     ld [wShopReturnState], a
     ld a, STATE_SHOP

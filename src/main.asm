@@ -91,6 +91,11 @@ wIntRetX::         db ; saved parent town X outside door
 wIntRetY::         db ; saved parent town Y outside door
 wIntForceDir::     db ; non-zero = override facing dir on InteriorInit
 wShopReturnState:: db ; STATE_TOWN or STATE_INTERIOR
+wOwWaitPadRelease:: db ; 1 = require D-pad release after town exit before stepping
+wIntWaitPadRelease:: db ; 1 = require D-pad release after interior warp before stepping
+wShopTownId::      db ; outdoor town map ID ($05..$0C) that opened current building
+wActiveShopId::    db ; 0 = legacy M6 shop, 1..14 = authentic NES per-town shop ID
+wShopMode::        db ; 0 = Buy, 1 = Sell
 
 ; P2 Dialogue, Keywords, Key Items & Party Naming State
 wNamingNeedInit::    db

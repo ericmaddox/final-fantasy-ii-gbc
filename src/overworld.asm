@@ -86,6 +86,12 @@ OverworldInit::
     ld [wWalkAnimStep], a
     ld [wEnteredTown], a
     ld [wStripCount], a
+    ld a, [wJoypadHeld]
+    and $F0
+    jr z, .noOwWaitPad
+    ld a, 1
+.noOwWaitPad:
+    ld [wOwWaitPadRelease], a ; Require D-pad release if held across town exit (prevents auto-walk re-entry!)
 
     ; Clear shadow OAM
     ld hl, wOAMBuffer
@@ -434,6 +440,16 @@ OverworldUpdate::
     ret
 
 .checkPad:
+    ; Wait until D-pad is released after a town exit/transition (fixes D-09 auto-walk!)
+    ld a, [wOwWaitPadRelease]
+    or a
+    jr z, .padReady
+    ld a, [wJoypadHeld]
+    and $F0
+    jr nz, .padWaitSprite
+    xor a
+    ld [wOwWaitPadRelease], a
+.padReady:
     ; Idle: check D-pad held for movement
     ld a, [wJoypadHeld]
     bit 7, a ; Down
@@ -445,6 +461,7 @@ OverworldUpdate::
     bit 4, a ; Right
     jr nz, .tryRight
 
+.padWaitSprite:
     call UpdateFirionSprite
     ret
 
@@ -604,13 +621,13 @@ OverworldUpdate::
     ld [wP5CmdArg0], a
     ld a, 9 ; P5EnterFromOverworld
     call P5DispatchCmd
-    ; For Altair (prop1=1), return to south gate (91, 116) just outside entrance
+    ; For Altair (prop1=1), return to open south road (91, 117) clear of $7C entrance tiles
     ld a, [wEnteredTown]
     cp 1
     jp nz, .doneFrame
     ld a, 91
     ld [wP5OwRetX], a
-    ld a, 116
+    ld a, 117
     ld [wP5OwRetY], a
     jp .doneFrame
 

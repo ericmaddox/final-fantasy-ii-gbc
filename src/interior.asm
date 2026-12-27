@@ -105,6 +105,12 @@ InteriorInit::
     ld [wStepDX], a
     ld [wStepDY], a
     ld [wStripCount], a
+    ld a, [wJoypadHeld]
+    and $F0
+    jr z, .noIntWaitPad
+    ld a, 1
+.noIntWaitPad:
+    ld [wIntWaitPadRelease], a ; Require D-pad release only if held across door warp
     ld a, 144
     ld [wWinY], a
     ldh [rWY], a
@@ -1055,6 +1061,15 @@ InteriorUpdate::
     cp STATE_SHOP
     ret z
 .chkDpad:
+    ld a, [wIntWaitPadRelease]
+    or a
+    jr z, .intPadReady
+    ld a, [wJoypadHeld]
+    and $F0
+    jp nz, UpdateInteriorSprite
+    xor a
+    ld [wIntWaitPadRelease], a
+.intPadReady:
     ld a, [wJoypadHeld]
     bit 6, a ; Up
     jr nz, .tryUp
@@ -1326,6 +1341,7 @@ InteriorUpdate::
     jr nz, .doSetDest
     ld a, [wIntMapId]
     ld [wIntRetMap], a
+    ld [wShopTownId], a
     ld a, [wIntX]
     ld [wIntRetX], a
     ld a, [wIntY]
@@ -1620,14 +1636,28 @@ WriteFirionOAMAtDE:
     jp DrawInteriorNPCs
 
 ; ---------------------------------------------------------------------------
-; Interior NPC Table, Interaction & OAM Rendering (Altair & Rebel HQ)
+; Interior NPC Table, Interaction & OAM Rendering (Towns, Rebel HQ & ALL Shop Counters!)
 ; Format: db map_id, x, y, npc_id, tile_base, obj_pal (6 bytes per NPC; $FF = end)
+; Shopkeeper/Innkeeper/Priest NPCs stand behind each NES counter (y=5/23/24/22)!
 ; ---------------------------------------------------------------------------
 InteriorNPCTable:
     db $5E, 13, 26, 0, $10, 1 ; Rebel HQ: Princess Hilda
     db $5E, 16, 26, 1, $14, 2 ; Rebel HQ: Rebel Guard
     db $5E, 11, 26, 2, $18, 1 ; Rebel HQ: Minwu
     db $05, 11, 16, 3, $14, 2 ; Altair:   Townsperson (multi-page Dreadnought speech)
+    ; Shop, Inn, Sanctuary & Pub Counter NPCs (anchored behind counter in every interior!)
+    db $0F,  5,  5, 10, $14, 2 ; Altair Weapon Shopkeeper (behind counter y=6)
+    db $10, 25,  5, 11, $14, 2 ; Altair Armor Shopkeeper  (behind counter y=6)
+    db $11,  5, 23, 12, $18, 1 ; Altair Magic Shopkeeper  (behind counter y=24)
+    db $27, 25, 23, 13, $14, 2 ; Item Shopkeeper          (behind counter y=24)
+    db $2B, 15, 24, 14, $10, 1 ; Innkeeper                (at Inn counter)
+    db $2C,  9, 22, 15, $18, 1 ; Sanctuary Priest         (at Sanctuary altar)
+    db $12,  5,  5, 16, $14, 2 ; Gatrea Weapon Shopkeeper (behind counter y=6)
+    db $13, 25,  5, 17, $14, 2 ; Gatrea Armor Shopkeeper  (behind counter y=6)
+    db $14,  5,  5, 18, $14, 2 ; Paloom/Poft Weapon Shopkeeper (behind counter y=6)
+    db $15, 25,  5, 19, $14, 2 ; Paloom/Poft Armor Shopkeeper  (behind counter y=6)
+    db $16,  5, 23, 20, $18, 1 ; Paloom/Poft Magic Shopkeeper  (behind counter y=24)
+    db $18,  9, 24, 21, $14, 2 ; Poft Pub Barkeep              (behind bar)
     db $FF
 
 ; FindNPCAtDE - checks if any NPC on wIntMapId is at (D, E)
@@ -1697,20 +1727,82 @@ TryInteractInteriorNPC:
     ret c
     jp P2DialogueOpen
 
-; TryInteractInteriorShop - opens STATE_SHOP when pressing A inside any Shop/Inn/Sanctuary room
-InteriorShopMapIds:
-    db $0F, $10, $11, $12, $13, $14, $15, $16, $18, $27, $2B, $2C, $FF
-
+; TryInteractInteriorShop - maps (wIntMapId, wShopTownId) -> authentic NES Bank 14 shop ID (1..17)
 TryInteractInteriorShop:
     ld a, [wIntMapId]
-    ld b, a
-    ld hl, InteriorShopMapIds
-.lp:
-    ld a, [hl+]
-    cp $FF
-    ret z
-    cp b
-    jr nz, .lp
+    cp $0F
+    ld b, 1  ; Altair Weapon
+    jr z, .openShop
+    cp $10
+    ld b, 2  ; Altair Armor
+    jr z, .openShop
+    cp $11
+    ld b, 3  ; Altair Magic
+    jr z, .openShop
+    cp $12
+    ld b, 4  ; Gatrea Weapon
+    jr z, .openShop
+    cp $13
+    ld b, 5  ; Gatrea Armor
+    jr z, .openShop
+    cp $14
+    jr z, .chkPalPoftWpn
+    cp $15
+    jr z, .chkPalPoftArm
+    cp $16
+    jr z, .chkPalPoftMag
+    cp $27
+    ld b, 12 ; Item Shop (NES Bank 14 $86CD)
+    jr z, .openShop
+    cp $2B
+    jr z, .chkInnTown
+    cp $2C
+    ld b, 17 ; Sanctuary
+    jr z, .openShop
+    cp $18
+    ld b, 12 ; Poft Pub / Supplies
+    jr z, .openShop
+    ret
+
+.chkPalPoftWpn:
+    ld a, [wShopTownId]
+    cp $08
+    ld b, 9  ; Poft Weapon
+    jr z, .openShop
+    ld b, 6  ; Paloom Weapon
+    jr .openShop
+.chkPalPoftArm:
+    ld a, [wShopTownId]
+    cp $08
+    ld b, 10 ; Poft Armor
+    jr z, .openShop
+    ld b, 7  ; Paloom Armor
+    jr .openShop
+.chkPalPoftMag:
+    ld a, [wShopTownId]
+    cp $08
+    ld b, 11 ; Poft Magic
+    jr z, .openShop
+    ld b, 8  ; Paloom Magic
+    jr .openShop
+.chkInnTown:
+    ld a, [wShopTownId]
+    cp $06
+    ld b, 14 ; Gatrea Inn (30G)
+    jr z, .openShop
+    cp $07
+    ld b, 15 ; Paloom Inn (50G)
+    jr z, .openShop
+    cp $08
+    ld b, 16 ; Poft Inn (100G)
+    jr z, .openShop
+    ld b, 13 ; Altair Inn (10G)
+
+.openShop:
+    ld a, b
+    ld [wActiveShopId], a
+    xor a
+    ld [wShopMode], a ; Buy mode
     ld a, STATE_INTERIOR
     ld [wShopReturnState], a
     ld a, STATE_SHOP

@@ -119,6 +119,9 @@ test-text: $(ROM)
 test-play: $(ROM)
 	$(PYTHON) tools/verify_play.py
 
+test-shops: $(ROM)
+	$(PYTHON) tools/verify_shops.py
+
 test-gates: $(ROM)
 	$(PYTHON) tools/verify_gates.py
 
@@ -128,7 +131,7 @@ test-coverage: $(ROM)
 test-fuzz: $(ROM)
 	$(PYTHON) tools/verify_fuzz.py
 
-test-fast: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-p8 test-text test-play test-coverage test-gates
+test-fast: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-p8 test-text test-play test-shops test-coverage test-gates
 
 test-all: test-fast test-fuzz
 

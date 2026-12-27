@@ -521,11 +521,12 @@ def main():
             press(pb, "a", hold=4, wait=15)
             walk_interior_steps(pb, syms, ["left", "left", "left", "down"])
         elif bname == "Inn":
-            gil_before = pb.memory[syms["wGil"]]
+            gil_before = pb.memory[syms["wGil"]] | (pb.memory[syms["wGil"] + 1] << 8)
             press(pb, "a", hold=4, wait=15)
             assert pb.memory[syms["wGameState"]] == 6, "Inn did not open STATE_SHOP (6)!"
-            press(pb, "a", hold=4, wait=12)  # Select Inn Rest (15 Gil)
-            assert pb.memory[syms["wGil"]] == gil_before - 15, "Inn rest did not deduct 15 Gil!"
+            press(pb, "a", hold=4, wait=12)  # Select Altair Inn Rest (10 Gil)
+            gil_after = pb.memory[syms["wGil"]] | (pb.memory[syms["wGil"] + 1] << 8)
+            assert gil_after == gil_before - 10, f"Altair Inn rest did not deduct 10 Gil ({gil_before}->{gil_after})!"
             press(pb, "b", hold=4, wait=25)
             wait_lcd_on(pb, 40)
             assert pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x2B
@@ -533,8 +534,7 @@ def main():
             pot_before = pb.memory[syms["wItemPotions"]]
             press(pb, "a", hold=4, wait=15)
             assert pb.memory[syms["wGameState"]] == 6, "Item Shop did not open STATE_SHOP (6)!"
-            press(pb, "down", hold=3, wait=6)
-            press(pb, "a", hold=4, wait=12)  # Buy Potion (20 Gil)
+            press(pb, "a", hold=4, wait=12)  # Buy Potion (50 Gil, row 0 in NES Item Shop!)
             assert pb.memory[syms["wItemPotions"]] == pot_before + 1, "Item Shop did not add Potion!"
             press(pb, "b", hold=4, wait=25)
             wait_lcd_on(pb, 40)
@@ -558,9 +558,9 @@ def main():
         assert ret_pos == approach, f"Exit from {bname} returned to {ret_pos}, expected {approach}"
         assert ret_dir == 0, f"Exit from {bname} facing {ret_dir}, expected DIR_DOWN (0)"
 
-    # Exit Altair back to Overworld
+    # Exit Altair back to Overworld (safe south road (91, 117))
     exit_current_town_by_joypad(pb, syms, 0x05)
-    assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 116)
+    assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 117)
     print("  [PASS] 2. Altair buildings: 7/7 doors entered/exited at exact tiles facing South + working Inn & Shops")
 
     # =========================================================================
@@ -642,9 +642,9 @@ def main():
             flee_battle_by_joypad(pb, syms, check_custom_names=False)
 
     rate_pct = (enc_hits / total_steps) * 100.0
-    # P5 Domain 26 authentic NES rate is 32/256 = 12.5%; assert within [8.0%, 17.0%]
-    assert 80 <= enc_hits <= 170, f"[FAIL Item 4] Starting-zone rate {enc_hits}/{total_steps} ({rate_pct:.1f}%) outside NES P5 tolerance (80..170)"
-    print(f"  [PASS] 4. Starting-zone encounter rate: {enc_hits}/{total_steps} ({rate_pct:.1f}%) matches NES P5 Domain 26 (32/256 = 12.5%)")
+    # Authentic NES Bank 0 $90F6 starting-zone rate is 11/256 = 4.30%; assert within [2.0%, 7.0%]
+    assert 20 <= enc_hits <= 70, f"[FAIL Item 4] Starting-zone rate {enc_hits}/{total_steps} ({rate_pct:.1f}%) outside NES 11/256 tolerance (20..70)"
+    print(f"  [PASS] 4. Starting-zone encounter rate: {enc_hits}/{total_steps} ({rate_pct:.1f}%) matches NES Bank 0 $90F6 (11/256 = 4.30%)")
 
     pb.stop(save=False)
     print("\nALL PURE-JOYPAD PLAYABILITY CHECKS PASSED!")

@@ -511,11 +511,6 @@ ShopInit::
     ld b, 20
     ld c, 3
     call DrawMenuBox
-    xor a
-    ldh [rVBK], a
-    ld hl, StrShopHeader
-    ld de, _SCRN0 + (1 * 32) + 1
-    call Copy18M
 
     ; Middle Shop Menu Box (20x9 at row 3)
     ld hl, _SCRN0 + (3 * 32)
@@ -523,8 +518,22 @@ ShopInit::
     ld c, 9
     call DrawMenuBox
 
+    ; Bottom Status & Gil Box (20x6 at row 12)
+    ld hl, _SCRN0 + (12 * 32)
+    ld b, 20
+    ld c, 6
+    call DrawMenuBox
+
+    ; Check if authentic NES per-town shop (wActiveShopId >= 1) or legacy M6 shop (0)
+    ld a, [wActiveShopId]
+    or a
+    jr nz, .initNesShop
+
     xor a
     ldh [rVBK], a
+    ld hl, StrShopHeader
+    ld de, _SCRN0 + (1 * 32) + 1
+    call Copy18M
     ld hl, StrShopItem0
     ld de, _SCRN0 + (5 * 32) + 2
     call Copy16M
@@ -537,15 +546,43 @@ ShopInit::
     ld hl, StrShopItem3
     ld de, _SCRN0 + (8 * 32) + 2
     call Copy16M
-
-    ; Bottom Status & Gil Box (20x6 at row 12)
-    ld hl, _SCRN0 + (12 * 32)
-    ld b, 20
-    ld c, 6
-    call DrawMenuBox
-
     ld hl, StrShopWelcome
     call DrawBottomLine1
+    jr .finishShopInit
+
+.initNesShop:
+    xor a
+    ldh [rVBK], a
+    call GetNesShopRecPtr ; HL = &NesShopTable[(wActiveShopId - 1) * 96]
+    push hl
+    ld de, _SCRN0 + (1 * 32) + 1
+    call Copy18M ; 18-byte NES shop header
+    pop hl
+    ld bc, 20 ; skip 18B hdr + 1B type + 1B cnt -> row 0
+    add hl, bc
+    ld de, _SCRN0 + (5 * 32) + 2
+    call Copy16M
+    ld de, _SCRN0 + (6 * 32) + 2
+    call Copy16M
+    ld de, _SCRN0 + (7 * 32) + 2
+    call Copy16M
+    ld de, _SCRN0 + (8 * 32) + 2
+    call Copy16M
+    ; Show Buy/Sell hint for shops, or Welcome for Inn/Sanctuary
+    call GetNesShopRecPtr
+    ld bc, 18
+    add hl, bc
+    ld a, [hl] ; shop_type (0..3=Shop, 4=Inn, 5=Sanctuary)
+    cp 4
+    jr nc, .innMsg
+    ld hl, StrShopBuyHint
+    call DrawBottomLine1
+    jr .finishShopInit
+.innMsg:
+    ld hl, StrShopInnWelcome
+    call DrawBottomLine1
+
+.finishShopInit:
     call DrawMenuFooterStats
     call UpdateShopCursorSprite
 
@@ -553,13 +590,57 @@ ShopInit::
     ldh [rLCDC], a
     ret
 
+; Returns HL = &NesShopTable[(wActiveShopId - 1) * 96]
+GetNesShopRecPtr:
+    ld a, [wActiveShopId]
+    dec a
+    ld l, a
+    ld h, 0
+    ; *96 = *64 + *32
+    add hl, hl ; *2
+    add hl, hl ; *4
+    add hl, hl ; *8
+    add hl, hl ; *16
+    add hl, hl ; *32
+    ld d, h
+    ld e, l
+    add hl, hl ; *64
+    add hl, de ; *96
+    ld de, NesShopTable
+    add hl, de
+    ret
+
 ShopUpdate::
     ld a, [wJoypadPressed]
     ld b, a
 
     and PADF_B
-    jr z, .sDown
+    jr z, .sSelect
     jp ExitShopToTown
+
+.sSelect:
+    ; SELECT toggles Buy / Sell mode in Weapon/Armor/Magic/Item shops (never Inn/Sanctuary!)
+    ld a, [wActiveShopId]
+    or a
+    jr z, .sDown
+    ld a, b
+    and PADF_SELECT
+    jr z, .sDown
+    call GetNesShopRecPtr
+    ld de, 18
+    add hl, de
+    ld a, [hl] ; shop_type
+    cp 4
+    jr nc, .sDown ; Inn/Sanctuary has no Sell mode!
+    ld a, [wShopMode]
+    xor 1
+    ld [wShopMode], a
+    or a
+    ld hl, StrShopBuyHint
+    jr z, .showMode
+    ld hl, StrShopSellHint
+.showMode:
+    jp DrawBottomLine1
 
 .sDown:
     ld a, b
@@ -586,14 +667,121 @@ ShopUpdate::
     and PADF_A | PADF_START
     ret z
 
+    ; Branch to authentic NES per-town shop handler if wActiveShopId >= 1!
+    ld a, [wActiveShopId]
+    or a
+    jp nz, .actNesShop
+
     ld a, [wShopCursor]
     cp 0
-    jr z, .buyInn
+    jp z, .buyInn
     cp 1
-    jr z, .buyPotion
+    jp z, .buyPotion
     cp 2
-    jr z, .buySword
+    jp z, .buySword
     jp ExitShopToTown
+
+.actNesShop:
+    call GetNesShopRecPtr
+    push hl
+    ld de, 18
+    add hl, de
+    ld a, [hl+] ; A = shop_type (0..5)
+    ld c, a     ; C = shop_type
+    ld b, [hl]  ; B = item_count (1 for Inn/Sanctuary, 4 for shops)
+    pop hl
+
+    ; If Inn/Sanctuary (type >= 4): row 0 = Rest/Revive, row 1+ = Leave
+    ld a, c
+    cp 4
+    jr c, .nesItemShopAct
+    ld a, [wShopCursor]
+    or a
+    jp nz, ExitShopToTown
+    ; Read 16-bit Inn/Sanctuary price from rec + 84
+    ld de, 84
+    add hl, de
+    ld e, [hl]
+    inc hl
+    ld d, [hl]
+    call TrySpendGil16
+    jp nc, .noGil
+    ; Full party HP/MP restore!
+    ld c, 4
+    ld hl, wParty
+.nesHealLp:
+    inc hl
+    ld a, [hl-]
+    ld [hl+], a
+    inc hl
+    inc hl
+    ld a, [hl-]
+    ld [hl+], a
+    ld de, 13
+    add hl, de
+    dec c
+    jr nz, .nesHealLp
+    call DrawMenuFooterStats
+    ld hl, StrShopRested
+    jp DrawBottomLine1
+
+.nesItemShopAct:
+    ; Read 16-bit price for row wShopCursor from rec + 84 + cursor*2
+    push bc
+    push hl
+    ld de, 84
+    add hl, de
+    ld a, [wShopCursor]
+    add a
+    add l
+    ld l, a
+    jr nc, .pNc
+    inc h
+.pNc:
+    ld e, [hl]
+    inc hl
+    ld d, [hl] ; DE = 16-bit Buy price
+    pop hl
+    pop bc
+
+    ; Check Sell mode (wShopMode == 1): sell at exact NES Sell price = Buy / 2!
+    ld a, [wShopMode]
+    or a
+    jr nz, .doNesSell
+
+    ; Buy mode: deduct 16-bit Buy price DE
+    call TrySpendGil16
+    jp nc, .noGil
+    ; Credit item/gear cleanly
+    ld a, c ; shop_type (0=Wpn, 1=Arm, 2=Mag, 3=Item)
+    cp 3
+    jr nz, .gotGear
+    ld hl, wItemPotions
+    inc [hl]
+    call DrawMenuFooterStats
+    ld hl, StrShopBought
+    jp DrawBottomLine1
+.gotGear:
+    ld a, [wOwnedGear]
+    or $02
+    ld [wOwnedGear], a
+    call DrawMenuFooterStats
+    ld hl, StrShopBought
+    jp DrawBottomLine1
+
+.doNesSell:
+    ; Half-price sell (DE >>= 1) -> add to 16-bit wGil!
+    srl d
+    rr e
+    ld a, [wGil]
+    add e
+    ld [wGil], a
+    ld a, [wGil + 1]
+    adc d
+    ld [wGil + 1], a
+    call DrawMenuFooterStats
+    ld hl, StrShopSold
+    jp DrawBottomLine1
 
 .buyInn:
     ld a, 15
@@ -642,6 +830,28 @@ ShopUpdate::
 .noGil:
     ld hl, StrShopNoGil
     jp DrawBottomLine1
+
+; TrySpendGil16 - DE = 16-bit cost. Returns Carry=1 if spent, Carry=0 if insufficient.
+TrySpendGil16:
+    ld a, [wGil + 1]
+    cp d
+    jr c, .fail16
+    jr nz, .doSub16
+    ld a, [wGil]
+    cp e
+    jr c, .fail16
+.doSub16:
+    ld a, [wGil]
+    sub e
+    ld [wGil], a
+    ld a, [wGil + 1]
+    sbc d
+    ld [wGil + 1], a
+    scf
+    ret
+.fail16:
+    and a
+    ret
 
 ; TrySpendGil - A = cost (0..255). Returns Carry=1 if spent, Carry=0 if insufficient.
 TrySpendGil:
@@ -886,6 +1096,7 @@ CHARMAP "!", TILE_EXCL
 CHARMAP "-", TILE_DASH
 CHARMAP ".", TILE_PERIOD
 CHARMAP ":", TILE_COLON
+CHARMAP "?", $55
 
 SETCHARMAP menu_m6
 
@@ -921,3 +1132,10 @@ StrShopRested:     db "Rested! Full HPMP!"
 StrShopGotPot:     db "Bought a Potion!  "
 StrShopGotSwd:     db "Bought BroadSwd!  "
 StrShopNoGil:      db "Not enough Gil!   "
+StrShopBuyHint:    db "BUY  A:Buy SL:Sell"
+StrShopSellHint:   db "SELL A:Sell SL:Buy"
+StrShopInnWelcome: db "Stay the night?   "
+StrShopBought:     db "Purchased item!   "
+StrShopSold:       db "Sold for half Gil!"
+
+INCLUDE "nes_shops.inc"
