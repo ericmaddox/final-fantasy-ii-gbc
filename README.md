@@ -1,5 +1,7 @@
 # Final Fantasy II (NES) — Game Boy Color Port (`v1.0.6`)
 
+> **Work in progress.** This project is still a work in progress and is not production ready.
+
 A native Game Boy Color (CGB-only) port of **Final Fantasy II (NES)** built in SM83 assembly with RGBDS, extracting graphics, maps, tables, dialogue, and music directly at build time from a user-supplied NES ROM. All vertical-slice milestones (**M0–M8c**) and 1:1 parity phases (**P1–P8**) are complete and verified across **19/19** automated PyBoy + mGBA test suites (`0` warnings, `0` dropped frames).
 
 ## Screenshots
