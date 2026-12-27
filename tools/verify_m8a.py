@@ -50,7 +50,8 @@ def main():
         pb.tick()
 
     # Title -> Overworld at (91, 118)
-    press(pb, "start", hold=4, wait=12)
+    for _ in range(5):
+        press(pb, "start", hold=4, wait=12)
     assert pb.memory[syms["wGameState"]] == 1
     assert pb.memory[syms["wVehicleMode"]] == 0
     pb.memory[syms["wDebugMode"]] = 1

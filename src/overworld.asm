@@ -574,7 +574,7 @@ OverworldUpdate::
     ld de, OwMetaProp0
     add hl, de
     bit 7, [hl]
-    jr z, .notEntrance
+    jp z, .notEntrance
     ; Entrance! Load destination Map ID from OwMetaProp1
     ld hl, OwMetaProp1
     add l
@@ -590,9 +590,33 @@ OverworldUpdate::
     or a
     jp nz, .doneFrame
     ld a, b
-    ; Support Towns 1..4 (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft) and Dungeons >= 5!
     cp 1
     jp c, .doneFrame
+
+    ; Release mode (wDebugMode == 0): enter authentic 1:1 P1 NES Interior via P5!
+    ld a, [wDebugMode]
+    or a
+    jr nz, .legacyEntrance
+    xor a
+    ld [wIntRetMap], a
+    ld [wIntForceDir], a
+    ld a, b
+    ld [wP5CmdArg0], a
+    ld a, 9 ; P5EnterFromOverworld
+    call P5DispatchCmd
+    ; For Altair (prop1=1), return to south gate (91, 116) just outside entrance
+    ld a, [wEnteredTown]
+    cp 1
+    jp nz, .doneFrame
+    ld a, 91
+    ld [wP5OwRetX], a
+    ld a, 116
+    ld [wP5OwRetY], a
+    jp .doneFrame
+
+.legacyEntrance:
+    ld a, b
+    ; Support Towns 1..4 (1=Altair, 2=Gatrea, 3=Paloom, 4=Poft) and Dungeons >= 5!
     cp 5
     jr nc, .goDungeon
     ld [wCurrentTownId], a
@@ -637,25 +661,30 @@ OverworldUpdate::
 .notEntrance:
     xor a
     ld [wEnteredTown], a
-    ; Random encounters on foot every 20 steps (cycles Leg Eater / Hornet / Goblin!)
+    ; Vehicles suppress random encounters (Airship/Chocobo/Ship/Canoe)
     ld a, [wVehicleMode]
     or a
     jp nz, .doneFrame
-    ld hl, wEncounterSteps
-    inc [hl]
-    ld a, [hl]
-    cp 20
-    jp c, .doneFrame
-    xor a
-    ld [hl], a
-    ld hl, wEncounterCount
-    ld a, [hl]
-    inc a
+    ; Authentic NES P5 256-byte RNG + 64-zone encounter check!
+    ld a, [wPlayerX]
+    ld [wP5CmdArg0], a
+    ld a, [wPlayerY]
+    ld [wP5CmdArg1], a
+    ld a, [hl] ; prop0 of current metatile
+    ld [wP5CmdArg2], a
+    ld a, 1 ; P5StepEncounterCheck
+    call P5DispatchCmd
+    ld a, [wP5CmdRes0]
+    or a
+    jp z, .doneFrame
+    ; Map P5 formation ID (0..4) into battle enemy type (0..2 for normal encounters)
+    ld a, [wP5CmdRes1]
+.mod3:
     cp 3
     jr c, .setEType
-    xor a
+    sub 3
+    jr .mod3
 .setEType:
-    ld [hl], a
     ld [wEnemyType], a
     ld a, STATE_OVERWORLD
     ld [wBattleReturnState], a

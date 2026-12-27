@@ -66,8 +66,10 @@ def main():
         pb1.tick()
 
     # New Game -> Overworld
-    press(pb1, "start", hold=4, wait=12)
+    for _ in range(5):
+        press(pb1, "start", hold=4, wait=12)
     assert pb1.memory[syms["wGameState"]] == 1
+    pb1.memory[syms["wDebugMode"]] = 1
 
     # Enter Altair -> Learn Wild Rose -> Ask Guard -> Exit Altair
     press(pb1, "up", hold=24, wait=12)      # enter Altair

@@ -188,19 +188,25 @@ MenuUpdate::
     ld a, [wJoypadPressed]
     ld b, a
 
-    ; B exits Menu back to Overworld or Town
+    ; B exits Menu back to Overworld, Town, or Interior
     and PADF_B
     jr z, .chkDown
     ld a, [wMenuReturnState]
     ld [wGameState], a
     cp STATE_TOWN
     jr z, .retTown
+    cp STATE_INTERIOR
+    jr z, .retInt
     ld a, 1
     ld [wOwNeedInit], a
     ret
 .retTown:
     ld a, 1
     ld [wTownNeedInit], a
+    ret
+.retInt:
+    ld a, 1
+    ld [wIntNeedInit], a
     ret
 
 .chkDown:
@@ -377,23 +383,34 @@ RefreshMenuPartyPanel:
     pop hl
     push hl
     ld a, c
+    ; Write up to 6-char custom name from wPartyNames[C * 8]
+    ld a, c
     add a
-    add c
-    ld hl, MenuPartyNames
+    add a
+    add a ; *8
+    ld hl, wPartyNames
     add l
     ld l, a
     jr nc, .nc1
     inc h
 .nc1:
+    ld b, 6
+.nmLp:
     ld a, [hl+]
+    or a
+    jr z, .nmPad
     ld [de], a
     inc de
-    ld a, [hl+]
+    dec b
+    jr nz, .nmLp
+    jr .nmDone
+.nmPad:
+    ld a, TILE_BLUE
     ld [de], a
     inc de
-    ld a, [hl+]
-    ld [de], a
-    inc de
+    dec b
+    jr nz, .nmPad
+.nmDone:
 
     ; HP/MaxHP on next row (row + 1)
     pop hl
@@ -672,10 +689,19 @@ TrySpendGil:
     ret
 
 ExitShopToTown:
+    ld a, [wShopReturnState]
+    cp STATE_INTERIOR
+    jr z, .retInt
     ld a, STATE_TOWN
     ld [wGameState], a
     ld a, 1
     ld [wTownNeedInit], a
+    ret
+.retInt:
+    ld a, STATE_INTERIOR
+    ld [wGameState], a
+    ld a, 1
+    ld [wIntNeedInit], a
     ret
 
 UpdateShopCursorSprite:

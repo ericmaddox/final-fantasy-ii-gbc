@@ -4,7 +4,19 @@ All notable releases of **Final Fantasy II (NES) — Game Boy Color Port** are d
 
 ---
 
-## `v1.0.6` — 2026-12-27
+## `v1.0.7` — 2026-12-27
+- **Live Playability Fixes (Joypad-Only Playtest Pass):**
+  - **Overworld & Entrance Wiring (`src/overworld.asm`):** Wired release-mode (`wDebugMode == 0`) overworld town/dungeon entrances directly into `P5EnterFromOverworld` (`STATE_INTERIOR`, 1:1 32×32 NES interiors) instead of the M3 16×16 mock town; verified foot connectivity across all 22 NES overworld entrances (`15,301` foot-walkable tiles from Altair connecting Altair → Gatrea → Paloom → Poft → Bafsk → Salamand → Fynn).
+  - **Building Entry, Exits & Shops (`src/interior.asm`, `src/menu.asm`):** Fixed three root interior bugs: (1) unblocked indoor doorway mat tile `$36` (`prop0 = $46`) which trapped players inside shops/inns; (2) persisted parent town return coordinates `(wIntRetMap, wIntRetX, wIntRetY)` with `DIR_DOWN` facing on building exit (`dest == $00` or parent town); (3) enabled 2-tile town perimeter exit (`$16`/`$40` & 32×32 edge) back to exact overworld coordinates for Gatrea, Paloom, Poft, and all outdoor towns; wired `A`-button Shop/Inn access inside all shop/inn/sanctuary rooms returning cleanly to `STATE_INTERIOR`, plus `B`-button Party Menu in interiors.
+  - **New Game → Naming Flow (`src/title.asm`, `src/menu.asm`, `src/battle.asm`):** Routed New Game through the 4-character P2 Naming Screen (`STATE_NAMING = 10`) before entering the Overworld, and wired custom names from `wPartyNames` directly into Party Menu and live Battle UI VRAM.
+  - **Authentic P5 Encounter Rate & Re-Entrant Bank Trampolines (`src/overworld.asm`, `src/main.asm`):** Replaced the hardcoded M4 20-step encounter stub with `P5StepEncounterCheck` (256-byte NES RNG + 64-zone `P5ZoneTable`, safe-tile & vehicle suppression) and converted `P4DispatchCmd` / `P5DispatchCmd` / `P7DispatchCmd` to stack-saved re-entrant bank trampolines (fixing nested cross-bank clobbering of `wSavedBank`).
+- **Pure Joypad-Only Playability Verifier (`tools/verify_play.py`):** Wired `test-play` into `make test-all` (**20/20 suites**), zero state injection, proven to fail on `v1.0.6` and pass on `v1.0.7` (custom names in Menu & Battle UI, all 7 Altair buildings + Gatrea/Paloom/Poft Inns, full foot walk Altair → Gatrea → Paloom → Poft, `132/1000` = `13.2%` starting-zone rate).
+- **ROM Hashes (`build/ff2gbc.gbc`):**
+  - CRC32: `E128C524`
+  - SHA-1: `bde24c98678caa78c7999503b6de7ce8fae78518`
+  - SHA-256: `ccbb6baee743c5033ce5793d5a011cf65ac4cc708cc642e58268e4b9b7e8f80b`
+
+## `v1.0.6` — 2026-12-27 (`b71318c`)
 - **Text Accuracy & Multi-Page Town Dialogue Fix:** Fixed 4 truncated town dialogues (`DlgMinwuInfo`, `DlgHildaAskWR`, `DlgGatreaInfo`, `DlgPaloomInfo`) caused by single-page 3-line truncation in `extract_assets.py` / `src/town.asm`; upgraded `src/town.asm` to full multi-page word-wrapped pagination with `...` continuation prompt, completed all 7 NES English v2.2b contractions (`$DE–$E4`) in `src/dialogue.asm` and `extract_assets.py`, and fixed a `PlaySFX` `HL`-clobber bug on page advance.
 - **Automated Text Verifier (`tools/verify_text.py`):** Wired `test-text` into `make test-all` (**19/19 suites**), verifying `190/190` strings (`10/10` multi-page town dialogues + live Altair Minwu 2-page walk, `9/9` P2 runtime DTE strings across Banks 6/10/13, and `171/171` menu/battle/dungeon/story/ending strings).
 - **ROM Hashes (`build/ff2gbc.gbc`):**

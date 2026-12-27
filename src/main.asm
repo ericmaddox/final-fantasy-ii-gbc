@@ -86,6 +86,11 @@ wIntCamX::         db ; 0..22 camera top-left metatile X
 wIntCamY::         db ; 0..23 camera top-left metatile Y
 wIntWFlags::       db ; Bank0[$B000 + map_id]
 wIntTFlags::       db ; Bank0[$B300 + map_id]
+wIntRetMap::       db ; saved parent town Map ID when entering a building door
+wIntRetX::         db ; saved parent town X outside door
+wIntRetY::         db ; saved parent town Y outside door
+wIntForceDir::     db ; non-zero = override facing dir on InteriorInit
+wShopReturnState:: db ; STATE_TOWN or STATE_INTERIOR
 
 ; P2 Dialogue, Keywords, Key Items & Party Naming State
 wNamingNeedInit::    db
@@ -1105,14 +1110,14 @@ P3DispatchCmd::
 
 ; Bank 0 Trampoline for P4 Battle Core Engine (Bank 22)
 P4DispatchCmd::
-    push af
+    ld c, a
     ld a, [wCurrentROMBank]
-    ld [wSavedBank], a
+    push af
     ld a, BANK(P4DispatchCmdImpl)
     call SwitchROMBank
-    pop af
+    ld a, c
     call P4DispatchCmdImpl
-    ld a, [wSavedBank]
+    pop af
     jp SwitchROMBank
 
 ; Bank 0 Trampoline for returning safely to Title Screen from any ROMX bank
@@ -1125,26 +1130,26 @@ ReturnToTitleScreen::
 
 ; Bank 0 Trampoline for P5 Overworld Systems (Bank 25)
 P5DispatchCmd::
-    push af
+    ld c, a
     ld a, [wCurrentROMBank]
-    ld [wSavedBank], a
+    push af
     ld a, BANK(P5DispatchCmdImpl)
     call SwitchROMBank
-    pop af
+    ld a, c
     call P5DispatchCmdImpl
-    ld a, [wSavedBank]
+    pop af
     jp SwitchROMBank
 
 ; Bank 0 Trampoline for P7 Story Event Engine (Bank 27)
 P7DispatchCmd::
-    push af
+    ld c, a
     ld a, [wCurrentROMBank]
-    ld [wSavedBank], a
+    push af
     ld a, BANK(P7DispatchCmdImpl)
     call SwitchROMBank
-    pop af
+    ld a, c
     call P7DispatchCmdImpl
-    ld a, [wSavedBank]
+    pop af
     jp SwitchROMBank
 
 ; ---------------------------------------------------------------------------
@@ -1212,6 +1217,8 @@ P2ExpandTestString::
     jp SwitchROMBank
 
 InitDefaultPartyNames:
+    ld a, 16
+    ld [wP5RngIdx], a
     xor a
     ld [wPartySlotIds + 0], a ; Firion
     inc a

@@ -47,9 +47,10 @@ def main():
         pyboy.tick()
 
     # Press Start on New Game -> enter Overworld
-    hold_button(pyboy, "start", 4)
-    for _ in range(10):
-        pyboy.tick()
+    for _ in range(5):
+        hold_button(pyboy, "start", 4)
+        for _ in range(12):
+            pyboy.tick()
 
     state = pyboy.memory[syms["wGameState"]]
     px = pyboy.memory[syms["wPlayerX"]]
@@ -90,7 +91,7 @@ def main():
     town = pyboy.memory[syms["wEnteredTown"]]
     assert (px, py) == (91, 115), f"Expected (91, 115), got ({px}, {py})"
     assert town == 1, f"Expected wEnteredTown == 1 (Altair), got {town}"
-    for _ in range(6):
+    for _ in range(25):
         pyboy.tick()
     pyboy.screen.image.save("build/m2_altair_gate.png")
     print(f"[PASS] Entered Altair at ({px}, {py}) (wEnteredTown={town}); captured build/m2_altair_gate.png")

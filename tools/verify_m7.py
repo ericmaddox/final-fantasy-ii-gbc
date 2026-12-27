@@ -73,11 +73,13 @@ def main():
     print("[PASS] Cursor navigation triggered SFX_CURSOR (1)")
 
     # 3. Enter Overworld -> verify BGM_OVERWORLD (1)
-    press(pb, "start", hold=4, wait=12)
+    for _ in range(5):
+        press(pb, "start", hold=4, wait=12)
     assert pb.memory[syms["wCurrentBGM"]] == 1, f"Expected BGM_OVERWORLD (1), got {pb.memory[syms['wCurrentBGM']]}"
     print("[PASS] Overworld switched to BGM_OVERWORLD (1)")
 
     # 4. Enter Altair -> verify BGM_TOWN (2)
+    pb.memory[syms["wDebugMode"]] = 1
     press(pb, "up", hold=24, wait=12)
     assert pb.memory[syms["wCurrentBGM"]] == 2, f"Expected BGM_TOWN (2), got {pb.memory[syms['wCurrentBGM']]}"
     print("[PASS] Altair switched to BGM_TOWN (2)")

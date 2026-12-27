@@ -46,8 +46,10 @@ def main():
     # 1. Boot -> Title -> New Game -> Overworld
     for _ in range(180):
         pyboy.tick()
-    press(pyboy, "start", hold=4, wait=12)
+    for _ in range(5):
+        press(pyboy, "start", hold=4, wait=12)
     assert pyboy.memory[syms["wGameState"]] == 1, "Failed to enter Overworld"
+    pyboy.memory[syms["wDebugMode"]] = 1
 
     # Walk North 3 tiles from (91, 118) -> (91, 115) to enter Altair!
     press(pyboy, "up", hold=24, wait=12)

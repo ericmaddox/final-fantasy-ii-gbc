@@ -105,9 +105,16 @@ def main():
 
     confirmed = pyboy.memory[syms["wTitleConfirmed"]]
     game_state = pyboy.memory[syms["wGameState"]]
-    assert confirmed == 1 and game_state == 1, f"Expected confirmed=1, state=1; got {confirmed}, {game_state}"
+    assert confirmed == 1 and game_state == 10, f"Expected confirmed=1, state=10 (STATE_NAMING); got {confirmed}, {game_state}"
+    for _ in range(4):
+        pyboy.button_press("start")
+        for _ in range(4): pyboy.tick()
+        pyboy.button_release("start")
+        for _ in range(12): pyboy.tick()
+    game_state = pyboy.memory[syms["wGameState"]]
+    assert game_state == 1, f"Expected state=1 (STATE_OVERWORLD) after naming; got {game_state}"
     pyboy.screen.image.save("build/m1_confirmed.png")
-    print("[PASS] Start confirms New Game (state=1); captured build/m1_confirmed.png")
+    print("[PASS] Start confirms New Game -> Naming (10) -> Overworld (1); captured build/m1_confirmed.png")
 
     pyboy.stop(save=False)
     print("\nALL M1 VERIFICATION CHECKS PASSED!")

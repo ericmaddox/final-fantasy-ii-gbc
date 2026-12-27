@@ -172,8 +172,10 @@ def main():
     pyboy.set_emulation_speed(0)
     for _ in range(180):
         pyboy.tick()
-    # Start New Game -> Overworld
-    tap(pyboy, "a", hold=4, wait=25)
+    # Start New Game -> Naming (4 chars) -> Overworld
+    tap(pyboy, "a", hold=4, wait=15)
+    for _ in range(4):
+        tap(pyboy, "start", hold=4, wait=15)
     assert pyboy.memory[syms["wGameState"]] == STATE_OVERWORLD, (
         f"Failed to enter Overworld, state={pyboy.memory[syms['wGameState']]}"
     )

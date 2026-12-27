@@ -47,7 +47,8 @@ def main():
         pb.tick()
 
     # Title -> Overworld (91, 118) -> Airship (3) -> Fly to (69, 89) south of Dungeon Map 9 (69, 88)
-    press(pb, "start", hold=4, wait=12)
+    for _ in range(5):
+        press(pb, "start", hold=4, wait=12)
     pb.memory[syms["wDebugMode"]] = 1
     for _ in range(3):
         press(pb, "a") # Airship

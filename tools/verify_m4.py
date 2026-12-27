@@ -51,7 +51,8 @@ def main():
     # Boot -> Title -> New Game -> Overworld
     for _ in range(180):
         pyboy.tick()
-    press(pyboy, "start", hold=4, wait=12)
+    for _ in range(5):
+        press(pyboy, "start", hold=4, wait=12)
     assert pyboy.memory[syms["wGameState"]] == 1, "Failed to enter Overworld"
 
     # Trigger battle via Select on Overworld

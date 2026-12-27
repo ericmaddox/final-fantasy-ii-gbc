@@ -370,6 +370,8 @@ TryInteractNPC:
     ld a, b
     cp 5
     ret nz
+    ld a, STATE_TOWN
+    ld [wShopReturnState], a
     ld a, STATE_SHOP
     ld [wGameState], a
     ld a, 1

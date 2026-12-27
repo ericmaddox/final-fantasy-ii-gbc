@@ -86,8 +86,19 @@ InteriorInit::
     call ExpandSuperMetatiles32x32
     call TagSpecialTiles32x32
 
-    ; Reset movement & window state
+    ; Reset movement & window state (respect wIntForceDir when exiting a building)
+    ld a, [wIntForceDir]
+    or a
+    jr nz, .useForceDir
     ld a, DIR_UP
+    jr .setInitDir
+.useForceDir:
+    dec a ; wIntForceDir stores (dir + 1) so DIR_DOWN (0) is encoded as 1!
+    ld b, a
+    xor a
+    ld [wIntForceDir], a
+    ld a, b
+.setInitDir:
     ld [wPlayerDir], a
     xor a
     ld [wStepTimer], a
@@ -1043,7 +1054,19 @@ InteriorUpdate::
     ret
 
 .checkInput:
-    ; Check A button to talk to facing NPC
+    ; Check B button to open Party Menu
+    ld a, [wJoypadPressed]
+    bit 1, a
+    jr z, .chkA
+    ld a, STATE_INTERIOR
+    ld [wMenuReturnState], a
+    ld a, STATE_MENU
+    ld [wGameState], a
+    ld a, 1
+    ld [wMenuNeedInit], a
+    ret
+.chkA:
+    ; Check A button to talk to facing NPC or interact with Shop/Inn counter
     ld a, [wJoypadPressed]
     bit 0, a
     jr z, .chkDpad
@@ -1051,6 +1074,10 @@ InteriorUpdate::
     ld a, [wP2DlgMode]
     or a
     ret nz
+    call TryInteractInteriorShop
+    ld a, [wGameState]
+    cp STATE_SHOP
+    ret z
 .chkDpad:
     ld a, [wJoypadHeld]
     bit 6, a ; Up
@@ -1092,14 +1119,28 @@ InteriorUpdate::
     ld a, [wIntX]
     add b
     cp 32
-    jp nc, UpdateInteriorSprite ; out of bounds -> blocked
+    jr nc, .chkEdgeExit ; out of bounds -> exit outdoor town to Overworld!
     ld d, a
 
     ld a, [wIntY]
     add c
     cp 32
-    jp nc, UpdateInteriorSprite ; out of bounds -> blocked
+    jr nc, .chkEdgeExit ; out of bounds -> exit outdoor town to Overworld!
     ld e, a
+    jr .readTargetTile
+
+.chkEdgeExit:
+    ; Outdoor town maps (tflags bit 0 == 0) entered from Overworld exit at 32x32 map edge!
+    ld a, [wIntTFlags]
+    bit 0, a
+    jp nz, UpdateInteriorSprite
+    ld a, [wP5OwRetX]
+    or a
+    jp z, UpdateInteriorSprite
+    ld e, 0
+    jp .doExitToOverworld
+
+.readTargetTile:
 
     ; Look up target metatile in WRAM2 $D000 + E*32 + D
     push bc
@@ -1133,16 +1174,45 @@ InteriorUpdate::
     ; Case 1: prop0 == $C0 -> Exit to Overworld at (OwExitX[prop1], OwExitY[prop1])!
     ld a, d
     cp $C0
-    jr z, .doExitToOverworld
+    jp z, .doExitToOverworld
 
     ; Case 2: (prop0 & $A0) != 0 -> Door ($21/$31) or Stair ($81) Warp to map prop1!
     and $A0
-    jr nz, .doInteriorWarp
+    jp nz, .doInteriorWarp
 
-    ; Case 3: (prop0 & $41) != 0 -> Solid Wall/Tree/Building ($01), Chest ($11), or Water ($40/$46)
-    ld a, d
-    and $41
+    ; Case 3: Solid Wall/Tree/Building ($01), Chest ($11), or Water/Border ($40)
+    ; Note: tile $36 has prop0=$46 (indoor doorway exit mat) and MUST remain walkable!
+    bit 0, d
     jp nz, UpdateInteriorSprite ; BLOCKED!
+    ld a, d
+    cp $40
+    jr nz, .notWater40
+    ; On outdoor town maps entered from Overworld (wP5OwRetX != 0), tile $16 ($40)
+    ; along the 2-tile outer perimeter (x<2, x>=30, y<2, y>=30) is the NES town exit!
+    ld a, [wIntTFlags]
+    bit 0, a
+    jp nz, UpdateInteriorSprite
+    ld a, [wP5OwRetX]
+    or a
+    jp z, UpdateInteriorSprite
+    ; Check if target (wIntX+B, wIntY+C) is on the 2-tile perimeter
+    ld a, [wIntX]
+    add b
+    cp 2
+    jr c, .perimeterExit
+    cp 30
+    jr nc, .perimeterExit
+    ld a, [wIntY]
+    add c
+    cp 2
+    jr c, .perimeterExit
+    cp 30
+    jr nc, .perimeterExit
+    jp UpdateInteriorSprite ; interior water/moat -> BLOCKED!
+.perimeterExit:
+    ld e, 0
+    jp .doExitToOverworld
+.notWater40:
 
     ; Case 3b: Check if an NPC occupies target (wIntX+B, wIntY+C)
     push bc
@@ -1166,6 +1236,17 @@ InteriorUpdate::
     ret
 
 .doExitToOverworld:
+    ; If entered from Overworld via P5, return to exact saved (wP5OwRetX, wP5OwRetY)!
+    ld a, [wP5OwRetX]
+    or a
+    jr z, .useOwExitTbl
+    ld [wReturnX], a
+    ld a, [wP5OwRetY]
+    ld [wReturnY], a
+    xor a
+    ld [wP5OwRetX], a
+    jr .finishOwExit
+.useOwExitTbl:
     ; Look up authentic NES Overworld exit coordinates from Bank 0 $B4C0/$B4E0
     ld a, e
     and $1F
@@ -1179,6 +1260,7 @@ InteriorUpdate::
     add hl, bc
     ld a, [hl]
     ld [wReturnY], a
+.finishOwExit:
     ld a, SFX_CONFIRM
     call PlaySFX
     ld a, 1
@@ -1189,6 +1271,46 @@ InteriorUpdate::
 
 .doInteriorWarp:
     ; Destination Map ID = E (prop1)
+    ; If dest == $00 (building exit) or dest == wIntRetMap (e.g. Rebel HQ -> Altair),
+    ; return to exact saved parent town tile facing South (DIR_DOWN)!
+    ld a, [wIntRetMap]
+    or a
+    jr z, .normalWarp
+    ld a, e
+    or a
+    jr z, .returnToParentTown
+    ld a, [wIntRetMap]
+    cp e
+    jr nz, .normalWarp
+.returnToParentTown:
+    ld a, [wIntRetMap]
+    ld [wIntMapId], a
+    ld a, [wIntRetX]
+    ld [wIntX], a
+    ld a, [wIntRetY]
+    ld [wIntY], a
+    xor a
+    ld [wIntRetMap], a
+    ld a, DIR_DOWN + 1
+    ld [wIntForceDir], a
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    ld a, 1
+    ld [wIntNeedInit], a
+    ret
+
+.normalWarp:
+    ; Save parent town return position when entering a building from an outdoor town (tflags bit0==0)
+    ld a, [wIntTFlags]
+    bit 0, a
+    jr nz, .doSetDest
+    ld a, [wIntMapId]
+    ld [wIntRetMap], a
+    ld a, [wIntX]
+    ld [wIntRetX], a
+    ld a, [wIntY]
+    ld [wIntRetY], a
+.doSetDest:
     ; Destination Spawn X = IntMapB0[dest] & $1F, Spawn Y = IntMapB1[dest]
     ld a, e
     ld [wIntMapId], a
@@ -1557,6 +1679,29 @@ TryInteractInteriorNPC:
     call FindNPCAtDE
     ret c
     jp P2DialogueOpen
+
+; TryInteractInteriorShop - opens STATE_SHOP when pressing A inside any Shop/Inn/Sanctuary room
+InteriorShopMapIds:
+    db $0F, $10, $11, $12, $13, $14, $15, $16, $18, $27, $2B, $2C, $FF
+
+TryInteractInteriorShop:
+    ld a, [wIntMapId]
+    ld b, a
+    ld hl, InteriorShopMapIds
+.lp:
+    ld a, [hl+]
+    cp $FF
+    ret z
+    cp b
+    jr nz, .lp
+    ld a, STATE_INTERIOR
+    ld [wShopReturnState], a
+    ld a, STATE_SHOP
+    ld [wGameState], a
+    ld a, 1
+    ld [wShopNeedInit], a
+    ld a, SFX_CONFIRM
+    jp PlaySFX
 
 ; DrawInteriorNPCs - renders visible NPCs on wIntMapId into OAM slots 4..15
 DrawInteriorNPCs:

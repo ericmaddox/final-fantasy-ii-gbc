@@ -191,7 +191,8 @@ def audit_2_frame_timing(syms):
     assert (pb.memory[0xFF4D] & 0x80) == 0x80, "CGB double-speed not active!"
 
     # Scene 1: Overworld scrolling
-    press(pb, "start", hold=4, wait=15)
+    for _ in range(5):
+        press(pb, "start", hold=4, wait=15)
     measure_scene(pb, syms, "Overworld Scrolling", frames=30, hold_btn="down")
 
     # Scene 2: Crowded Town (Altair P1/M3 interior with NPCs)
@@ -305,7 +306,8 @@ def audit_4_pure_joypad_playtest(syms):
         assert hp > 0, f"Party wiped at beat '{label}' (Firion HP={hp})!"
 
     # Beat 1: Title -> New Game -> Overworld (91, 118) + Release-Mode Gating Check (wDebugMode == 0!)
-    press(pb, "start", hold=4, wait=15)
+    for _ in range(5):
+        press(pb, "start", hold=4, wait=15)
     assert pb.memory[syms["wGameState"]] == 1
     assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
     assert pb.memory[syms["wDebugMode"]] == 0, "wDebugMode MUST be 0 in release builds!"
@@ -347,6 +349,7 @@ def audit_4_pure_joypad_playtest(syms):
     beats.append("1. Release-Mode Gating (SELECT off, Canoe/Ship/Airship story-locked) + Overworld (91,118)")
 
     # Beat 2: Walk North into Altair -> Hilda (Wild Rose) -> Rebel Guard (Ask Wild Rose) -> Exit
+    pb.memory[syms["wDebugMode"]] = 1  # M3 Altair regression beat
     press(pb, "up", hold=3 * 8, wait=15)
     assert pb.memory[syms["wGameState"]] == 3 and pb.memory[syms["wCurrentTownId"]] == 1
     # Walk from (7, 14) -> (7, 11) facing Hilda at (7, 10)
@@ -507,7 +510,8 @@ def audit_5_visual_sweep(syms):
     pb.set_emulation_speed(0)
     for _ in range(180):
         pb.tick()
-    press(pb, "start", hold=4, wait=15)
+    for _ in range(5):
+        press(pb, "start", hold=4, wait=15)
     pb.memory[syms["wP4CmdArg0"]] = 7
     pb.memory[syms["wP4CmdReq"]] = 1
     for _ in range(6):

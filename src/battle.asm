@@ -865,25 +865,34 @@ RefreshPartyHPDisplay:
 .lp:
     push bc
     push de
-    ; Write 3-char name from PartyShortNames[C*3]
+    ; Write 3-char custom name prefix from wPartyNames[C * 8]
     ld a, c
     add a
-    add c ; *3
-    ld hl, PartyShortNames
+    add a
+    add a ; *8
+    ld hl, wPartyNames
     add l
     ld l, a
     jr nc, .ncN
     inc h
 .ncN:
+    ld b, 3
+.bnLp:
     ld a, [hl+]
+    or a
+    jr z, .bnPad
     ld [de], a
     inc de
-    ld a, [hl+]
+    dec b
+    jr nz, .bnLp
+    jr .bnDone
+.bnPad:
+    ld a, TILE_BLUE
     ld [de], a
     inc de
-    ld a, [hl+]
-    ld [de], a
-    inc de
+    dec b
+    jr nz, .bnPad
+.bnDone:
     ld a, TILE_BLUE
     ld [de], a
     inc de

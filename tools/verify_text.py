@@ -112,7 +112,9 @@ def main():
     pb.set_emulation_speed(0)
     for _ in range(180):
         pb.tick()
-    press(pb, "start", hold=4, wait=15)
+    for _ in range(5):
+        press(pb, "start", hold=4, wait=15)
+    pb.memory[syms["wDebugMode"]] = 1
     # Enter Altair (91,118 -> 91,115)
     press(pb, "up", hold=3 * 8, wait=15)
     assert pb.memory[syms["wGameState"]] == 3

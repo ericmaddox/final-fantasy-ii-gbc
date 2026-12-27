@@ -199,16 +199,20 @@ TitleScreenUpdate::
 
     ; Confirm selection!
     ld a, [wTitleCursor]
-    inc a ; 1 = New Game (STATE_OVERWORLD), 2 = Continue (STATE_CONTINUE)
-    ld [wTitleConfirmed], a
-    ld [wGameState], a
-    cp STATE_OVERWORLD
+    or a
     jr nz, .contSelect
+    ; New Game -> route through authentic 4-character P2 Naming Screen!
     ld a, 1
-    ld [wOwNeedInit], a
+    ld [wTitleConfirmed], a
+    ld [wNamingNeedInit], a
+    ld a, STATE_NAMING
+    ld [wGameState], a
     ret
 
 .contSelect:
+    ld a, 2
+    ld [wTitleConfirmed], a
+    ld [wGameState], a
     ; Attempt to load battery SRAM save!
     call LoadGameFromSRAM
     or a
