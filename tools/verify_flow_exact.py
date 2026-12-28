@@ -49,7 +49,7 @@ def main() -> int:
 
     # 1. Per-map NES music verification:
     #    Towns ($05 Altair, $06 Gatrea -> NES music $51) -> BGM_TOWN (2)
-    #    Rebel HQ ($5E -> NES music $11 / Rebel Army)    -> BGM_REBEL_ARMY (11)
+    #    Rebel HQ ($5E)                                  -> BGM_CASTLE (10, Track 7)
     #    Caves ($2F Semitt Falls)                        -> BGM_CAVE (11, Track 14)
     music_checks = [
         ("Altair Town ($05)", 0x05, 11, 17, 2),      # BGM_TOWN
