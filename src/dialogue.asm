@@ -991,19 +991,32 @@ RenderActionMenu:
 
 RenderAskList:
     call DrawBlueWindowFrame
+    ; 4-row sliding scroll window: if cursor >= 4, first visible = cursor - 3
+    ld a, [wP2DlgCursor]
+    cp 4
+    jr c, .noScroll
+    sub 3
+    jr .setScroll
+.noScroll:
+    xor a
+.setScroll:
+    ld [wP2TmpRow], a
     xor a
     ld [wP2TmpIdx], a
 .lp:
     ld a, [wP2TmpIdx]
-    ld b, a
-    ld a, [wP2ListCount]
-    cp b
-    ret z
-    ld a, b
     cp 4
     ret nc
+    ld b, a             ; b = visible row (0..3)
+    ld a, [wP2TmpRow]
+    add b
+    ld c, a             ; c = entry index (scroll + row)
+    ld a, [wP2ListCount]
+    cp c
+    ret c
+    ret z
 
-    ; Compute row addr = _SCRN1 + (row+1)*32 + 3
+    ; Compute row addr = _SCRN1 + (visible_row+1)*32 + 3
     ld a, b
     inc a
     ld l, a
@@ -1018,21 +1031,22 @@ RenderAskList:
     ld d, h
     ld e, l
 
-    ; Cursor check
+    ; Cursor check against entry index c
     ld a, [wP2DlgCursor]
-    cp b
+    cp c
     jr nz, .noCur
     dec de
     dec de
+    call WaitVRAMReady
     ld a, $52
     ld [de], a
     inc de
     inc de
 .noCur:
-    ; Look up keyword label string
+    ; Look up keyword label string via wP2ListIds[c]
     ld hl, wP2ListIds
     ld a, l
-    add b
+    add c
     ld l, a
     jr nc, .lNc
     inc h
@@ -1057,17 +1071,30 @@ RenderAskList:
 
 RenderItemList:
     call DrawBlueWindowFrame
+    ; 4-row sliding scroll window: if cursor >= 4, first visible = cursor - 3
+    ld a, [wP2DlgCursor]
+    cp 4
+    jr c, .noScroll
+    sub 3
+    jr .setScroll
+.noScroll:
+    xor a
+.setScroll:
+    ld [wP2TmpRow], a
     xor a
     ld [wP2TmpIdx], a
 .lp:
     ld a, [wP2TmpIdx]
-    ld b, a
-    ld a, [wP2ListCount]
-    cp b
-    ret z
-    ld a, b
     cp 4
     ret nc
+    ld b, a             ; b = visible row (0..3)
+    ld a, [wP2TmpRow]
+    add b
+    ld c, a             ; c = entry index (scroll + row)
+    ld a, [wP2ListCount]
+    cp c
+    ret c
+    ret z
 
     ld a, b
     inc a
@@ -1084,10 +1111,11 @@ RenderItemList:
     ld e, l
 
     ld a, [wP2DlgCursor]
-    cp b
+    cp c
     jr nz, .noCur
     dec de
     dec de
+    call WaitVRAMReady
     ld a, $52
     ld [de], a
     inc de
@@ -1095,7 +1123,7 @@ RenderItemList:
 .noCur:
     ld hl, wP2ListIds
     ld a, l
-    add b
+    add c
     ld l, a
     jr nc, .lNc
     inc h
@@ -1282,7 +1310,7 @@ KwLbl8: db "Dragoon", 0
 KwLbl9: db "Wyvern", 0
 KwLbl10: db "Cyclone", 0
 KwLbl11: db "Jade", 0
-KwLblRsv: db "(Unused)", 0
+KwLblRsv: db "Unused", 0
 
 KeyItemLabelPtrs:
     dw KiLbl0, KiLbl1, KiLbl2, KiLbl3, KiLbl4, KiLbl5, KiLbl6, KiLbl7
@@ -1296,7 +1324,7 @@ KiLbl5: db "Goddess Bell", 0
 KiLbl6: db "Egil's Torch", 0
 KiLbl7: db "Sunfire", 0
 ; wKeyItemsHi bits 8..15 are not yet defined in src/constants.inc (note P7_KEY_LO/HI differs in bit order)
-KiLblRsv: db "(Unused)", 0
+KiLblRsv: db "Unused", 0
 
 ; Verbatim NES Bank 15 DTE tables, Bank 10 tokens, and Banks 6/10/13 compressed dialogue!
 NesDte1::           INCBIN "nes_dte1.bin"

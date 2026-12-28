@@ -376,8 +376,53 @@ def main():
     assert "Ace:He gave us this Ring" in expanded_with_custom, f"Custom name not substituted: {repr(expanded_with_custom[:100])}"
     print(f"  [PASS] 4-Character Naming Screen: stored {got_names} & verified dynamic $10 $02 substitution ('Ace')")
 
+    # ------------------------------------------------------------------
+    # 6. 16-bit Ask/Item List Scrolling (>4 visible rows) Verification
+    # ------------------------------------------------------------------
+    def read_scrn1_row(row):
+        base = 0x9C00 + (row + 1) * 32
+        cursor = pyboy.memory[base + 1]
+        text = "".join(TILE_TO_CHAR.get(pyboy.memory[base + 3 + i], "") for i in range(16)).strip()
+        return cursor, text
+
+    load_interior(pyboy, syms, 0x05, 11, 17)
+    walk_steps(pyboy, "up", 1)  # Facing Townsperson (11,16)
+    pyboy.memory[syms["wLearnedKeywords"]] = 0xFF
+    pyboy.memory[syms["wLearnedKeywordsHi"]] = 0x03  # 10 keywords (0..9, bit 9 = Wyvern)
+    pyboy.memory[syms["wKeyItemsLo"]] = 0x3F         # 6 key items (0..5, bit 5 = Goddess Bell)
+    pyboy.memory[syms["wKeyItemsHi"]] = 0x00
+
+    # Open Ask list and scroll down to index 9 ('Wyvern')
+    tap(pyboy, "a")     # Menu
+    tap(pyboy, "down")  # Ask
+    tap(pyboy, "a")     # Open Ask list
+    assert pyboy.memory[syms["wP2DlgMode"]] == 2
+    assert pyboy.memory[syms["wP2ListCount"]] == 10
+    for _ in range(9):
+        tap(pyboy, "down")
+    assert pyboy.memory[syms["wP2DlgCursor"]] == 9
+    cur3, row3 = read_scrn1_row(3)
+    assert cur3 == 0x52, f"Expected cursor on visible row 3, got ${cur3:02X}"
+    assert row3.startswith("Wyvern"), f"Expected scrolled row 3 'Wyvern', got {repr(row3)}"
+    tap(pyboy, "b")  # Back to Talk/Ask/Item/Leave menu (cursor resets to 0 = Talk)
+
+    # Open Item list and scroll down to index 5 ('Goddess Bell')
+    tap(pyboy, "down")  # Ask
+    tap(pyboy, "down")  # Item
+    tap(pyboy, "a")     # Open Item list
+    assert pyboy.memory[syms["wP2DlgMode"]] == 3
+    assert pyboy.memory[syms["wP2ListCount"]] == 6
+    for _ in range(5):
+        tap(pyboy, "down")
+    assert pyboy.memory[syms["wP2DlgCursor"]] == 5
+    cur3, row3 = read_scrn1_row(3)
+    assert cur3 == 0x52, f"Expected cursor on visible row 3, got ${cur3:02X}"
+    assert row3.startswith("Goddess Bell"), f"Expected scrolled row 3 'Goddess Bell', got {repr(row3)}"
+    tap(pyboy, "b")  # Close Item list
+    print("  [PASS] 16-bit Ask/Item scrolling: >4 entries scroll cleanly (Wyvern #9 & Goddess Bell #5 visible)")
+
     pyboy.stop()
-    print("P2 VERIFICATION PASS: Runtime DTE (3 NES banks), Altair opening flow, refusals, pagination & 4-char naming verified!")
+    print("P2 VERIFICATION PASS: Runtime DTE (3 NES banks), Altair opening flow, refusals, pagination, 4-char naming & list scrolling verified!")
 
 
 if __name__ == "__main__":
