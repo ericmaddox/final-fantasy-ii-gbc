@@ -47,6 +47,7 @@ def main():
 
     for _ in range(180):
         pb.tick()
+    pb.memory[syms["wDebugMode"]] = 1
 
     # 1. Verify APU master power, CH1+CH2+CH3 active (NR52 bits 7,2,1,0), and stereo routing (NR51=$FF)
     nr52 = pb.memory[0xFF26]

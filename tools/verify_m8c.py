@@ -46,6 +46,7 @@ def main():
 
     for _ in range(180):
         pb.tick()
+    pb.memory[syms["wDebugMode"]] = 1
 
     # Title -> Overworld (91, 118) -> Airship -> Fly to (107, 44) south of Pandaemonium (107, 43)
     for _ in range(5):

@@ -45,6 +45,7 @@ def main():
     # Boot past bootrom to Title Screen
     for _ in range(180):
         pyboy.tick()
+    pyboy.memory[syms["wDebugMode"]] = 1
 
     # Press Start on New Game -> enter Overworld
     for _ in range(5):

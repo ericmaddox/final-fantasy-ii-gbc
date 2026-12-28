@@ -49,11 +49,34 @@ def tap(pb, btn, hold=2, wait=8):
 
 def boot_to_overworld(pb, syms):
     tick(pb, 180)
-    tap(pb, "start", 2, 40)
-    # Confirm 4 default names on Naming screen
+    tap(pb, "start", 3, 40)
+    # Confirm 4 default names on Naming screen with START only
     for _ in range(4):
-        tap(pb, "start", 2, 10)
-        tap(pb, "a", 2, 20)
+        tap(pb, "start", 3, 20)
+    # Pass 4 Black Knights intro (14) -> Rebel HQ ($5E) -> Altair ($05) -> Overworld (1)
+    assert pb.memory[syms["wGameState"]] == 14
+    tap(pb, "a", 3, 25)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntMapId"]] == 0x05:
+            break
+    pb.button_release("down")
+    tick(pb, 15)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntY"]] >= 19:
+            break
+    pb.button_release("down")
+    tick(pb, 8)
+    pb.button_press("left")
+    for _ in range(200):
+        pb.tick()
+        if pb.memory[syms["wGameState"]] == 1:
+            break
+    pb.button_release("left")
+    tick(pb, 15)
     assert pb.memory[syms["wGameState"]] == 1, f"Expected overworld (1), got {pb.memory[syms['wGameState']]}"
 
 
@@ -284,7 +307,7 @@ def verify_save_fixtures(syms):
         tap(pb, "down", 4, 10)
         tap(pb, "start", 4, 35)
         assert pb.memory[syms["wGameState"]] == 1, f"SRAM fixture {label} failed to load into overworld"
-        tap(pb, "b", 4, 20)
+        tap(pb, "start", 4, 20)
         assert pb.memory[syms["wGameState"]] == 5, f"SRAM fixture {label} failed to open Party Menu"
         assert pb.memory[syms["wParty"] + 1] > 0, f"SRAM fixture {label} corrupted party stats"
         pb.stop(save=False)

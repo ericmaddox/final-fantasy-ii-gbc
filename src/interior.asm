@@ -57,6 +57,18 @@ InteriorInit::
     ldh [rLCDC], a
 
     ; Look up per-map Bank 0 tables ($B000, $B200, $B300)
+    ; Ensure Altair ($05) always has a valid Overworld return coordinate (91, 118)
+    ld a, [wIntMapId]
+    cp $05
+    jr nz, .notAltairInit
+    ld a, [wP5OwRetX]
+    or a
+    jr nz, .notAltairInit
+    ld a, 91
+    ld [wP5OwRetX], a
+    ld a, 118
+    ld [wP5OwRetY], a
+.notAltairInit:
     ld a, [wIntMapId]
     ld c, a
     ld b, 0
@@ -1036,10 +1048,20 @@ InteriorUpdate::
     ret
 
 .checkInput:
-    ; Check B button to open Party Menu
+    ; Release mode: START opens Party Menu (B closes menus only; A NEVER opens menu!)
+    ; Debug mode: B also opens Party Menu for legacy tests
+    ld a, [wDebugMode]
+    or a
+    jr nz, .dbgMenuBtn
+    ld a, [wJoypadPressed]
+    and PADF_START
+    jr z, .chkA
+    jr .openIntMenu
+.dbgMenuBtn:
     ld a, [wJoypadPressed]
     bit 1, a
     jr z, .chkA
+.openIntMenu:
     ld a, STATE_INTERIOR
     ld [wMenuReturnState], a
     ld a, STATE_MENU
@@ -1676,6 +1698,18 @@ InteriorNPCTable:
 ; Returns Carry CLEAR and A = npc_id if found; Carry SET if not found.
 FindNPCAtDE:
     ld hl, InteriorNPCTable
+    ; Ensure Altair ($05) always has a valid Overworld return coordinate (91, 118)
+    ld a, [wIntMapId]
+    cp $05
+    jr nz, .notAltairInit
+    ld a, [wP5OwRetX]
+    or a
+    jr nz, .notAltairInit
+    ld a, 91
+    ld [wP5OwRetX], a
+    ld a, 118
+    ld [wP5OwRetY], a
+.notAltairInit:
     ld a, [wIntMapId]
     ld c, a
 .lp:

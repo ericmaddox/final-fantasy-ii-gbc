@@ -139,8 +139,8 @@ def gate_4_save_migration(syms):
         )
         pos = (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]])
         assert pos == (89, 118), f"[FAIL Gate 4] Expected v1.0.7 saved pos (89,118), got {pos}"
-        # Open Party Menu (B) to verify party & inventory are intact after migration
-        press(pb, "b", hold=4, wait=15)
+        # Open Party Menu (START) to verify party & inventory are intact after migration
+        press(pb, "start", hold=4, wait=15)
         assert pb.memory[syms["wGameState"]] == 5
         party = syms["wParty"]
         hp0 = pb.memory[party + 0]
@@ -184,6 +184,30 @@ def gate_1_2_5_7_differential_and_branches(syms):
     for _ in range(4):
         press(pb, "start", hold=4, wait=15)
     wait_lcd_on(pb, 30)
+    # Pass 4 Black Knights intro (14) -> Rebel HQ -> Altair -> Overworld (1)
+    assert pb.memory[syms["wGameState"]] == 14
+    press(pb, "a", hold=4, wait=25)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntMapId"]] == 0x05:
+            break
+    pb.button_release("down")
+    for _ in range(15): pb.tick()
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntY"]] >= 19:
+            break
+    pb.button_release("down")
+    for _ in range(8): pb.tick()
+    pb.button_press("left")
+    for _ in range(200):
+        pb.tick()
+        if pb.memory[syms["wGameState"]] == 1:
+            break
+    pb.button_release("left")
+    wait_lcd_on(pb, 30)
 
     # Checkpoint 3: Overworld structural equivalence + Performance check
     assert pb.memory[syms["wGameState"]] == 1
@@ -197,8 +221,8 @@ def gate_1_2_5_7_differential_and_branches(syms):
             max_ly = lines
     assert max_ly <= 30, f"[FAIL Gate 5] Overworld frame budget exceeded: {max_ly}/154 lines"
 
-    # Checkpoint 4: Party Menu structural equivalence (no stray 'F ' prefix)
-    press(pb, "b", hold=4, wait=15)
+    # Checkpoint 4: Party Menu structural equivalence (no stray 'F ' prefix, START opens, B closes)
+    press(pb, "start", hold=4, wait=15)
     check_structural_equivalence(pb, syms, "party_menu", "CP4 Party Menu")
     press(pb, "b", hold=4, wait=15)
 

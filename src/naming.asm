@@ -545,6 +545,8 @@ NamingUpdate::
 .confirmChar:
     ld a, SFX_CONFIRM
     call PlaySFX
+    xor a
+    ld [wJoypadPressed], a ; Prevent A/START edge from leaking into next character
     ld a, [wNmCharIdx]
     inc a
     cp 4
@@ -555,7 +557,20 @@ NamingUpdate::
     jp UpdateNamingCursorOAM
 
 .allDone:
-    ; All 4 characters named! Return to Overworld cleanly
+    ; Release mode (wDebugMode == 0): authentic NES FF2 opening -> 4 Black Knights battle!
+    ld a, [wDebugMode]
+    or a
+    jr nz, .debugOw
+    ld a, 1 ; EV_INTRO_BK (4 Black Knights unwinnable battle)
+    call P7DispatchCmd
+    ld a, SCENE_BK_INTRO
+    ld [wP7SceneId], a
+    ld a, 1
+    ld [wP7SceneNeedInit], a
+    ld a, STATE_P7_SCENE
+    ld [wGameState], a
+    ret
+.debugOw:
     ld a, 1
     ld [wOwNeedInit], a
     ld a, STATE_OVERWORLD

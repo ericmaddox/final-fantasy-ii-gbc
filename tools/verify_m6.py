@@ -49,6 +49,7 @@ def main():
     pb.set_emulation_speed(0)
     for _ in range(180):
         pb.tick()
+    pb.memory[syms["wDebugMode"]] = 1
 
     # New Game -> Overworld -> Win 1 Leg Eater battle
     for _ in range(5):

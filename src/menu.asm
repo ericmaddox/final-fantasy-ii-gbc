@@ -350,6 +350,20 @@ RefreshMenuPartyPanel:
 .lp:
     push bc
     push de
+    ; Skip empty slot (e.g., Leon absent at game start: wPartySlotIds[c] == $FF)
+    ld hl, wPartySlotIds
+    ld a, c
+    add l
+    ld l, a
+    jr nc, .ncSlot
+    inc h
+.ncSlot:
+    ld a, [hl]
+    cp $FF
+    jr nz, .slotPresent
+    pop de
+    jr .nextChar
+.slotPresent:
     ; Row indicator ('F' or 'B')
     ld a, c
     swap a
@@ -420,6 +434,7 @@ RefreshMenuPartyPanel:
     call Write2DigM
 
     pop de
+.nextChar:
     ld hl, 64 ; 2 rows per character
     add hl, de
     ld d, h

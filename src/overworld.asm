@@ -393,10 +393,20 @@ OverworldUpdate::
     ld [wGameState], a
     ret
 .onlyB:
-    ; Idle: B button opens FF2 Party Menu
+    ; Release mode (wDebugMode == 0): START opens Party Menu (no instant quick-save on overworld);
+    ; Debug mode (wDebugMode != 0): B opens Party Menu & START quick-saves for legacy M5/M6 tests.
+    ld a, [wDebugMode]
+    or a
+    jr nz, .debugMenuCheck
+    ld a, [wJoypadPressed]
+    and PADF_START
+    jr z, .checkSelect
+    jr .openOwMenu
+.debugMenuCheck:
     ld a, [wJoypadPressed]
     and PADF_B
     jr z, .checkStart
+.openOwMenu:
     ld a, [wPlayerX]
     ld [wReturnX], a
     ld a, [wPlayerY]
@@ -410,7 +420,7 @@ OverworldUpdate::
     ret
 
 .checkStart:
-    ; Idle: Start button quick-saves full game state to MBC3 SRAM!
+    ; Legacy M5 debug quick-save only (disabled in release mode!)
     ld a, [wJoypadPressed]
     and PADF_START
     jr z, .checkSelect

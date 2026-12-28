@@ -305,9 +305,34 @@ def audit_4_pure_joypad_playtest(syms):
         hp = pb.memory[syms["wParty"]]
         assert hp > 0, f"Party wiped at beat '{label}' (Firion HP={hp})!"
 
-    # Beat 1: Title -> New Game -> Overworld (91, 118) + Release-Mode Gating Check (wDebugMode == 0!)
+    # Beat 1: Title -> New Game -> Naming -> 4 Black Knights -> Rebel HQ -> Altair -> Overworld (91, 118)
     for _ in range(5):
         press(pb, "start", hold=4, wait=15)
+    assert pb.memory[syms["wGameState"]] == 14, f"Expected 4 Black Knights (14), got {pb.memory[syms['wGameState']]}"
+    press(pb, "a", hold=4, wait=25)  # Wake in Rebel HQ ($5E)
+    assert pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x5E
+    # Walk south out of Rebel HQ -> Altair ($05), then down/left to Overworld (91, 118)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntMapId"]] == 0x05:
+            break
+    pb.button_release("down")
+    for _ in range(15): pb.tick()
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntY"]] >= 19:
+            break
+    pb.button_release("down")
+    for _ in range(8): pb.tick()
+    pb.button_press("left")
+    for _ in range(200):
+        pb.tick()
+        if pb.memory[syms["wGameState"]] == 1:
+            break
+    pb.button_release("left")
+    for _ in range(15): pb.tick()
     assert pb.memory[syms["wGameState"]] == 1
     assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
     assert pb.memory[syms["wDebugMode"]] == 0, "wDebugMode MUST be 0 in release builds!"

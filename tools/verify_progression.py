@@ -125,11 +125,33 @@ def main():
     pb = PyBoy(ROM_PATH, window="null")
     pb.set_emulation_speed(0)
     tick(pb, 180)
-    # New Game -> Naming -> Overworld
+    # New Game -> Naming (START only) -> 4 Black Knights -> Rebel HQ -> Altair -> Overworld
     tap(pb, "start", 3, 40)
     for _ in range(4):
-        tap(pb, "start", 3, 10)
-        tap(pb, "a", 3, 20)
+        tap(pb, "start", 3, 20)
+    assert pb.memory[syms["wGameState"]] == 14
+    tap(pb, "a", 3, 25)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntMapId"]] == 0x05:
+            break
+    pb.button_release("down")
+    tick(pb, 15)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntY"]] >= 19:
+            break
+    pb.button_release("down")
+    tick(pb, 8)
+    pb.button_press("left")
+    for _ in range(200):
+        pb.tick()
+        if pb.memory[syms["wGameState"]] == 1:
+            break
+    pb.button_release("left")
+    tick(pb, 15)
     assert pb.memory[syms["wGameState"]] == 1
 
     # --- GATE CHECK BEFORE BEAT 4: River (91, 111) MUST BE BLOCKED without Canoe! ---
