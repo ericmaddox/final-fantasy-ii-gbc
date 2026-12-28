@@ -139,6 +139,7 @@ P4InitFormationImpl::
     ld hl, wP4ActFlags
     ld bc, 8
     call MemClear
+    call P4ResetPartyBattleMods
     ld hl, wP4Enemies
     ld bc, 128
     call MemClear
@@ -1691,7 +1692,10 @@ P4TryNesEnemyAI:
     add hl, bc
     ld a, [hl+] ; sp_id (1-based)
     inc hl      ; skip mp_cost
-    inc hl      ; skip acc
+    push af
+    ld a, [hl+] ; ai_spells acc (0..100)
+    ld [wP4TmpAiAcc], a
+    pop af
     ld b, [hl]  ; B = spell level
     or a
     jp z, .aiPhys
@@ -1735,21 +1739,95 @@ P4TryNesEnemyAI:
     ; Dispatch effect type: $01=dmg, $13=drain, $21=Starfall; $03/$04=status; else utility
     ld a, c
     cp $01
-    jr z, .aiDmg
+    jp z, .aiDmg
     cp $13
-    jr z, .aiDmg
+    jp z, .aiDmg
     cp $21
-    jr z, .aiDmg
+    jp z, .aiDmg
     cp $03
     jr z, .aiStatus
     cp $04
     jr z, .aiStatus
-    ; Utility/debuff spell ($05 Slow, $0D Dispel, etc.): recorded in wP4LastEnemyAct/wP4CmdRes2
+    cp $05
+    jr z, .aiSlow
+    cp $0D
+    jr z, .aiDispel
+    ; Remaining utility/buff spells recorded in wP4LastEnemyAct/wP4CmdRes2
     xor a
     ld [wP4CmdRes0], a
     ld [wP4CmdRes1], a
     or 1       ; Z=0 handled
     ret
+.aiSlow:
+    ; NES Bank 12 $B5E2: candidate = 20 - successes (floor 0); store into
+    ; wP4CharHitMod[slot] ($A1+$07) strictly when candidate < current value.
+    call P4RollAiSuccesses
+    or a
+    jr z, .aiSlowDone   ; 0 successes: miss / no-op
+    ld c, a             ; C = successes
+    ld a, 20            ; NES neutral hit-count modifier ($14)
+    sub c
+    jr nc, .aiSlowCandOk
+    xor a               ; floor safely at 0
+.aiSlowCandOk:
+    ld c, a             ; C = candidate
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4CharHitMod
+    add l
+    ld l, a
+    jr nc, .aiSlowNc
+    inc h
+.aiSlowNc:
+    ld a, c
+    cp [hl]             ; compare candidate vs current
+    jr nc, .aiSlowDone  ; do not overwrite if current <= candidate
+    ld [hl], c
+.aiSlowDone:
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    or 1                ; Z=0 handled
+    ret
+.aiDispel:
+    ; NES Bank 12 $B7D1 / $900E: clear lowest clamp(successes, 1, 8) bits (0..N-1)
+    ; of target wP4CharBuffs[slot] ($A1+$05); no-op if 0 successes or byte is 0.
+    call P4RollAiSuccesses
+    or a
+    jr z, .aiDispelDone ; 0 successes: miss / no-op
+    cp 9
+    jr c, .aiDispelClampOk
+    ld a, 8             ; NES $B7D9: CPX #8 / BCC +2 / LDX #7 -> max 8 bits
+.aiDispelClampOk:
+    ld b, a             ; B = 1..8 bits to clear
+    xor a               ; build mask = (1 << B) - 1
+.aiDispelMaskLp:
+    scf
+    rla
+    dec b
+    jr nz, .aiDispelMaskLp
+    cpl                 ; A = ~mask (exact $900E clear mask)
+    ld c, a
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4CharBuffs
+    add l
+    ld l, a
+    jr nc, .aiDispelNc
+    inc h
+.aiDispelNc:
+    ld a, [hl]
+    or a
+    jr z, .aiDispelDone ; already 0: safe no-op
+    and c
+    ld [hl], a
+.aiDispelDone:
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    or 1                ; Z=0 handled
+    ret
+
 .aiStatus:
     push de
     ld bc, P3C_STATUS
@@ -1832,6 +1910,54 @@ P4TryNesEnemyAI:
     xor a      ; Z=1 physical fallback
     ret
 
+; Roll B = spell_lv hits against wP4TmpAiAcc (0..100). Returns A = successes.
+P4RollAiSuccesses:
+    ld a, b
+    or a
+    jr nz, .rlCntOk
+    xor a
+    ret
+.rlCntOk:
+    ld b, a             ; B = remaining rolls
+    ld c, 0             ; C = successes
+.rlLp:
+    push bc
+    call P4NextRng
+.rlMod100:
+    cp 100
+    jr c, .rlModDone
+    sub 100
+    jr .rlMod100
+.rlModDone:
+    pop bc
+    ld hl, wP4TmpAiAcc
+    cp [hl]
+    jr nc, .rlMiss      ; roll >= acc -> miss
+    inc c
+.rlMiss:
+    dec b
+    jr nz, .rlLp
+    ld a, c
+    ret
+
+; Initialize battle-only per-party NES ($A1)+$07 hit modifier ($14=20) & ($A1)+$05 buff byte ($00).
+P4ResetPartyBattleMods:
+    ld hl, wP4CharHitMod
+    ld a, 20
+    ld b, 4
+.rhmLp:
+    ld [hl+], a
+    dec b
+    jr nz, .rhmLp
+    ld hl, wP4CharBuffs
+    xor a
+    ld b, 4
+.rcbLp:
+    ld [hl+], a
+    dec b
+    jr nz, .rcbLp
+    ret
+
 ; ---------------------------------------------------------------------------
 ; 9. P4InitNesBossImpl (arg0 = nes_mon_id 0..127 -> loads real ROM boss into slot 0)
 ; ---------------------------------------------------------------------------
@@ -1848,6 +1974,7 @@ P4InitNesBossImpl::
     ld hl, wP4ActFlags
     ld bc, 8
     call MemClear
+    call P4ResetPartyBattleMods
     ld hl, wP4Enemies
     ld bc, 128
     call MemClear
@@ -1889,3 +2016,6 @@ wP4TmpAct:       db
 wP4ActWpnSlot::  ds 4   ; Per-char last-used weapon skill slot (0..7)
 wP4ActSpellSlot:: ds 4  ; Per-char last-cast spell slot (0..15)
 wP4LastEnemyAct:: db    ; Last NES Bank 12 AI action byte ($00 = physical)
+wP4CharHitMod::  ds 4   ; Per-char NES ($A1),$07 hit-count modifier (default $14 = 20)
+wP4CharBuffs::   ds 4   ; Per-char NES ($A1),$05 battle buff/resistance bitfield (default $00)
+wP4TmpAiAcc:     db     ; Current NES AI spell accuracy (0..100)
