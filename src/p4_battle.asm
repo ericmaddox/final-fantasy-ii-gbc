@@ -972,21 +972,65 @@ P4CastBattleSpellImpl::
     ret
 
 .doSpellHeal:
+    ; Saturating 8-bit heal amount: min(255, wP4SpPow + 16 + wP4SpSpi)
     ld a, [wP4SpPow]
     add 16
+    jr nc, .hlPowOk
+    ld a, 255
+.hlPowOk:
     ld b, a
     ld a, [wP4SpSpi]
     add b
+    jr nc, .hlAmtOk
+    ld a, 255
+.hlAmtOk:
     ld [wP4CmdRes0], a
-    ld b, a
+    ld b, a                ; B = heal amount (0..255)
     ld a, [wP4CmdArg2]
     call GetP3CharHL
     ld d, h
-    ld e, l
+    ld e, l                ; DE = char base in WRAM3
+    ; 16-bit add: cur_hp += B
     ld hl, P3C_HP_LO
     add hl, de
     call ReadWRAM3HL
     add b
+    ld c, a                ; C = new_hp_lo
+    inc hl
+    call ReadWRAM3HL
+    adc 0
+    ld b, a                ; B = new_hp_hi
+    jr nc, .hlNoOv
+    ld b, $FF
+    ld c, $FF
+.hlNoOv:
+    ; Clamp 16-bit new_hp <= max_hp
+    ld hl, P3C_MAXHP_HI
+    add hl, de
+    call ReadWRAM3HL       ; A = max_hp_hi
+    cp b
+    jr c, .hlClampMax      ; max_hi < new_hi -> clamp
+    jr nz, .hlStore        ; max_hi > new_hi -> ok
+    ld hl, P3C_MAXHP_LO
+    add hl, de
+    call ReadWRAM3HL       ; A = max_hp_lo
+    cp c
+    jr nc, .hlStore        ; max_lo >= new_lo -> ok
+.hlClampMax:
+    ld hl, P3C_MAXHP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a
+    inc hl
+    call ReadWRAM3HL
+    ld b, a
+.hlStore:
+    ld hl, P3C_HP_LO
+    add hl, de
+    ld a, c
+    call WriteWRAM3HL
+    inc hl
+    ld a, b
     call WriteWRAM3HL
     ret
 
