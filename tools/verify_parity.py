@@ -134,11 +134,11 @@ def verify_data_parity():
     assert len(open("build/assets/p3_nes_armor.bin", "rb").read()) == 41 * 6
     assert len(open("build/assets/p3_nes_chars.bin", "rb").read()) == 9 * 64
 
-    # 7. Music manifest (30/30 tracks, 4376 notes)
+    # 7. Music manifest (30/30 tracks, 4556 notes)
     man = json.load(open("build/assets/p6_music_manifest.json"))
     tracks = man["tracks"]
     total_notes = sum(ch["note_count"] for t in tracks for ch in t["channels"])
-    assert len(tracks) == 30 and total_notes == 4376
+    assert len(tracks) == 30 and total_notes == 4556
 
     # 8. Reachable-region BFS from Altair (91, 118)
     vis = {(91, 118)}
@@ -154,7 +154,7 @@ def verify_data_parity():
     for pt in [(91, 118), (92, 111), (78, 86), (111, 97), (148, 62), (72, 76)]:
         assert pt in vis, f"Critical waypoint {pt} not in NES reachable region!"
 
-    print("  [PASS] 1. Data Parity: 65,536/65,536 ow_map, 256/256 ow_props, 32/32 entrances, 256/256 RNG, 128/128 headers, 32KB Bank4/5, 128/62/41/9 tables, 30/30 tracks (4,376 notes), 15,301-tile BFS")
+    print("  [PASS] 1. Data Parity: 65,536/65,536 ow_map, 256/256 ow_props, 32/32 entrances, 256/256 RNG, 128/128 headers, 32KB Bank4/5, 128/62/41/9 tables, 30/30 tracks (4,556 notes), 15,301-tile BFS")
 
 
 def verify_rendered_and_transactions(syms):

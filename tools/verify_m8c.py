@@ -91,7 +91,7 @@ def main():
     press(pb, "a")
     press(pb, "a", hold=4, wait=16)
     assert pb.memory[syms["wGameState"]] == 8, f"Expected STATE_ENDING (8), got {pb.memory[syms['wGameState']]}"
-    assert pb.memory[syms["wCurrentBGM"]] == 0, "Expected Prelude reprise (BGM_TITLE=0)"
+    assert pb.memory[syms["wCurrentBGM"]] == 13, "Expected Ending Finale theme (BGM_ENDING=13 -> NES Track 27)"
     pb.screen.image.save("build/m8c_ending.png")
     print("[PASS] Reached Ending & Credits Screen (STATE_ENDING=8); captured build/m8c_ending.png")
 
