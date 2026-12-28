@@ -26,7 +26,7 @@ DEF P7_FLAGS_LO     EQU $D1F1 ; bit0=IntroDefeat, 1=WildRose, 2=Ring, 3=Minwu, 4
 DEF P7_FLAGS_HI     EQU $D1F2 ; bit0=DreadDestr, 1=Wyvern, 2=Ultima, 3=CycloneClr, 4=LeonJoin, 5=Emp1Def, 6=EmpFinalDef, 7=EndingDone
 DEF P7_WORLD_FLAGS  EQU $D1F3 ; bit0=DreadActive, 1=CycloneActive, 2=AirshipUnlocked, 3=FynnLiberated
 DEF P7_KEY_LO       EQU $D1F4 ; bit0=Ring, 1=Mythril, 2=Snowcraft, 3=Bell, 4=Torch, 5=Sunfire, 6=Wyvern, 7=CrystalRod
-DEF P7_KEY_HI       EQU $D1F5 ; bit0=UltimaTome, 1=Pass
+DEF P7_KEY_HI       EQU $D1F5 ; bit0=UltimaTome, 1=Pass, 2=Canoe
 DEF P7_KW_LO        EQU $D1F6 ; bit0=WildRose, 1=Mythril, 2=Dreadnought, 3=Airship, 4=Sunfire, 5=Bell, 6=Mysidia, 7=Ultima
 DEF P7_KW_HI        EQU $D1F7 ; bit0=Dragoon, 1=Wyvern, 2=Cyclone, 3=Jade
 DEF P7_CHEST_BITS   EQU $D1F8 ; 8 bytes = 64 persistent chest bits ($D1F8-$D1FF)
@@ -209,13 +209,20 @@ DEF P2DLG_ASK_LIST  EQU 2 ; Learned keywords list
 DEF P2DLG_ITEM_LIST EQU 3 ; Owned key items list
 DEF P2DLG_TEXT      EQU 4 ; Paginated WRAM4 text (18 chars x 3 lines)
 
-; Key Items (wKeyItemsLo)
-DEF KEYITEM_RING      EQU %00000001 ; Scott's Ring
-DEF KEYITEM_MYTHRIL   EQU %00000010 ; Mythril
-DEF KEYITEM_CANOE     EQU %00000100 ; Canoe
-DEF KEYITEM_PASS      EQU %00001000 ; Pass
-DEF KEYITEM_SNOWCRAFT EQU %00010000 ; Snowcraft
-DEF KEYITEM_BELL      EQU %00100000 ; Goddess's Bell
+; Key Items — unified canonical layout matching P7_KEY_LO ($D1F4) / P7_KEY_HI ($D1F5)
+; Lower byte (wKeyItemsLo / P7_KEY_LO):
+DEF KEYITEM_RING      EQU %00000001 ; bit 0: Scott's Ring
+DEF KEYITEM_MYTHRIL   EQU %00000010 ; bit 1: Mythril
+DEF KEYITEM_SNOWCRAFT EQU %00000100 ; bit 2: Snowcraft
+DEF KEYITEM_BELL      EQU %00001000 ; bit 3: Goddess Bell
+DEF KEYITEM_TORCH     EQU %00010000 ; bit 4: Egil's Torch
+DEF KEYITEM_SUNFIRE   EQU %00100000 ; bit 5: Sunfire
+DEF KEYITEM_WYVERN    EQU %01000000 ; bit 6: Wyvern
+DEF KEYITEM_CRYSTAL   EQU %10000000 ; bit 7: Crystal Rod
+; Upper byte (wKeyItemsHi / P7_KEY_HI):
+DEF KEYITEM_ULTIMA_HI EQU %00000001 ; bit 8: Ultima Tome
+DEF KEYITEM_PASS_HI   EQU %00000010 ; bit 9: Pass
+DEF KEYITEM_CANOE_HI  EQU %00000100 ; bit 10: Canoe
 
 ; Party Character IDs (wPartySlotIds)
 DEF CHAR_ID_FIRION  EQU 0

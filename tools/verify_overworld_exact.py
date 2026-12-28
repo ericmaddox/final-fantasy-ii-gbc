@@ -110,6 +110,7 @@ def main():
         pb.memory[syms["wOwWaitPadRelease"]] = 0
         pb.memory[syms["wVehicleMode"]] = 0
         pb.memory[syms["wKeyItemsLo"]] = 0
+        pb.memory[syms["wKeyItemsHi"]] = 0
         tap(pb, "up", 2, 10)
         assert pb.memory[syms["wPlayerY"]] == ((ty + 1) & 255), \
             f"[FAIL] Water tile ${tid:02X} at ({tx},{ty}) was WALKABLE on foot!"
@@ -129,7 +130,7 @@ def main():
     pb.memory[0xD1F2] = 0x01  # Ship
     pb.memory[0xD1F3] = 0x00  # No Airship yet
     pb.memory[0xFF70] = old
-    pb.memory[syms["wKeyItemsLo"]] = 0x04
+    pb.memory[syms["wKeyItemsHi"]] = 0x04
     for _ in range(3):
         tap(pb, "a", 2, 10)
         assert pb.memory[syms["wVehicleMode"]] == 0, "[FAIL D-25] Pressing A on land morphed into Canoe/Ship!"

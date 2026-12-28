@@ -111,9 +111,11 @@ def main() -> int:
     wIntY = syms["wIntY"][1]
     wIntNeedInit = syms["wIntNeedInit"][1]
     wKeyItemsLo = syms["wKeyItemsLo"][1]
+    wKeyItemsHi = syms["wKeyItemsHi"][1]
 
-    # Before Minwu joins (KEYITEM_CANOE bit 1 == 0): Minwu visible at Rebel HQ (11, 26)
+    # Before Minwu joins (KEYITEM_CANOE_HI bit 2 == 0): Minwu visible at Rebel HQ (11, 26)
     pb.memory[wKeyItemsLo] = 0
+    pb.memory[wKeyItemsHi] = 0
     pb.memory[wIntMapId] = 0x5E
     pb.memory[wIntX] = 13
     pb.memory[wIntY] = 27
@@ -122,8 +124,9 @@ def main() -> int:
     tick(pb, 16)
     oam_before = sum(1 for i in range(4, 36) if 0 < pb.memory[0xFE00 + i * 4] < 160)
 
-    # After Minwu joins (KEYITEM_CANOE bit 2 == 1): Minwu must disappear from Rebel HQ OAM!
-    pb.memory[wKeyItemsLo] = 0x05
+    # After Minwu joins (KEYITEM_CANOE_HI bit 2 == 1): Minwu must disappear from Rebel HQ OAM!
+    pb.memory[wKeyItemsLo] = 0x01
+    pb.memory[wKeyItemsHi] = 0x04
     tick(pb, 8)
     oam_after = sum(1 for i in range(4, 36) if 0 < pb.memory[0xFE00 + i * 4] < 160)
     if oam_after >= oam_before:

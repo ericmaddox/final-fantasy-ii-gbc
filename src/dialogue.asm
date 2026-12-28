@@ -1314,16 +1314,19 @@ KwLblRsv: db "Unused", 0
 
 KeyItemLabelPtrs:
     dw KiLbl0, KiLbl1, KiLbl2, KiLbl3, KiLbl4, KiLbl5, KiLbl6, KiLbl7
-    dw KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv
-KiLbl0: db "Scott's Ring", 0
-KiLbl1: db "Mythril", 0
-KiLbl2: db "Canoe", 0
-KiLbl3: db "Pass", 0
-KiLbl4: db "Snowcraft", 0
-KiLbl5: db "Goddess Bell", 0
-KiLbl6: db "Egil's Torch", 0
-KiLbl7: db "Sunfire", 0
-; wKeyItemsHi bits 8..15 are not yet defined in src/constants.inc (note P7_KEY_LO/HI differs in bit order)
+    dw KiLbl8, KiLbl9, KiLbl10, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv
+; Unified canonical order matching P7_KEY_LO ($D1F4) / P7_KEY_HI ($D1F5)
+KiLbl0:  db "Scott's Ring", 0
+KiLbl1:  db "Mythril", 0
+KiLbl2:  db "Snowcraft", 0
+KiLbl3:  db "Goddess Bell", 0
+KiLbl4:  db "Egil's Torch", 0
+KiLbl5:  db "Sunfire", 0
+KiLbl6:  db "Wyvern", 0
+KiLbl7:  db "Crystal Rod", 0
+KiLbl8:  db "Ultima Tome", 0
+KiLbl9:  db "Pass", 0
+KiLbl10: db "Canoe", 0
 KiLblRsv: db "Unused", 0
 
 ; Verbatim NES Bank 15 DTE tables, Bank 10 tokens, and Banks 6/10/13 compressed dialogue!

@@ -389,7 +389,7 @@ def main():
     walk_steps(pyboy, "up", 1)  # Facing Townsperson (11,16)
     pyboy.memory[syms["wLearnedKeywords"]] = 0xFF
     pyboy.memory[syms["wLearnedKeywordsHi"]] = 0x03  # 10 keywords (0..9, bit 9 = Wyvern)
-    pyboy.memory[syms["wKeyItemsLo"]] = 0x3F         # 6 key items (0..5, bit 5 = Goddess Bell)
+    pyboy.memory[syms["wKeyItemsLo"]] = 0x3F         # 6 key items (0..5, bit 5 = Sunfire)
     pyboy.memory[syms["wKeyItemsHi"]] = 0x00
 
     # Open Ask list and scroll down to index 9 ('Wyvern')
@@ -406,7 +406,7 @@ def main():
     assert row3.startswith("Wyvern"), f"Expected scrolled row 3 'Wyvern', got {repr(row3)}"
     tap(pyboy, "b")  # Back to Talk/Ask/Item/Leave menu (cursor resets to 0 = Talk)
 
-    # Open Item list and scroll down to index 5 ('Goddess Bell')
+    # Open Item list and scroll down to index 5 ('Sunfire')
     tap(pyboy, "down")  # Ask
     tap(pyboy, "down")  # Item
     tap(pyboy, "a")     # Open Item list
@@ -417,9 +417,9 @@ def main():
     assert pyboy.memory[syms["wP2DlgCursor"]] == 5
     cur3, row3 = read_scrn1_row(3)
     assert cur3 == 0x52, f"Expected cursor on visible row 3, got ${cur3:02X}"
-    assert row3.startswith("Goddess Bell"), f"Expected scrolled row 3 'Goddess Bell', got {repr(row3)}"
+    assert row3.startswith("Sunfire"), f"Expected scrolled row 3 'Sunfire', got {repr(row3)}"
     tap(pyboy, "b")  # Close Item list
-    print("  [PASS] 16-bit Ask/Item scrolling: >4 entries scroll cleanly (Wyvern #9 & Goddess Bell #5 visible)")
+    print("  [PASS] 16-bit Ask/Item scrolling: >4 entries scroll cleanly (Wyvern #9 & Sunfire #5 visible)")
 
     pyboy.stop()
     print("P2 VERIFICATION PASS: Runtime DTE (3 NES banks), Altair opening flow, refusals, pagination, 4-char naming & list scrolling verified!")
