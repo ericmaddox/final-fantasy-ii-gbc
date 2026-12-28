@@ -64,6 +64,7 @@ def main():
     pb1.set_emulation_speed(0)
     for _ in range(180):
         pb1.tick()
+    pb1.memory[syms["wDebugMode"]] = 1
 
     # New Game -> Overworld
     for _ in range(5):
@@ -128,6 +129,7 @@ def main():
     pb2.set_emulation_speed(0)
     for _ in range(180):
         pb2.tick()
+    pb2.memory[syms["wDebugMode"]] = 1
 
     # Select Continue on Title Screen (Down -> Start)
     press(pb2, "down", hold=4, wait=8)

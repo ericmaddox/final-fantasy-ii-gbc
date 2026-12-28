@@ -375,13 +375,43 @@ P7SceneUpdate::
     ld a, [wJoypadPressed]
     and PADF_A | PADF_START
     ret z
+    xor a
+    ld [wJoypadPressed], a
     ld a, [wP7SceneId]
     cp SCENE_ENDING
     jp z, ReturnToTitleScreen
+    cp SCENE_BK_INTRO
+    jr z, .wakeInRebelHQ
     ; Non-ending cutscene returns to Overworld cleanly
     ld a, 1
     ld [wOwNeedInit], a
     ld a, STATE_OVERWORLD
+    ld [wGameState], a
+    ret
+.wakeInRebelHQ:
+    ; Authentic NES FF2: after 4 Black Knights defeat, wake up in Altair Rebel HQ ($5E)
+    ; facing Princess Hilda (13, 26), with Leon ABSENT (slot 3 = $FF) & Altair exit (91,118)!
+    ld a, $FF
+    ld [wPartySlotIds + 3], a
+    ld a, $05
+    ld [wIntRetMap], a
+    ld a, 13
+    ld [wIntRetX], a
+    ld a, 14
+    ld [wIntRetY], a
+    ld a, 91
+    ld [wP5OwRetX], a
+    ld a, 118
+    ld [wP5OwRetY], a
+    ld a, $5E ; Altair Rebel HQ
+    ld [wIntMapId], a
+    ld a, 13
+    ld [wIntX], a
+    ld a, 27
+    ld [wIntY], a
+    ld a, 1
+    ld [wIntNeedInit], a
+    ld a, STATE_INTERIOR
     ld [wGameState], a
     ret
 

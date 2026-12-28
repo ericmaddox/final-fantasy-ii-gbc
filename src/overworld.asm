@@ -393,10 +393,20 @@ OverworldUpdate::
     ld [wGameState], a
     ret
 .onlyB:
-    ; Idle: B button opens FF2 Party Menu
+    ; Release mode (wDebugMode == 0): START opens Party Menu (no instant quick-save on overworld);
+    ; Debug mode (wDebugMode != 0): B opens Party Menu & START quick-saves for legacy M5/M6 tests.
+    ld a, [wDebugMode]
+    or a
+    jr nz, .debugMenuCheck
+    ld a, [wJoypadPressed]
+    and PADF_START
+    jr z, .checkSelect
+    jr .openOwMenu
+.debugMenuCheck:
     ld a, [wJoypadPressed]
     and PADF_B
     jr z, .checkStart
+.openOwMenu:
     ld a, [wPlayerX]
     ld [wReturnX], a
     ld a, [wPlayerY]
@@ -410,7 +420,7 @@ OverworldUpdate::
     ret
 
 .checkStart:
-    ; Idle: Start button quick-saves full game state to MBC3 SRAM!
+    ; Legacy M5 debug quick-save only (disabled in release mode!)
     ld a, [wJoypadPressed]
     and PADF_START
     jr z, .checkSelect
@@ -511,8 +521,8 @@ OverworldUpdate::
     pop de
 
     ; Vehicle-aware FF2 collision using authentic NES Bank 0 OwMetaProp0 bits:
-    ;   VEH_FOOT(0)    -> bit 0 ($01)
-    ;   VEH_CANOE(1)   -> bit 1 ($02) (crosses rivers!)
+    ;   VEH_FOOT(0)    -> bit 0 ($01); auto-boards Canoe on river tiles (bit0=1, bit1=0) if Canoe owned!
+    ;   VEH_CANOE(1)   -> bit 1 ($02); auto-disembarks to Foot on land tiles (bit0=0)!
     ;   VEH_SHIP(2)    -> bit 2 ($04) (sails ocean!)
     ;   VEH_AIRSHIP(3) -> flies over all terrain!
     ld b, a ; save OwMetaProp0
@@ -523,11 +533,31 @@ OverworldUpdate::
     jr z, .chkShip
     cp VEH_CANOE
     jr z, .chkCanoe
-    ; Foot: bit 0
+    ; Foot: bit 0 == 0 walkable on foot
     bit 0, b
+    jr z, .walkable
+    ; Blocked on foot: check if river tile (bit 1 == 0) AND player owns Canoe -> auto-board!
+    bit 1, b
     jp nz, .blocked
+    ld a, [wKeyItemsLo]
+    and KEYITEM_CANOE
+    jr nz, .autoBoardCanoe
+    ld hl, P7_FLAGS_LO
+    call ReadWRAM3HL
+    bit 3, a
+    jp z, .blocked
+.autoBoardCanoe:
+    ld a, VEH_CANOE
+    ld [wVehicleMode], a
     jr .walkable
 .chkCanoe:
+    ; On Canoe: if stepping onto open land (bit 0 == 0), auto-disembark to Foot!
+    bit 0, b
+    jr nz, .chkCanoeRiver
+    ld a, VEH_FOOT
+    ld [wVehicleMode], a
+    jr .walkable
+.chkCanoeRiver:
     bit 1, b
     jp nz, .blocked
     jr .walkable

@@ -745,6 +745,7 @@ OAMDMATemplateEnd:
 WaitVBlank::
     xor a
     ld [wVBlankFlag], a
+    ei ; Guarantee IME=1 before halt so WaitVBlank can never deadlock
 .loop:
     halt
     nop

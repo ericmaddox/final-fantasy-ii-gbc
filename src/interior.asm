@@ -57,6 +57,18 @@ InteriorInit::
     ldh [rLCDC], a
 
     ; Look up per-map Bank 0 tables ($B000, $B200, $B300)
+    ; Ensure Altair ($05) always has a valid Overworld return coordinate (91, 118)
+    ld a, [wIntMapId]
+    cp $05
+    jr nz, .notAltairInit
+    ld a, [wP5OwRetX]
+    or a
+    jr nz, .notAltairInit
+    ld a, 91
+    ld [wP5OwRetX], a
+    ld a, 118
+    ld [wP5OwRetY], a
+.notAltairInit:
     ld a, [wIntMapId]
     ld c, a
     ld b, 0
@@ -1036,10 +1048,20 @@ InteriorUpdate::
     ret
 
 .checkInput:
-    ; Check B button to open Party Menu
+    ; Release mode: START opens Party Menu (B closes menus only; A NEVER opens menu!)
+    ; Debug mode: B also opens Party Menu for legacy tests
+    ld a, [wDebugMode]
+    or a
+    jr nz, .dbgMenuBtn
+    ld a, [wJoypadPressed]
+    and PADF_START
+    jr z, .chkA
+    jr .openIntMenu
+.dbgMenuBtn:
     ld a, [wJoypadPressed]
     bit 1, a
     jr z, .chkA
+.openIntMenu:
     ld a, STATE_INTERIOR
     ld [wMenuReturnState], a
     ld a, STATE_MENU
@@ -1658,12 +1680,36 @@ InteriorNPCTable:
     db $15, 25,  5, 19, $14, 2 ; Paloom/Poft Armor Shopkeeper  (behind counter y=6)
     db $16,  5, 23, 20, $18, 1 ; Paloom/Poft Magic Shopkeeper  (behind counter y=24)
     db $18,  6, 19, 21, $14, 2 ; Poft Pub Barkeep              (behind Pub bar $0F at y=20)
+    ; Full NES Progression Story NPCs / Bosses / Transports (live joypad triggers!)
+    db $07, 15, 25, 30, $14, 2 ; Paloom: Ferry Captain (32G -> Poft (148,62))
+    db $08, 15, 22, 31, $14, 2 ; Poft:   Cid (Airship service -> Altair (91,118))
+    db $0C, 15, 24, 32, $10, 1 ; Fynn:   Scott (Gated: Wild Rose -> Scott's Ring)
+    db $2F, 15, 24, 33, $14, 2 ; Semitt Falls: Mythril / Sergeant (Josef joins)
+    db $32, 15, 24, 34, $14, 2 ; Snow Cavern:  Goddess's Bell / Borghen (Gordon joins)
+    db $40, 15, 24, 35, $18, 1 ; Kashuan Keep: Sunfire Brazier (Gated: Goddess's Bell)
+    db $0A, 15, 24, 36, $14, 2 ; Bafsk/Dreadnought: Engine (Gated: Sunfire -> Leila+Ship)
+    db $58, 15, 24, 37, $18, 1 ; Deist:  Wyvern (Gated: Ship -> Crystal Rod + Ricard)
+    db $0B, 15, 24, 38, $18, 1 ; Mysidia: Ultima Tome (Gated: Crystal Rod -> Airship)
+    db $41, 15, 24, 39, $14, 2 ; Fynn Castle / Cyclone: Emperor 1 (Leon joins)
+    db $E0, 15, 24, 40, $14, 2 ; Pandaemonium: Emperor Final (-> Full Ending & Credits)
     db $FF
 
 ; FindNPCAtDE - checks if any NPC on wIntMapId is at (D, E)
 ; Returns Carry CLEAR and A = npc_id if found; Carry SET if not found.
 FindNPCAtDE:
     ld hl, InteriorNPCTable
+    ; Ensure Altair ($05) always has a valid Overworld return coordinate (91, 118)
+    ld a, [wIntMapId]
+    cp $05
+    jr nz, .notAltairInit
+    ld a, [wP5OwRetX]
+    or a
+    jr nz, .notAltairInit
+    ld a, 91
+    ld [wP5OwRetX], a
+    ld a, 118
+    ld [wP5OwRetY], a
+.notAltairInit:
     ld a, [wIntMapId]
     ld c, a
 .lp:
@@ -1725,7 +1771,182 @@ TryInteractInteriorNPC:
 .doFind:
     call FindNPCAtDE
     ret c
+    cp 30
+    jr nc, HandleLiveProgressionNPC
+    ; Sync Rebel HQ P2 NPCs (0=Hilda, 1=Guard, 2=Minwu) with P7 story flags too!
+    push af
+    or a
+    jr z, .syncHilda
+    cp 1
+    jr z, .syncGuard
+    cp 2
+    jr z, .syncMinwu
+    jr .openP2Dlg
+.syncHilda:
+    ; Ensure Beat 1 (Intro) + Beat 2 (Wild Rose) recorded in P7 flags
+    ld a, 1 ; EV_INTRO_BK
+    call P7DispatchCmd
+    ld a, 2 ; EV_HILDA_WR
+    call P7DispatchCmd
+    jr .openP2Dlg
+.syncGuard:
+    ld a, 3 ; EV_GUARD_RING (gated by Wild Rose)
+    call P7DispatchCmd
+    jr .openP2Dlg
+.syncMinwu:
+    ld a, 4 ; EV_MINWU_JOIN (gated by Scott's Ring -> unlocks KEYITEM_CANOE!)
+    call P7DispatchCmd
+    ld a, [wP7CmdRes0]
+    or a
+    jr nz, .openP2Dlg
+    ld a, [wKeyItemsLo]
+    or KEYITEM_CANOE
+    ld [wKeyItemsLo], a
+.openP2Dlg:
+    pop af
     jp P2DialogueOpen
+
+; HandleLiveProgressionNPC - live joypad story/transport triggers (npc_id 30..40)
+HandleLiveProgressionNPC:
+    cp 30
+    jp z, .ferryPaloomToPoft
+    cp 31
+    jp z, .cidPoftToAltair
+    cp 32
+    jp z, .evFynnScott
+    cp 33
+    jp z, .evSemittMythril
+    cp 34
+    jp z, .evSnowBell
+    cp 35
+    jp z, .evKashuanSunfire
+    cp 36
+    jp z, .evBafskDreadnought
+    cp 37
+    jp z, .evDeistWyvern
+    cp 38
+    jp z, .evMysidiaUltima
+    cp 39
+    jp z, .evCycloneEmp1
+    cp 40
+    jp z, .evPandaFinal
+    ret
+
+.ferryPaloomToPoft:
+    ; Paloom Ferry: 32 Gil -> warps player to Poft open grass (148, 62)
+    ld a, [wGil + 1]
+    or a
+    jr nz, .ferryPay
+    ld a, [wGil]
+    cp 32
+    jp c, .gateRefuseSFX
+.ferryPay:
+    ld a, [wGil]
+    sub 32
+    ld [wGil], a
+    jr nc, .ferryWarp
+    ld a, [wGil + 1]
+    dec a
+    ld [wGil + 1], a
+.ferryWarp:
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    ld a, 148
+    ld [wReturnX], a
+    ld a, 62
+    ld [wReturnY], a
+    ld a, STATE_OVERWORLD
+    ld [wGameState], a
+    ld a, 1
+    ld [wOwNeedInit], a
+    ret
+
+.cidPoftToAltair:
+    ; Poft Cid Airship: warps player back to Altair open grass (91, 118)
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    ld a, 91
+    ld [wReturnX], a
+    ld a, 118
+    ld [wReturnY], a
+    ld a, STATE_OVERWORLD
+    ld [wGameState], a
+    ld a, 1
+    ld [wOwNeedInit], a
+    ret
+
+.evFynnScott:
+    ld a, 3 ; EV_GUARD_RING (Gated: Wild Rose -> Scott's Ring)
+    jr .runP7
+.evSemittMythril:
+    ; Gated by Minwu/Canoe (P7_FLAGS_LO bit 3)
+    ld hl, P7_FLAGS_LO
+    call ReadWRAM3HL
+    bit 3, a
+    jr z, .gateRefuseSFX
+    ld a, 5 ; EV_SEMITT_MYTH (Mythril + Josef)
+    jr .runP7
+.evSnowBell:
+    ; Gated by Mythril (P7_FLAGS_LO bit 4)
+    ld hl, P7_FLAGS_LO
+    call ReadWRAM3HL
+    bit 4, a
+    jr z, .gateRefuseSFX
+    ld a, 6 ; EV_SNOW_BELL (Bell + Gordon)
+    jr .runP7
+.evKashuanSunfire:
+    ld a, 7 ; EV_KASHUAN_SUN (Gated: Goddess's Bell -> Sunfire)
+    jr .runP7
+.evBafskDreadnought:
+    ld a, 8 ; EV_DREAD_SPAWN
+    call P7DispatchCmd
+    ld a, 9 ; EV_DREAD_DESTR (Gated: Sunfire -> Leila + Ship!)
+    jr .runP7
+.evDeistWyvern:
+    ; Gated by Ship (P7_FLAGS_HI bit 0)
+    ld hl, P7_FLAGS_HI
+    call ReadWRAM3HL
+    bit 0, a
+    jr z, .gateRefuseSFX
+    ld a, 10 ; EV_DEIST_WYV (Crystal Rod + Ricard)
+    jr .runP7
+.evMysidiaUltima:
+    ld a, 11 ; EV_MYSIDIA_ULT (Gated: Crystal Rod -> Ultima + Cid's Airship!)
+    jr .runP7
+.evCycloneEmp1:
+    ; Gated by Airship (P7_WORLD_FLAGS bit 2)
+    ld hl, P7_WORLD_FLAGS
+    call ReadWRAM3HL
+    bit 2, a
+    jr z, .gateRefuseSFX
+    ld a, 12 ; EV_CYCLONE_SPWN
+    call P7DispatchCmd
+    ld a, 13 ; EV_CYCLONE_EMP1 (Emperor 1 + Leon!)
+    jr .runP7
+.evPandaFinal:
+    ; Gated by Cyclone cleared (P7_FLAGS_HI bit 3)
+    ld hl, P7_FLAGS_HI
+    call ReadWRAM3HL
+    bit 3, a
+    jr z, .gateRefuseSFX
+    ld a, 14 ; EV_PANDA_EMP2 (Emperor Final -> Ending!)
+    call P7DispatchCmd
+    ld a, STATE_ENDING
+    ld [wGameState], a
+    ld a, 1
+    ld [wEndingNeedInit], a
+    ret
+
+.runP7:
+    call P7DispatchCmd
+    ld a, [wP7CmdRes0]
+    or a
+    jr nz, .gateRefuseSFX
+    ld a, SFX_CONFIRM
+    jp PlaySFX
+.gateRefuseSFX:
+    ld a, SFX_CANCEL
+    jp PlaySFX
 
 ; TryInteractInteriorShop - maps (wIntMapId, wShopTownId) -> authentic NES Bank 14 shop ID (1..17)
 TryInteractInteriorShop:

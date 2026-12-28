@@ -172,6 +172,7 @@ def main():
     pyboy.set_emulation_speed(0)
     for _ in range(180):
         pyboy.tick()
+    pyboy.memory[syms["wDebugMode"]] = 1
     # Start New Game -> Naming (4 chars) -> Overworld
     tap(pyboy, "a", hold=4, wait=15)
     for _ in range(4):
@@ -191,7 +192,7 @@ def main():
     assert read_wram3(pyboy, P7_FLAGS_LO) & 0x01, "Intro defeat flag not set"
     assert read_wram3(pyboy, P7_STAGE) == 1, "Stage should be 1 after intro"
     assert pyboy.memory[syms["wCurrentBGM"]] == 6, "Expected BGM_BOSS (6 -> NES Track 16)"
-    show_scene(pyboy, syms, SCENE_BK_INTRO, "build/p7_black_knights.png", STATE_OVERWORLD)
+    show_scene(pyboy, syms, SCENE_BK_INTRO, "build/p7_black_knights.png", 9)  # Wakes in Altair Rebel HQ ($5E)!
     checkpoints_passed += 1
     print("[1/10] 4 Black Knights intro defeat (not Game Over) + build/p7_black_knights.png: PASS")
 

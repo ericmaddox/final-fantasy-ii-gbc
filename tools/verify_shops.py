@@ -97,12 +97,14 @@ def main():
     for _ in range(5):
         press(pb, "start", hold=4, wait=15)
     wait_lcd_on(pb, 30)
-
-    # Walk North into Altair ($05)
-    pb.button_press("up")
-    for _ in range(24):
+    # Pass 4 Black Knights intro -> wake in Rebel HQ ($5E) -> walk south into Altair ($05)!
+    press(pb, "a", hold=4, wait=25)
+    pb.button_press("down")
+    for _ in range(100):
         pb.tick()
-    pb.button_release("up")
+        if pb.memory[syms["wIntMapId"]] == 0x05:
+            break
+    pb.button_release("down")
     wait_lcd_on(pb, 40)
 
     altair_grid, altair_props = load_interior_grid(0x05)

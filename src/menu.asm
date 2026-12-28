@@ -180,6 +180,9 @@ MenuInit::
     call DrawBottomLine1
     call UpdateMenuCursorSprite
 
+    xor a
+    ld [wMenuSubMode], a
+    ld [wJoypadPressed], a
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
     ldh [rLCDC], a
     ret
@@ -188,9 +191,27 @@ MenuUpdate::
     ld a, [wJoypadPressed]
     ld b, a
 
-    ; B exits Menu back to Overworld, Town, or Interior
-    and PADF_B
+    ; B (or START in release mode) cancels sub-confirm or exits Menu cleanly
+    and PADF_B | PADF_START
     jr z, .chkDown
+    ; If START was pressed in debug mode, let legacy M6/confirm handle it only if not B
+    ld a, b
+    and PADF_B
+    jr nz, .doCancelOrExit
+    ld a, [wDebugMode]
+    or a
+    jr nz, .chkDown
+.doCancelOrExit:
+    ld a, [wMenuSubMode]
+    or a
+    jr z, .exitMenu
+    xor a
+    ld [wMenuSubMode], a
+    ld hl, StrMenuPrompt
+    jp DrawBottomLine1
+.exitMenu:
+    xor a
+    ld [wJoypadPressed], a
     ld a, [wMenuReturnState]
     ld [wGameState], a
     cp STATE_TOWN
@@ -213,6 +234,8 @@ MenuUpdate::
     ld a, b
     and PADF_DOWN
     jr z, .chkUp
+    xor a
+    ld [wMenuSubMode], a
     ld a, [wMenuCursor]
     inc a
     cp 6
@@ -226,6 +249,8 @@ MenuUpdate::
     ld a, b
     and PADF_UP
     jr z, .chkConfirm
+    xor a
+    ld [wMenuSubMode], a
     ld a, [wMenuCursor]
     or a
     jr nz, .decC
@@ -236,8 +261,9 @@ MenuUpdate::
     jp UpdateMenuCursorSprite
 
 .chkConfirm:
+    ; ONLY A confirms menu options (START never confirms Item/Save in release mode!)
     ld a, b
-    and PADF_A | PADF_START
+    and PADF_A
     ret z
 
     ld a, [wMenuCursor]
@@ -251,12 +277,49 @@ MenuUpdate::
     jp z, .doStatus
     cp 4
     jp z, .doOrder
-    ; 5 = Save
+    ; 5 = Save (requires explicit 2-step confirmation in release mode)
+    ld a, [wDebugMode]
+    or a
+    jr nz, .execSave
+    ld a, [wMenuSubMode]
+    cp 4
+    jr z, .execSave
+    ld a, 4
+    ld [wMenuSubMode], a
+    ld hl, StrConfirmSave
+    jp DrawBottomLine1
+.execSave:
+    xor a
+    ld [wMenuSubMode], a
     call SaveGameToSRAM
     ld hl, StrMenuSaved
     jp DrawBottomLine1
 
 .doItem:
+    ; Release mode: refuse if HP already full, and require explicit 2-step confirmation!
+    ld a, [wDebugMode]
+    or a
+    jr nz, .execItem
+    ld a, [wParty + CHAR_HP]
+    ld c, a
+    ld a, [wParty + CHAR_MAXHP]
+    cp c
+    jr z, .hpFull
+    ld a, [wMenuSubMode]
+    cp 2
+    jr z, .execItem
+    ld a, 2
+    ld [wMenuSubMode], a
+    ld hl, StrConfirmPot
+    jp DrawBottomLine1
+.hpFull:
+    xor a
+    ld [wMenuSubMode], a
+    ld hl, StrMenuHPFull
+    jp DrawBottomLine1
+.execItem:
+    xor a
+    ld [wMenuSubMode], a
     ; Use 1 Potion on Firion (+15 HP, capped at MaxHP)
     ld a, [wItemPotions]
     or a
@@ -283,6 +346,25 @@ MenuUpdate::
     jp DrawBottomLine1
 
 .doMagic:
+    ; Release mode: refuse if HP already full, and require explicit 2-step confirmation!
+    ld a, [wDebugMode]
+    or a
+    jr nz, .execMagic
+    ld a, [wParty + CHAR_HP]
+    ld c, a
+    ld a, [wParty + CHAR_MAXHP]
+    cp c
+    jr z, .hpFull
+    ld a, [wMenuSubMode]
+    cp 3
+    jr z, .execMagic
+    ld a, 3
+    ld [wMenuSubMode], a
+    ld hl, StrConfirmCure
+    jp DrawBottomLine1
+.execMagic:
+    xor a
+    ld [wMenuSubMode], a
     ; Maria casts field Cure (-3 MP, +20 HP to Firion)
     ld hl, wParty + 16 + CHAR_MP
     ld a, [hl]
@@ -350,6 +432,20 @@ RefreshMenuPartyPanel:
 .lp:
     push bc
     push de
+    ; Skip empty slot (e.g., Leon absent at game start: wPartySlotIds[c] == $FF)
+    ld hl, wPartySlotIds
+    ld a, c
+    add l
+    ld l, a
+    jr nc, .ncSlot
+    inc h
+.ncSlot:
+    ld a, [hl]
+    cp $FF
+    jr nz, .slotPresent
+    pop de
+    jr .nextChar
+.slotPresent:
     ; Row indicator ('F' or 'B')
     ld a, c
     swap a
@@ -420,6 +516,7 @@ RefreshMenuPartyPanel:
     call Write2DigM
 
     pop de
+.nextChar:
     ld hl, 64 ; 2 rows per character
     add hl, de
     ld d, h
@@ -1110,6 +1207,10 @@ StrCmdSave:        db "Save  "
 MenuPartyNames:    db "FIRMARGUYLEO"
 
 StrMenuPrompt:     db "Select menu option"
+StrMenuHPFull:     db "HP already full!  "
+StrConfirmPot:     db "Use Potion? A:Yes "
+StrConfirmCure:    db "Cast Cure?  A:Yes "
+StrConfirmSave:    db "Save game?  A:Yes "
 StrMenuSaved:      db "Saved to SRAM!    "
 StrMenuUsedPot:    db "Potion healed 15! "
 StrMenuNoPot:      db "No Potions left!  "

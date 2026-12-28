@@ -405,21 +405,47 @@ def main():
     for nm in custom_names:
         type_custom_name(pb, syms, nm)
     wait_lcd_on(pb, 30)
-    assert pb.memory[syms["wGameState"]] == 1, f"Expected STATE_OVERWORLD (1) after naming, got {pb.memory[syms['wGameState']]}"
+    assert pb.memory[syms["wGameState"]] == 14, f"Expected 4 Black Knights (14) after naming, got {pb.memory[syms['wGameState']]}"
     assert pb.memory[syms["wDebugMode"]] == 0, "wDebugMode must be 0 in release play!"
-    assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
+    # Press A through 4 Black Knights -> wake in Rebel HQ ($5E) with Leon absent (3 chars: HERO, ARIA, BRAD)
+    press(pb, "a", hold=4, wait=25)
+    assert pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x5E
 
-    # Open Party Menu (B) and verify all 4 custom names appear WITHOUT stray 'F ' prefix!
-    press(pb, "b", hold=4, wait=15)
+    # Open Party Menu (START) and verify starting 3 custom names appear WITHOUT stray 'F ' prefix & without Leon!
+    press(pb, "start", hold=4, wait=15)
     assert pb.memory[syms["wGameState"]] == 5, f"Expected STATE_MENU (5), got {pb.memory[syms['wGameState']]}"
     menu_scr = read_scrn0_text(pb)
-    for nm in custom_names:
+    for nm in custom_names[:3]:
         assert nm in menu_scr, f"[FAIL Item 3] Custom name {nm!r} missing from Party Menu:\n{menu_scr}"
         assert f"F {nm}" not in menu_scr, f"[FAIL Defect 6] Stray 'F ' prefix before {nm!r} in Party Menu:\n{menu_scr}"
+    assert custom_names[3] not in menu_scr, f"Leon ({custom_names[3]}) must be absent at start!"
     pb.screen.image.save("build/play_custom_menu.png")
     press(pb, "b", hold=4, wait=15)
-    assert pb.memory[syms["wGameState"]] == 1
-    print(f"  [PASS] 1. Naming flow: New Game -> STATE_NAMING -> custom names {custom_names} verified in Party Menu")
+    assert pb.memory[syms["wGameState"]] == 9
+    # Walk out of Rebel HQ -> Altair -> Overworld (91, 118)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntMapId"]] == 0x05:
+            break
+    pb.button_release("down")
+    wait_lcd_on(pb, 30)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntY"]] >= 19:
+            break
+    pb.button_release("down")
+    for _ in range(8): pb.tick()
+    pb.button_press("left")
+    for _ in range(200):
+        pb.tick()
+        if pb.memory[syms["wGameState"]] == 1:
+            break
+    pb.button_release("left")
+    wait_lcd_on(pb, 30)
+    assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
+    print(f"  [PASS] 1. Naming flow: New Game -> STATE_NAMING -> 4 Black Knights -> Rebel HQ -> custom names {custom_names[:3]} verified (Leon absent)")
 
     # =========================================================================
     # 2. ALTAIR BUILDING ENTRY, INTERIORS & WORKING SHOPS (ALL 7 BUILDINGS)
@@ -622,6 +648,29 @@ def main():
         pb.tick()
     for _ in range(5):
         press(pb, "start", hold=4, wait=15)
+    # Pass 4 Black Knights intro -> Rebel HQ -> Altair -> Overworld (91, 118)
+    press(pb, "a", hold=4, wait=25)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntMapId"]] == 0x05:
+            break
+    pb.button_release("down")
+    wait_lcd_on(pb, 30)
+    pb.button_press("down")
+    for _ in range(100):
+        pb.tick()
+        if pb.memory[syms["wIntY"]] >= 19:
+            break
+    pb.button_release("down")
+    for _ in range(8): pb.tick()
+    pb.button_press("left")
+    for _ in range(200):
+        pb.tick()
+        if pb.memory[syms["wGameState"]] == 1:
+            break
+    pb.button_release("left")
+    wait_lcd_on(pb, 30)
     assert pb.memory[syms["wGameState"]] == 1
     assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
 

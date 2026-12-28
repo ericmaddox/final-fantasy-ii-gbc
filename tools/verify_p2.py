@@ -363,7 +363,7 @@ def main():
             pyboy.screen.image.save("build/p2_naming.png")
         tap(pyboy, "start", hold=3, wait=12)
 
-    assert pyboy.memory[syms["wGameState"]] == 1, "Naming screen did not exit to Overworld after 4th char!"
+    assert pyboy.memory[syms["wGameState"]] == 14, "Naming screen did not enter 4 Black Knights intro (14) after 4th char!"
     got_names = [read_party_name(pyboy, syms, i) for i in range(4)]
     assert got_names == custom_names, f"Stored party names mismatch: got {got_names}, expected {custom_names}"
 

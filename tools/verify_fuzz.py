@@ -60,8 +60,12 @@ def fuzz_state(label, setup_fn, syms, frames, seed):
             assert 0 <= st <= 14, f"[FAIL Fuzz {label} @ {f}] Invalid wGameState={st}"
             assert 0xD000 <= sp <= 0xDFFF, f"[FAIL Fuzz {label} @ {f}] Stack overflow/underflow SP=${sp:04X}"
             assert 1 <= bk <= 31, f"[FAIL Fuzz {label} @ {f}] Invalid ROM bank={bk}"
-            assert fc != prev_fc or (pb.memory[0xFF40] & 0x80) == 0, f"[FAIL Fuzz {label} @ {f}] Frame counter frozen (hang)!"
-            prev_fc = fc
+            # Verify live frame counter advances across 15 ticks (>6-frame LCD-OFF VRAM init, <256 mod wrap)
+            for _ in range(15):
+                pb.tick()
+            fc2 = pb.memory[syms["wFrameCounter"]]
+            assert fc2 != fc or (pb.memory[0xFF40] & 0x80) == 0, f"[FAIL Fuzz {label} @ {f}] Frame counter frozen (hang)!"
+            prev_fc = fc2
 
     if held is not None:
         pb.button_release(held)

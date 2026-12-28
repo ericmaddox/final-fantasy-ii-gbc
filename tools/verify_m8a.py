@@ -48,6 +48,7 @@ def main():
 
     for _ in range(180):
         pb.tick()
+    pb.memory[syms["wDebugMode"]] = 1
 
     # Title -> Overworld at (91, 118)
     for _ in range(5):
