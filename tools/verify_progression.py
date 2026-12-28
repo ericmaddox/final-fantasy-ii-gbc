@@ -138,19 +138,21 @@ def main():
             break
     pb.button_release("down")
     tick(pb, 15)
-    pb.button_press("down")
-    for _ in range(100):
-        pb.tick()
-        if pb.memory[syms["wIntY"]] >= 19:
-            break
-    pb.button_release("down")
-    tick(pb, 8)
-    pb.button_press("left")
-    for _ in range(200):
-        pb.tick()
-        if pb.memory[syms["wGameState"]] == 1:
-            break
-    pb.button_release("left")
+    for btn, cond in [
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 15),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 12),
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 20),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 7),
+        ("up",    lambda: pb.memory[syms["wIntY"]] <= 19),
+        ("left",  lambda: pb.memory[syms["wGameState"]] == 1),
+    ]:
+        pb.button_press(btn)
+        for _ in range(200):
+            pb.tick()
+            if cond():
+                break
+        pb.button_release(btn)
+        tick(pb, 6)
     tick(pb, 15)
     assert pb.memory[syms["wGameState"]] == 1
 

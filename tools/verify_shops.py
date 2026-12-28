@@ -25,6 +25,7 @@ from verify_play import (
     read_scrn0_text,
     load_interior_grid,
     bfs_interior_path,
+    load_town_npcs,
     walk_interior_steps,
     load_overworld_data,
     walk_overworld_to,
@@ -120,7 +121,7 @@ def main():
     for sname, (dx, dy), dest, hdr, items, shot, is_inn in altair_shops:
         cur = (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]])
         app = (dx, dy + 1)
-        walk_interior_steps(pb, syms, bfs_interior_path(altair_grid, altair_props, cur, app, blocked_npcs={(11, 16)}))
+        walk_interior_steps(pb, syms, bfs_interior_path(altair_grid, altair_props, cur, app, blocked_npcs=load_town_npcs(0x05)))
         walk_interior_steps(pb, syms, ["up"])
         assert pb.memory[syms["wIntMapId"]] == dest
         # Walk up to the shop counter (4 steps north) so shopkeeper/innkeeper behind counter is in view!
@@ -147,7 +148,7 @@ def main():
 
     # D-09: Exit Altair while HOLDING LEFT across the transition -> MUST NOT auto-walk or re-enter!
     cur = (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]])
-    walk_interior_steps(pb, syms, bfs_interior_path(altair_grid, altair_props, cur, (2, 19), blocked_npcs={(11, 16)}))
+    walk_interior_steps(pb, syms, bfs_interior_path(altair_grid, altair_props, cur, (2, 19), blocked_npcs=load_town_npcs(0x05)))
     pb.button_press("left")
     for _ in range(18):
         pb.tick()
@@ -189,7 +190,7 @@ def main():
         for sname, (dx, dy), dest, hdr, items, is_inn in tshops:
             cur = (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]])
             app = (dx, dy + 1)
-            walk_interior_steps(pb, syms, bfs_interior_path(tgrid, tprops, cur, app))
+            walk_interior_steps(pb, syms, bfs_interior_path(tgrid, tprops, cur, app, blocked_npcs=load_town_npcs(tmap)))
             walk_interior_steps(pb, syms, ["up"])
             assert pb.memory[syms["wIntMapId"]] == dest
             walk_interior_steps(pb, syms, ["up", "up", "up", "up"])
