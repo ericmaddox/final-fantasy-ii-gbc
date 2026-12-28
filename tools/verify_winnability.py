@@ -74,11 +74,11 @@ BOSS_SCENARIOS = [
     (11,  "Adamantoise",   450,  "early", dict(hp=190, mp=50,  str=24, agi=16, sta=20, spi=18, eva_cnt=2, eva_pct=65, def_=24, atk=22, wpn=0x54, wpn_lv=3, cure_lv=3, wall_lv=0, use_wall=False, seed=0x22)),
     (108, "Red Soul",      540,  "mid",   dict(hp=340, mp=140, str=34, agi=22, sta=28, spi=28, eva_cnt=3, eva_pct=70, def_=32, atk=34, wpn=0x55, wpn_lv=5, cure_lv=5, wall_lv=2, use_wall=True,  seed=0x33)),
     # Late bosses (Gigas trio + Emperor 1 & 2)
-    (114, "Fire Gigas",    1800, "late",  dict(hp=520, mp=300, str=48, agi=32, sta=42, spi=38, eva_cnt=4, eva_pct=75, def_=45, atk=50, wpn=0x55, wpn_lv=7, cure_lv=6, wall_lv=2, use_wall=True,  seed=0x44)),
-    (115, "Ice Gigas",     2000, "late",  dict(hp=580, mp=320, str=52, agi=34, sta=46, spi=40, eva_cnt=4, eva_pct=75, def_=48, atk=55, wpn=0x55, wpn_lv=7, cure_lv=6, wall_lv=4, use_wall=True,  seed=0x55)),
-    (116, "Thunder Gigas", 2500, "late",  dict(hp=650, mp=400, str=58, agi=36, sta=50, spi=44, eva_cnt=4, eva_pct=75, def_=52, atk=62, wpn=0x55, wpn_lv=8, cure_lv=7, wall_lv=4, use_wall=True,  seed=0x66)),
-    (126, "Emperor 1",     7000, "end",   dict(hp=950, mp=999, str=78, agi=48, sta=68, spi=60, eva_cnt=6, eva_pct=80, def_=68, atk=85, wpn=0x55, wpn_lv=10, cure_lv=8, wall_lv=6, use_wall=True,  seed=0x77)),
-    (127, "Emperor 2",    10000, "final", dict(hp=1200, mp=4000, str=90, agi=55, sta=80, spi=70, eva_cnt=7, eva_pct=85, def_=78, atk=100, wpn=0x55, wpn_lv=12, cure_lv=10, wall_lv=8, use_wall=True, use_ultima_on_slow=True, seed=0x88)),
+    (114, "Fire Gigas",    1800, "late",  dict(hp=520, mp=300, str=48, agi=32, sta=42, spi=38, eva_cnt=4, eva_pct=75, def_=45, atk=50, wpn=0x5C, wpn_lv=7, cure_lv=6, wall_lv=2, use_wall=True,  seed=0x44)),
+    (115, "Ice Gigas",     2000, "late",  dict(hp=580, mp=320, str=52, agi=34, sta=46, spi=40, eva_cnt=4, eva_pct=75, def_=48, atk=55, wpn=0x5B, wpn_lv=7, cure_lv=6, wall_lv=4, use_wall=True,  seed=0x55)),
+    (116, "Thunder Gigas", 2500, "late",  dict(hp=650, mp=400, str=58, agi=36, sta=50, spi=44, eva_cnt=4, eva_pct=75, def_=52, atk=62, wpn=0x5E, wpn_lv=8, cure_lv=7, wall_lv=4, use_wall=True,  seed=0x66)),
+    (126, "Emperor 1",     7000, "end",   dict(hp=950, mp=999, str=78, agi=48, sta=68, spi=60, eva_cnt=6, eva_pct=80, def_=68, atk=85, wpn=0x5F, wpn_lv=10, cure_lv=8, wall_lv=6, use_wall=True,  seed=0x77)),
+    (127, "Emperor 2",    10000, "final", dict(hp=1200, mp=4000, str=90, agi=55, sta=80, spi=70, eva_cnt=7, eva_pct=85, def_=78, atk=100, wpn=0x60, wpn_lv=12, cure_lv=10, wall_lv=8, use_wall=True, use_ultima_on_slow=True, seed=0x88)),
 ]
 
 MAX_TURNS = 600
@@ -327,6 +327,20 @@ def main():
     hp_after_clamp = read_char_hp(pb, 0)
     assert hp_after_clamp == 400, f".doSpellHeal MaxHP clamp bug! 390/400 -> {hp_after_clamp}"
     print(f"  [PASS] .doSpellHeal 16-bit carry & MaxHP clamp: 230->{hp_after_wrap}/400, 390->{hp_after_clamp}/400")
+    # Deterministic late-game NES weapon ATK check: Masamune ($60, ATK=150) vs Mythril Swd ($55, ATK=20)
+    # Against Fire Gigas (#114, DEF=100) with STR=50 (base=25), Mythril hits 1-dmg floor; Masamune deals > 20!
+    p4_cmd(pb, syms, 9, 114)
+    write_wram3(pb, test_base + P3C_STR, 50)
+    write_wram3(pb, test_base + P3C_WPN_LV + 4, 4)
+    write_wram3(pb, test_base + P3C_EQ_RHAND, 0x55)
+    write_wram3(pb, test_base + P3C_EQ_LHAND, 0x00)
+    pb.memory[syms["wP4RngSeed"]] = 0x10
+    d_myth, c_myth, _, _ = p4_cmd(pb, syms, 2, 0, 0)
+    write_wram3(pb, test_base + P3C_EQ_RHAND, 0x60)
+    pb.memory[syms["wP4RngSeed"]] = 0x10
+    d_masa, c_masa, _, _ = p4_cmd(pb, syms, 2, 0, 0)
+    assert d_masa > 20 and d_masa > d_myth, f"Expected Masamune ($60) > 20 & > Mythril ($55), got {d_masa} vs {d_myth}"
+    print(f"  [PASS] NES weapon ATK table ($3A..$6E): #114 (DEF=100) Mythril $55->{d_myth} dmg vs Masamune $60->{d_masa} dmg")
     all_ok = True
     for mon_id, name, expected_hp, tier, cfg in BOSS_SCENARIOS:
         res = fight_boss(pb, syms, mon_id, name, expected_hp, tier, cfg)

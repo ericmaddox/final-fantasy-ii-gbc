@@ -531,38 +531,33 @@ GetWeaponAtkFromID:
     jr c, .zero
     cp $6F
     jr nc, .zero
-    ; Exact NES Bank 12 ATK values for key weapons
-    cp ITEM_KNIFE
-    ld b, 3
-    jr z, .retB
-    cp ITEM_STAFF
-    ld b, 4
-    jr z, .retB
-    cp ITEM_SPEAR
-    ld b, 6
-    jr z, .retB
-    cp ITEM_BROADSWORD
-    ld b, 8
-    jr z, .retB
-    cp ITEM_LONGSWORD
-    ld b, 13
-    jr z, .retB
-    cp ITEM_MYTHRIL_SWD
-    ld b, 20
-    jr z, .retB
-    cp ITEM_AXE
-    ld b, 10
-    jr z, .retB
-    cp ITEM_BOW
-    ld b, 1
-    jr z, .retB
-    ld b, 8
-.retB:
-    ld a, b
+    sub $3A
+    push hl
+    ld hl, P4NesWeaponAtk
+    add l
+    ld l, a
+    jr nc, .waNc
+    inc h
+.waNc:
+    ld a, [hl]
+    pop hl
     ret
 .zero:
     xor a
     ret
+
+; Exact NES Bank 12 weapon ATK values (b12[$00FE + (id-$31)*9 + 3]) for IDs $3A..$6E (53 bytes).
+; Covers Knife $3A=3, Staff $41=4, Spear $4A=6, Broadsword $53=8, Longsword $54=13,
+; Mythril Swd $55=20, Flame Swd $5B=63, Icebrand $5C=72, Sun Blade $5E=83,
+; Excalibur $5F=100, Masamune $60=150, Axe $61=10, Bow $68=1.
+P4NesWeaponAtk:
+    db   3,   7,  14,  32,  50,  69,  86,   4 ; $3A..$41
+    db   9,  16,  28,  40,  53,  64,  78,  90 ; $42..$49
+    db   6,  11,  18,  30,  42,  54,  66,  78 ; $4A..$51
+    db  90,   8,  13,  20,  25,  30,  42,   0 ; $52..$59
+    db  52,  63,  72,  78,  83, 100, 150,  10 ; $5A..$61
+    db  15,  22,  27,  58,  76,  95,   1,   5 ; $62..$69
+    db  13,  25,  42,  56,   0 ; $6A..$6E
 
 ; ---------------------------------------------------------------------------
 ; 3. P4EnemyAttackCharImpl (arg0=enemy, arg1=char -> res0=dmg, res1=evaded)
