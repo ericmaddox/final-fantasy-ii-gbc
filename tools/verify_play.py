@@ -326,25 +326,35 @@ def walk_overworld_to(pb, syms, ow, p0, goal, battle_state):
     start = (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]])
     path = bfs_overworld_path(ow, p0, start, goal)
     for btn in path:
-        if pb.memory[syms["wGameState"]] != 1:
-            break
-        pb.button_press(btn)
-        for _ in range(3):
-            pb.tick()
-        pb.button_release(btn)
-        for _ in range(10):
-            pb.tick()
-            if pb.memory[syms["wStepTimer"]] == 0:
+        retries = 0
+        while retries < 8:
+            if pb.memory[syms["wGameState"]] != 1:
                 break
-        st = pb.memory[syms["wGameState"]]
-        if st == 4:  # Random battle!
-            battle_state["count"] += 1
-            check_nm = not battle_state["names_checked"]
-            flee_battle_by_joypad(pb, syms, check_custom_names=check_nm)
-            if check_nm:
-                battle_state["names_checked"] = True
-        elif st != 1:
-            wait_lcd_on(pb, 40)
+            bx, by = pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]
+            pb.button_press(btn)
+            for _ in range(3):
+                pb.tick()
+            pb.button_release(btn)
+            for _ in range(10):
+                pb.tick()
+                if pb.memory[syms["wStepTimer"]] == 0:
+                    break
+            st = pb.memory[syms["wGameState"]]
+            if st == 4:  # Random battle interrupted this step -> flee and retry if tile did not advance
+                battle_state["count"] += 1
+                check_nm = not battle_state["names_checked"]
+                flee_battle_by_joypad(pb, syms, check_custom_names=check_nm)
+                if check_nm:
+                    battle_state["names_checked"] = True
+                if (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (bx, by):
+                    retries += 1
+                    continue
+                break
+            if st != 1:
+                wait_lcd_on(pb, 40)
+                break
+            break
+        if pb.memory[syms["wGameState"]] != 1:
             break
     return len(path)
 
