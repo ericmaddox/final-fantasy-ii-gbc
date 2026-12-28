@@ -422,6 +422,16 @@ P4BattleUIUpdate::
     call P7DispatchCmd
     jr .returnToStoryInt
 .sv38:
+    ld hl, P7_GIGAS_STAGE
+    call ReadWRAM3HL
+    cp 2
+    jr nc, .sv38Final
+    inc a ; 0->1 (Fire cleared -> Ice next), 1->2 (Ice cleared -> Thunder next)
+    call WriteWRAM3HL
+    jr .returnToStoryInt
+.sv38Final:
+    ld a, 3 ; All 3 Gigas cleared
+    call WriteWRAM3HL
     ld a, 11 ; EV_MYSIDIA_ULT (Ultima + Cid's Airship)
     call P7DispatchCmd
     jr .returnToStoryInt

@@ -32,6 +32,7 @@ DEF P7_KW_HI        EQU $D1F7 ; bit0=Dragoon, 1=Wyvern, 2=Cyclone, 3=Jade
 DEF P7_CHEST_BITS   EQU $D1F8 ; 8 bytes = 64 persistent chest bits ($D1F8-$D1FF)
 DEF P7_BOSS_PHASE   EQU $D200 ; Multi-phase boss AI phase (0, 1, 2)
 DEF P7_ACTIVE_GUEST EQU $D201 ; NES char ID in slot 3 (3=Minwu,4=Josef,5=Gordon,6=Leila,7=Ricard,8=Leon)
+DEF P7_GIGAS_STAGE  EQU $D202 ; Mysidia Tower Gigas sequence: 0=Fire(#114), 1=Ice(#115), 2=Thunder(#116), 3=cleared
 
 ; P7 Story Event IDs (for P7TriggerEvent)
 DEF EV_INTRO_BK     EQU 1  ; 4 Black Knights unwinnable battle -> Altair wake-up

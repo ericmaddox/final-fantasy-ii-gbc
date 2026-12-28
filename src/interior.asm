@@ -1944,7 +1944,7 @@ HandleLiveProgressionNPC:
     ld hl, P7_FLAGS_LO
     call ReadWRAM3HL
     bit 4, a
-    jr z, .gateRefuseSFX
+    jp z, .gateRefuseSFX
     ; NES Bank 12 #11 ($0B): HP=450, ATK=50, DEF=60, HITS=2, ACC=75%, EVA=0x0%
     ld a, 11
     ld b, 34
@@ -1975,13 +1975,28 @@ HandleLiveProgressionNPC:
     ld a, 10 ; EV_DEIST_WYV (Crystal Rod + Ricard)
     jr .runP7
 .evMysidiaUltima:
-    ; Gated by Crystal Rod (P7_KEY_LO bit 7); real NES Thunder Gigas (#116) boss battle before Ultima/Airship!
+    ; Gated by Crystal Rod (P7_KEY_LO bit 7); sequential NES Gigas trio (#114 Fire -> #115 Ice -> #116 Thunder)
     ld hl, P7_KEY_LO
     call ReadWRAM3HL
     bit 7, a
-    jr z, .gateRefuseSFX
-    ; NES Bank 12 #116 ($74): HP=2500, ATK=150, DEF=150, HITS=8, ACC=60%, AI=$33, grp=39 (slot 0=800G)
+    jp z, .gateRefuseSFX
+    ld hl, P7_GIGAS_STAGE
+    call ReadWRAM3HL
+    cp 1
+    jr z, .gigasIce
+    cp 2
+    jr nc, .gigasThunder
+    ; Stage 0: NES Bank 12 #114 ($72) Fire Gigas: HP=1800, ATK=100, DEF=100, HITS=6, AI=$2B, grp=37 (slot 0=600G)
+    ld a, 114
+    jr .launchGigas
+.gigasIce:
+    ; Stage 1: NES Bank 12 #115 ($73) Ice Gigas: HP=2000, ATK=120, DEF=120, HITS=7, AI=$32, grp=38 (slot 0=600G)
+    ld a, 115
+    jr .launchGigas
+.gigasThunder:
+    ; Stage 2+: NES Bank 12 #116 ($74) Thunder Gigas: HP=2500, ATK=150, DEF=150, HITS=8, AI=$33, grp=39 (slot 0=800G)
     ld a, 116
+.launchGigas:
     ld b, 38
     ld c, 1 ; Dungeon/Castle backdrop
     jp LaunchStoryBossBattle
