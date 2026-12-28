@@ -349,9 +349,27 @@ def walk_overworld_to(pb, syms, ow, p0, goal, battle_state):
     return len(path)
 
 
+def load_town_npcs(mid):
+    """Read NPC coordinates for map `mid` from generated build/assets/int_npcs.inc."""
+    import os
+    blocked = set()
+    inc = "build/assets/int_npcs.inc"
+    if os.path.exists(inc):
+        with open(inc) as f:
+            for line in f:
+                s = line.split(";")[0].strip()
+                if s.startswith("db $") and "," in s:
+                    parts = [p.strip() for p in s[3:].split(",")]
+                    if len(parts) >= 3 and parts[0].startswith("$"):
+                        if int(parts[0][1:], 16) == mid:
+                            blocked.add((int(parts[1]), int(parts[2])))
+    return blocked
+
+
 def exit_current_town_by_joypad(pb, syms, mid):
     """Walk from current interior spawn to nearest overworld exit tile or map boundary."""
     grid, props = load_interior_grid(mid)
+    blocked_npcs = load_town_npcs(mid)
     start = (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]])
     # BFS to either a prop0==$C0 tile or an edge-adjacent tile stepping off the 32x32 map
     q = deque([(start, [])])
@@ -364,7 +382,7 @@ def exit_current_town_by_joypad(pb, syms, mid):
             if not (0 <= nx < 32 and 0 <= ny < 32):
                 exit_path = path + [btn]
                 break
-            if (nx, ny) in vis:
+            if (nx, ny) in vis or (nx, ny) in blocked_npcs:
                 continue
             p0 = props[grid[ny * 32 + nx] * 2]
             if p0 == 0xC0 or (p0 == 0x40 and (nx < 2 or nx >= 30 or ny < 2 or ny >= 30)):
@@ -430,19 +448,21 @@ def main():
             break
     pb.button_release("down")
     wait_lcd_on(pb, 30)
-    pb.button_press("down")
-    for _ in range(100):
-        pb.tick()
-        if pb.memory[syms["wIntY"]] >= 19:
-            break
-    pb.button_release("down")
-    for _ in range(8): pb.tick()
-    pb.button_press("left")
-    for _ in range(200):
-        pb.tick()
-        if pb.memory[syms["wGameState"]] == 1:
-            break
-    pb.button_release("left")
+    for btn, cond in [
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 15),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 12),
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 20),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 7),
+        ("up",    lambda: pb.memory[syms["wIntY"]] <= 19),
+        ("left",  lambda: pb.memory[syms["wGameState"]] == 1),
+    ]:
+        pb.button_press(btn)
+        for _ in range(200):
+            pb.tick()
+            if cond():
+                break
+        pb.button_release(btn)
+        for _ in range(6): pb.tick()
     wait_lcd_on(pb, 30)
     assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
     print(f"  [PASS] 1. Naming flow: New Game -> STATE_NAMING -> 4 Black Knights -> Rebel HQ -> custom names {custom_names[:3]} verified (Leon absent)")
@@ -474,7 +494,7 @@ def main():
 
     # Defect 1 & 4 & 2 checks: NPC stays anchored (no mimic), camera centered, rendered dialogue readable!
     altair_grid, altair_props = load_interior_grid(0x05)
-    altair_npcs = {(11, 16)}  # Townsperson NPC in Altair
+    altair_npcs = {(11, 16), (13, 9), (13, 16), (8, 19), (16, 20), (22, 9), (4, 18)}  # Townsperson NPC in Altair
     path_npc = bfs_interior_path(altair_grid, altair_props, (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]), (11, 17), blocked_npcs=altair_npcs)
     walk_interior_steps(pb, syms, path_npc)
     verify_interior_vram_matches_wram2(pb, syms, "Altair after walk to (11,17)")
@@ -612,7 +632,7 @@ def main():
         tgrid, tprops = load_interior_grid(tmap)
         tcur = (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]])
         tapp = (inn_x, inn_y + 1)
-        walk_interior_steps(pb, syms, bfs_interior_path(tgrid, tprops, tcur, tapp))
+        walk_interior_steps(pb, syms, bfs_interior_path(tgrid, tprops, tcur, tapp, blocked_npcs=load_town_npcs(tmap)))
         walk_interior_steps(pb, syms, ["up"])
         assert pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x2B, (
             f"[FAIL Item 2] {tname} Inn door ({inn_x},{inn_y}) did not enter Inn ($2B)"
@@ -657,19 +677,21 @@ def main():
             break
     pb.button_release("down")
     wait_lcd_on(pb, 30)
-    pb.button_press("down")
-    for _ in range(100):
-        pb.tick()
-        if pb.memory[syms["wIntY"]] >= 19:
-            break
-    pb.button_release("down")
-    for _ in range(8): pb.tick()
-    pb.button_press("left")
-    for _ in range(200):
-        pb.tick()
-        if pb.memory[syms["wGameState"]] == 1:
-            break
-    pb.button_release("left")
+    for btn, cond in [
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 15),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 12),
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 20),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 7),
+        ("up",    lambda: pb.memory[syms["wIntY"]] <= 19),
+        ("left",  lambda: pb.memory[syms["wGameState"]] == 1),
+    ]:
+        pb.button_press(btn)
+        for _ in range(200):
+            pb.tick()
+            if cond():
+                break
+        pb.button_release(btn)
+        for _ in range(6): pb.tick()
     wait_lcd_on(pb, 30)
     assert pb.memory[syms["wGameState"]] == 1
     assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)

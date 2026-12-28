@@ -991,10 +991,11 @@ AppendInteriorStripEntry:
 ; InteriorUpdate - smooth 32x32 walking + authentic Bank 0 $8B00 collision & warps
 ; ---------------------------------------------------------------------------
 InteriorUpdate::
-    ; If P2 Dialogue window is open, delegate input to Bank 18 dialogue engine
+    ; If P2 Dialogue window is open, clip NPCs overlapping Window & delegate to Bank 18
     ld a, [wP2DlgMode]
     or a
     jr z, .notInDlg
+    call DrawInteriorNPCs
     call P2DialogueUpdate
     ret
 .notInDlg:
@@ -1028,6 +1029,10 @@ InteriorUpdate::
     xor a
     ld [wStepDX], a
     ld [wStepDY], a
+    ; Alternate walk foot parity on every completed town/interior step
+    ld a, [wWalkAnimStep]
+    xor 1
+    ld [wWalkAnimStep], a
 
     call ComputeInteriorCamera
 
@@ -1048,6 +1053,8 @@ InteriorUpdate::
     ret
 
 .checkInput:
+    ; Keep interior NPCs animated on NES 16-frame cadence even while player stands idle
+    call DrawInteriorNPCs
     ; Release mode: START opens Party Menu (B closes menus only; A NEVER opens menu!)
     ; Debug mode: B also opens Party Menu for legacy tests
     ld a, [wDebugMode]
@@ -1540,6 +1547,10 @@ UpdateInteriorSprite:
     ld e, a
 
 WriteFirionOAMAtDE:
+    ; Unified 4-direction walk animation in Towns & Buildings (existing NES Firion $00-$0F):
+    ;   Idle (wStepTimer == 0): clean neutral facing pose
+    ;   Left/Right walking: wStepTimer in 2..6 -> stride ($0C..$0F), else idle ($08..$0B)
+    ;   Down/Up walking: wStepTimer >= 4 -> wWalkAnimStep; wStepTimer < 4 -> wWalkAnimStep ^ 1
     ld a, [wPlayerDir]
     cp DIR_DOWN
     jr z, .dirDown
@@ -1547,20 +1558,67 @@ WriteFirionOAMAtDE:
     jr z, .dirUp
     cp DIR_LEFT
     jr z, .dirLeft
-    ld a, 8
+
+    ; DIR_RIGHT: Left1/Left2 with XFLIP
+    ld a, [wStepTimer]
+    cp 2
+    jr c, .rIdle
+    cp 7
+    jr nc, .rIdle
+    ld a, $0C
+    jr .rDone
+.rIdle:
+    ld a, $08
+.rDone:
     ld c, OAMF_BANK1 | OAMF_XFLIP
     jr .drawOAM
-.dirDown:
-    xor a
-    ld c, OAMF_BANK1
-    jr .drawOAM
-.dirUp:
-    ld a, 4
-    ld c, OAMF_BANK1
-    jr .drawOAM
+
 .dirLeft:
-    ld a, 8
+    ld a, [wStepTimer]
+    cp 2
+    jr c, .lIdle
+    cp 7
+    jr nc, .lIdle
+    ld a, $0C
+    jr .lDone
+.lIdle:
+    ld a, $08
+.lDone:
     ld c, OAMF_BANK1
+    jr .drawOAM
+
+.dirDown:
+    ld b, $00
+    jr .vertAnim
+
+.dirUp:
+    ld b, $04
+.vertAnim:
+    ld a, [wStepTimer]
+    or a
+    jr z, .vertNormal
+    push bc
+    ld b, a
+    ld a, [wWalkAnimStep]
+    ld c, a
+    ld a, b
+    cp 4
+    jr nc, .vertUseC
+    ld a, c
+    xor 1
+    ld c, a
+.vertUseC:
+    ld a, c
+    pop bc
+    or a
+    jr nz, .vertFlip
+.vertNormal:
+    ld a, b
+    ld c, OAMF_BANK1
+    jr .drawOAM
+.vertFlip:
+    ld a, b
+    ld c, OAMF_BANK1 | OAMF_XFLIP
 
 .drawOAM:
     ld b, a
@@ -1658,41 +1716,9 @@ WriteFirionOAMAtDE:
     jp DrawInteriorNPCs
 
 ; ---------------------------------------------------------------------------
-; Interior NPC Table, Interaction & OAM Rendering (Towns, Rebel HQ & ALL Shop Counters!)
-; Format: db map_id, x, y, npc_id, tile_base, obj_pal (6 bytes per NPC; $FF = end)
-; Shopkeeper/Innkeeper/Priest NPCs stand behind each NES counter (y=5/23/24/22)!
+; Extracted NES Bank 0 $B500-$BFFF Interior NPC Table (zero hand-wired table!)
 ; ---------------------------------------------------------------------------
-InteriorNPCTable:
-    db $5E, 13, 26, 0, $10, 1 ; Rebel HQ: Princess Hilda
-    db $5E, 16, 26, 1, $14, 2 ; Rebel HQ: Rebel Guard
-    db $5E, 11, 26, 2, $18, 1 ; Rebel HQ: Minwu
-    db $05, 11, 16, 3, $14, 2 ; Altair:   Townsperson (multi-page Dreadnought speech)
-    ; Shop, Inn, Sanctuary & Pub Counter NPCs (anchored behind counter in every interior!)
-    db $0F,  5,  5, 10, $14, 2 ; Altair Weapon Shopkeeper (behind counter y=6)
-    db $10, 25,  5, 11, $14, 2 ; Altair Armor Shopkeeper  (behind counter y=6)
-    db $11,  5, 23, 12, $18, 1 ; Altair Magic Shopkeeper  (behind counter y=24)
-    db $27, 25, 23, 13, $14, 2 ; Item Shopkeeper          (behind counter y=24)
-    db $2B, 16, 21, 14, $10, 1 ; Innkeeper                (behind Inn counter $0F at y=22)
-    db $2C,  9, 20, 15, $18, 1 ; Sanctuary Priest         (at Sanctuary altar y=19)
-    db $12,  5,  5, 16, $14, 2 ; Gatrea Weapon Shopkeeper (behind counter y=6)
-    db $13, 25,  5, 17, $14, 2 ; Gatrea Armor Shopkeeper  (behind counter y=6)
-    db $14,  5,  5, 18, $14, 2 ; Paloom/Poft Weapon Shopkeeper (behind counter y=6)
-    db $15, 25,  5, 19, $14, 2 ; Paloom/Poft Armor Shopkeeper  (behind counter y=6)
-    db $16,  5, 23, 20, $18, 1 ; Paloom/Poft Magic Shopkeeper  (behind counter y=24)
-    db $18,  6, 19, 21, $14, 2 ; Poft Pub Barkeep              (behind Pub bar $0F at y=20)
-    ; Full NES Progression Story NPCs / Bosses / Transports (live joypad triggers!)
-    db $07, 15, 25, 30, $14, 2 ; Paloom: Ferry Captain (32G -> Poft (148,62))
-    db $08, 15, 22, 31, $14, 2 ; Poft:   Cid (Airship service -> Altair (91,118))
-    db $0C, 15, 24, 32, $10, 1 ; Fynn:   Scott (Gated: Wild Rose -> Scott's Ring)
-    db $2F, 15, 24, 33, $14, 2 ; Semitt Falls: Mythril / Sergeant (Josef joins)
-    db $32, 15, 24, 34, $14, 2 ; Snow Cavern:  Goddess's Bell / Borghen (Gordon joins)
-    db $40, 15, 24, 35, $18, 1 ; Kashuan Keep: Sunfire Brazier (Gated: Goddess's Bell)
-    db $0A, 15, 24, 36, $14, 2 ; Bafsk/Dreadnought: Engine (Gated: Sunfire -> Leila+Ship)
-    db $58, 15, 24, 37, $18, 1 ; Deist:  Wyvern (Gated: Ship -> Crystal Rod + Ricard)
-    db $0B, 15, 24, 38, $18, 1 ; Mysidia: Ultima Tome (Gated: Crystal Rod -> Airship)
-    db $41, 15, 24, 39, $14, 2 ; Fynn Castle / Cyclone: Emperor 1 (Leon joins)
-    db $E0, 15, 24, 40, $14, 2 ; Pandaemonium: Emperor Final (-> Full Ending & Credits)
-    db $FF
+INCLUDE "int_npcs.inc"
 
 ; FindNPCAtDE - checks if any NPC on wIntMapId is at (D, E)
 ; Returns Carry CLEAR and A = npc_id if found; Carry SET if not found.
@@ -2033,16 +2059,33 @@ TryInteractInteriorShop:
     ld a, SFX_CONFIRM
     jp PlaySFX
 
-; DrawInteriorNPCs - renders visible NPCs on wIntMapId into OAM slots 4..15
+; DrawInteriorNPCs - renders up to 8 visible NPCs on wIntMapId into OAM slots 4..35
+; Includes authentic NES 16-frame 2-pose walk animation (paused during dialogue).
 DrawInteriorNPCs:
-    ; Clear OAM slots 4..15 (48 bytes starting at wOAMBuffer + 16)
+    ; Clear OAM slots 4..35 (128 bytes starting at wOAMBuffer + 16; <= 36/40 OAM budget)
     ld hl, wOAMBuffer + 16
-    ld bc, 48
+    ld bc, 128
     call MemClear
 
+    ; Compute NPC animation flip bit: (wFrameCounter & $10) ? OAMF_XFLIP : 0 (paused if wP2DlgMode != 0)
+    xor a
+    ld [wIntNpcAnimFlip], a
+    ld a, [wP2DlgMode]
+    or a
+    jr nz, .animDone
+    ld a, [wFrameCounter]
+    and $10
+    jr z, .animDone
+    ld a, OAMF_XFLIP
+    ld [wIntNpcAnimFlip], a
+.animDone:
     ld hl, InteriorNPCTable
     ld de, wOAMBuffer + 16
 .lp:
+    ; Stop if OAM buffer reached slot 36 (wOAMBuffer + 144) to stay within 36/40 OAM budget
+    ld a, e
+    cp LOW(wOAMBuffer + 144)
+    ret z
     ld a, [hl]
     cp $FF
     ret z
@@ -2079,7 +2122,7 @@ DrawInteriorNPCs:
     ld a, b
     sub c
     cp 10
-    jr nc, .skip3 ; off-screen vertically
+    jp nc, .skip3 ; off-screen vertically
     ld a, b
     swap a
     and $F0 ; (npcY * 16) & $FF
@@ -2091,17 +2134,35 @@ DrawInteriorNPCs:
     add 16
     ld [wIntNpcScrY], a
 
+    ; If dialogue window is open (wP2DlgMode != 0), hide NPCs overlapping the Window layer
+    ; so OBJ sprites never bleed over dialogue text! (OAM Y = screen_y + 16, height = 16 -> clip if Y >= wWinY)
+    ld a, [wP2DlgMode]
+    or a
+    jr z, .npcVisOk
+    ld a, [wWinY]
+    ld b, a
+    ld a, [wIntNpcScrY]
+    cp b
+    jp nc, .skip3
+.npcVisOk:
+
     inc hl ; skip npc_id
     ld a, [hl+] ; tile_base
     ld b, a
     ld a, [hl+] ; obj_pal
     or OAMF_BANK1
     ld c, a
+    ld a, [wIntNpcAnimFlip]
+    or c
+    ld c, a
 
-    ; Emit 2x2 OAM sprite at [DE]
+    ; Emit 2x2 OAM sprite at [DE] (cleanly swapping L/R tiles when XFLIP active!)
     push hl
     ld h, d
     ld l, e
+    bit 5, c
+    jr nz, .npcFlipped
+
     ld a, [wIntNpcScrY]
     ld [hl+], a
     ld a, [wIntNpcScrX]
@@ -2144,7 +2205,53 @@ DrawInteriorNPCs:
     ld [hl+], a
     ld a, c
     ld [hl+], a
+    jr .npcEmitDone
 
+.npcFlipped:
+    ld a, [wIntNpcScrY]
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    ld [hl+], a
+    ld a, b
+    inc a
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, [wIntNpcScrY]
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    add 8
+    ld [hl+], a
+    ld a, b
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, [wIntNpcScrY]
+    add 8
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    ld [hl+], a
+    ld a, b
+    add 3
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+    ld a, [wIntNpcScrY]
+    add 8
+    ld [hl+], a
+    ld a, [wIntNpcScrX]
+    add 8
+    ld [hl+], a
+    ld a, b
+    add 2
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+
+.npcEmitDone:
     ld d, h
     ld e, l
     pop hl
@@ -2199,6 +2306,7 @@ IntPalC3::      INCBIN "int_pal_c3.bin"      ; 128 B ($8F00)
 
 IntChrS3Tbl::   INCBIN "int_chr_s3_tbl.bin"  ; 16 B  (Bank 15 $E5F8)
 IntChrS4Tbl::   INCBIN "int_chr_s4_tbl.bin"  ; 8 B   (Bank 15 $E602)
+NesNpcTables::  INCBIN "nes_npc_tables.bin"  ; 2,808 B (Bank 0 $B500-$BFF7: 78 x 36 B)
 
 SECTION "NESInteriorWRAMScratch", WRAM0
 wIntTmpMeta:    db
@@ -2214,3 +2322,4 @@ wIntOldCamX:    db
 wIntOldCamY:    db
 wIntNpcScrX:    db
 wIntNpcScrY:    db
+wIntNpcAnimFlip: db

@@ -256,20 +256,22 @@ def main():
     pb.screen.image.save("build/hf_06_altair_town.png")
     shots.append("build/hf_06_altair_town.png")
 
-    # Continuous-hold down to y=19, then continuous-hold left to West exit -> Overworld (91, 118)
-    pb.button_press("down")
-    for _ in range(180):
-        pb.tick()
-        if pb.memory[syms["wIntY"]] >= 19:
-            break
-    pb.button_release("down")
-    tick(pb, 10)
-    pb.button_press("left")
-    for _ in range(200):
-        pb.tick()
-        if pb.memory[syms["wGameState"]] == 1:
-            break
-    pb.button_release("left")
+    # Continuous-hold walk around authentic NES Bank 0 $B500 Altair NPCs (13,16) & (8,19) to West exit -> Overworld (91, 118)
+    for btn, cond in [
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 15),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 12),
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 20),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 7),
+        ("up",    lambda: pb.memory[syms["wIntY"]] <= 19),
+        ("left",  lambda: pb.memory[syms["wGameState"]] == 1),
+    ]:
+        pb.button_press(btn)
+        for _ in range(200):
+            pb.tick()
+            if cond():
+                break
+        pb.button_release(btn)
+        tick(pb, 6)
     tick(pb, 60)
     assert pb.memory[syms["wGameState"]] == 1 and (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
     pb.screen.image.save("build/hf_07_overworld_altair.png")

@@ -194,19 +194,21 @@ def gate_1_2_5_7_differential_and_branches(syms):
             break
     pb.button_release("down")
     for _ in range(15): pb.tick()
-    pb.button_press("down")
-    for _ in range(100):
-        pb.tick()
-        if pb.memory[syms["wIntY"]] >= 19:
-            break
-    pb.button_release("down")
-    for _ in range(8): pb.tick()
-    pb.button_press("left")
-    for _ in range(200):
-        pb.tick()
-        if pb.memory[syms["wGameState"]] == 1:
-            break
-    pb.button_release("left")
+    for btn, cond in [
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 15),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 12),
+        ("down",  lambda: pb.memory[syms["wIntY"]] >= 20),
+        ("left",  lambda: pb.memory[syms["wIntX"]] <= 7),
+        ("up",    lambda: pb.memory[syms["wIntY"]] <= 19),
+        ("left",  lambda: pb.memory[syms["wGameState"]] == 1),
+    ]:
+        pb.button_press(btn)
+        for _ in range(200):
+            pb.tick()
+            if cond():
+                break
+        pb.button_release(btn)
+        for _ in range(6): pb.tick()
     wait_lcd_on(pb, 30)
 
     # Checkpoint 3: Overworld structural equivalence + Performance check
