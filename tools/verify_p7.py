@@ -35,6 +35,7 @@ P7_KW_LO        = 0xD1F6
 P7_KW_HI        = 0xD1F7
 P7_CHEST_BITS   = 0xD1F8
 P7_BOSS_PHASE   = 0xD200
+P7_GIGAS_STAGE  = 0xD202
 P7_ACTIVE_GUEST = 0xD201
 
 # P3 Party Slot 3 (Guest Slot) in WRAM3: $D000 + 3 * 64 = $D0C0
@@ -284,6 +285,18 @@ def main():
     assert matched_bytes == 1008, f"Mid-quest SRAM restore mismatch: {matched_bytes}/1008"
     checkpoints_passed += 1
     print(f"[5/10] Mid-quest SRAM v2 save/mutate/load: {matched_bytes}/1008 bytes identical: PASS")
+
+    # Verify P7_GIGAS_STAGE ($D202) load clamp: 0/1/2 preserved, 3/$FF reset to 0
+    for raw_val, expected in ((0, 0), (1, 1), (2, 2), (3, 0), (0xFF, 0)):
+        write_wram3(pyboy, P7_GIGAS_STAGE, raw_val)
+        r0, _, _, _ = p3_cmd(pyboy, syms, 11, 0)
+        assert r0 == 0, f"SRAM v2 save Slot 0 failed for gigas_stage={raw_val:#x}: {r0}"
+        write_wram3(pyboy, P7_GIGAS_STAGE, 0x55)
+        r0, _, _, _ = p3_cmd(pyboy, syms, 12, 0)
+        assert r0 == 0, f"SRAM v2 load Slot 0 failed for gigas_stage={raw_val:#x}: {r0}"
+        got = read_wram3(pyboy, P7_GIGAS_STAGE)
+        assert got == expected, f"P7_GIGAS_STAGE load clamp failed for {raw_val:#x}: got {got:#x}, expected {expected:#x}"
+    print("  [5b] P7_GIGAS_STAGE load clamp (0/1/2 intact, 3/$FF -> 0): PASS")
 
     # --- Checkpoint 6: Persistent Chests (No Duplicate Key Items) ---
     res0, _ = p7_cmd(pyboy, syms, EV_OPEN_CHEST, a0=12, a1=0x10)  # Chest 12 -> Torch bit
