@@ -33,6 +33,7 @@ ASSETS   := build/assets/menu_font.2bpp \
             build/assets/nes_dte1.bin \
             build/assets/nes_dialogue_p2.inc \
             build/assets/p3_nes_chars.bin \
+            build/assets/p3_nes_spells.bin \
             build/assets/p4_nes_monsters.bin \
             build/assets/nes_rng_256.bin \
             build/assets/p5_worldmap.bin \

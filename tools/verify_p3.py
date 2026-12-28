@@ -304,6 +304,47 @@ def main():
     assert pyboy.memory[syms["wGameState"]] == 1, "B from P3 Menu did not return cleanly to Overworld!"
     print("  [PASS] P3 Menus (Status, Equip+Delta, Magic, 3-Slot Save) navigated & exited cleanly via B")
 
+    # ------------------------------------------------------------------
+    # 7. Expanded 48-Spell Field Table (Basuna 40, Stona 42, Revive 47, Battle-Only & OOB Guards)
+    # ------------------------------------------------------------------
+    # Give Firion (char 0) 30 MP and test spells in slot 1 (level 1)
+    write_wram3(pyboy, 0xD000 + 0x0C, 30)
+    write_wram3(pyboy, 0xD000 + 0x0D, 0)
+    write_wram3(pyboy, 0xD100 + 1, 1)  # slot 1 level = 1
+
+    # Basuna (40, 1 MP): clears Poison (0x01) while keeping Stone (0x08) on Guy (char 2)
+    write_wram3(pyboy, 0xD000 + 0x30 + 1, 40)
+    write_wram3(pyboy, 0xD000 + 2 * 64 + 0x01, 0x09)  # Poison | Stone
+    res, _, _, _ = p3_cmd(pyboy, syms, 10, 0, 1, 2)
+    assert res == 0 and read_wram3(pyboy, 0xD000 + 0x0C) == 29
+    assert read_wram3(pyboy, 0xD000 + 2 * 64 + 0x01) == 0x08, "Basuna should clear Poison & keep Stone"
+
+    # Stona (42, 3 MP): clears Stone (0x08) on Guy (char 2)
+    write_wram3(pyboy, 0xD000 + 0x30 + 1, 42)
+    res, _, _, _ = p3_cmd(pyboy, syms, 10, 0, 1, 2)
+    assert res == 0 and read_wram3(pyboy, 0xD000 + 0x0C) == 26
+    assert read_wram3(pyboy, 0xD000 + 2 * 64 + 0x01) == 0x00, "Stona should clear Stone"
+
+    # Revive (47, 6 MP): clears KO (0x80) and restores 25 HP on Guy (char 2)
+    write_wram3(pyboy, 0xD000 + 0x30 + 1, 47)
+    write_wram3(pyboy, 0xD000 + 2 * 64 + 0x08, 0)
+    write_wram3(pyboy, 0xD000 + 2 * 64 + 0x01, 0x80)
+    res, _, _, _ = p3_cmd(pyboy, syms, 10, 0, 1, 2)
+    assert res == 0 and read_wram3(pyboy, 0xD000 + 0x0C) == 20
+    assert read_wram3(pyboy, 0xD000 + 2 * 64 + 0x01) == 0x00 and read_wram3(pyboy, 0xD000 + 2 * 64 + 0x08) == 25
+
+    # Battle-only Ultima (12) rejected in field (res == 2, MP unchanged)
+    write_wram3(pyboy, 0xD000 + 0x30 + 1, 12)
+    res, _, _, _ = p3_cmd(pyboy, syms, 10, 0, 1, 2)
+    assert res == 2 and read_wram3(pyboy, 0xD000 + 0x0C) == 20, "Ultima (12) should be rejected in field"
+
+    # Out-of-bounds spell IDs (49, 255) safely rejected (res == 2, MP unchanged)
+    for bad_id in (49, 255):
+        write_wram3(pyboy, 0xD000 + 0x30 + 1, bad_id)
+        res, _, _, _ = p3_cmd(pyboy, syms, 10, 0, 1, 2)
+        assert res == 2 and read_wram3(pyboy, 0xD000 + 0x0C) == 20, f"Bad spell ID {bad_id} not rejected"
+    print("  [PASS] Expanded 48-spell P3SpellTable: Basuna(40), Stona(42), Revive(47), Ultima(12) & OOB(49/255) guards verified")
+
     pyboy.stop()
     if os.path.exists(SAV_FILE):
         os.remove(SAV_FILE)

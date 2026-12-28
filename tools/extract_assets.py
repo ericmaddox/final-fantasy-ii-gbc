@@ -630,6 +630,9 @@ def main():
     open(os.path.join(OUT_DIR, "p3_nes_weapons.bin"), "wb").write(b12[0x00FE : 0x00FE + 62 * 9])
     # NES Bank 12 Armor stats ($0004, 41 entries x 6 bytes for item IDs $70..$98)
     open(os.path.join(OUT_DIR, "p3_nes_armor.bin"), "wb").write(b12[0x0004 : 0x0004 + 41 * 6])
+    # NES Bank 12 Spell/Ability Table ($85D9 = 0x05D9, 48 entries x 7 bytes)
+    # Verified directly from Bank 12 6502 loaders at $A408 and $B3B2 (stride 7, base $85D9).
+    open(os.path.join(OUT_DIR, "p3_nes_spells.bin"), "wb").write(b12[0x05D9 : 0x05D9 + 48 * 7])
 
     # --- P4: Full NES Monster Table (Bank 12 $87C3 = 0x07C3, 128 x 10 B) & Bank 7 Monster Tiles ---
     # Verified directly from Bank 12 6502 loader at $9943 (base $87C3, stride 10) and lookup tables:

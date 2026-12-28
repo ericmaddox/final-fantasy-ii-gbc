@@ -1233,7 +1233,7 @@ P3CastFieldSpellImpl::
     call ReadWRAM3HL
     or a
     jp z, .notField
-    cp 9 ; Guard P3SpellTable bounds (entries 0..8) against reading into P3DefaultNames
+    cp 49 ; Guard P3SpellTable bounds (entries 0..48) against reading past table
     jp nc, .notField
     ld [wP3TmpSpId], a
 
@@ -1330,8 +1330,14 @@ P3CastFieldSpellImpl::
     jr z, .doCure
     cp SPELL_LIFE
     jr z, .doLife
+    cp SPELL_REVIVE
+    jr z, .doLife
     cp SPELL_ESUNA
     jr z, .doEsuna
+    cp SPELL_BASUNA
+    jr z, .doBasuna
+    cp SPELL_STONA
+    jr z, .doStona
     ; SPELL_TELEPORT (4) / SPELL_WARP (5) -> set warp flag in res1
     ld a, 1
     ld [wP3CmdRes1], a
@@ -1373,7 +1379,23 @@ P3CastFieldSpellImpl::
     ld hl, P3C_STATUS
     add hl, de
     call ReadWRAM3HL
-    and %10000000 ; keep KO only, clear Poison/Dark/Silence/Stone
+    and STAT_KO ; keep KO only, clear Poison/Dark/Silence/Stone
+    call WriteWRAM3HL
+    jr .ok
+
+.doBasuna:
+    ld hl, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    and STAT_KO | STAT_STONE ; keep KO & Stone, clear Poison/Blind/Silence/Sleep/Paralyze/Confuse
+    call WriteWRAM3HL
+    jr .ok
+
+.doStona:
+    ld hl, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    and ~STAT_STONE ; clear Stone
     call WriteWRAM3HL
 
 .ok:
@@ -1655,17 +1677,60 @@ P3LoadSlotImpl::
 ; ---------------------------------------------------------------------------
 ; Authentic NES Tables (Extracted 1:1 from Bank 0 & Bank 12) + Spell Table
 ; ---------------------------------------------------------------------------
-; Spell Table: db base_mp, field_ok(1=yes), base_power (indexed by spell_id 0..8)
-P3SpellTable:
-    db 0, 0,  0 ; 0: None
-    db 1, 1, 20 ; 1: Cure     (1 MP/lv, field OK)
-    db 5, 1,  0 ; 2: Life     (5 MP/lv, field OK)
-    db 3, 1,  0 ; 3: Esuna    (3 MP/lv, field OK)
-    db 4, 1,  0 ; 4: Teleport (4 MP/lv, field OK)
-    db 4, 1,  0 ; 5: Warp     (4 MP/lv, field OK)
-    db 1, 0, 24 ; 6: Fire     (1 MP/lv, battle only)
-    db 1, 0, 24 ; 7: Blizzard (1 MP/lv, battle only)
-    db 1, 0, 24 ; 8: Thunder  (1 MP/lv, battle only)
+; Spell Table: db base_mp, field_ok(1=yes), base_power (indexed by spell_id 0..48; aligned with P4SpellDB)
+P3SpellTable::
+    db 0, 0,  0 ;  0: None
+    db 1, 1, 20 ;  1: Cure     (1 MP/lv, field OK)
+    db 5, 1,  0 ;  2: Life     (5 MP/lv, field OK)
+    db 3, 1,  0 ;  3: Esuna    (3 MP/lv, field OK)
+    db 4, 1,  0 ;  4: Teleport (4 MP/lv, field OK)
+    db 4, 1,  0 ;  5: Warp     (4 MP/lv, field OK)
+    db 1, 0, 24 ;  6: Fire     (1 MP/lv, battle only)
+    db 1, 0, 24 ;  7: Blizzard (1 MP/lv, battle only)
+    db 1, 0, 24 ;  8: Thunder  (1 MP/lv, battle only)
+    db 2, 0, 20 ;  9: Scourge
+    db 5, 0, 48 ; 10: Flare
+    db 5, 0, 44 ; 11: Holy
+    db 8, 0, 64 ; 12: Ultima
+    db 2, 0,  0 ; 13: Protect
+    db 2, 0,  0 ; 14: Shell
+    db 2, 0,  0 ; 15: Blink
+    db 3, 0,  0 ; 16: Haste
+    db 3, 0,  0 ; 17: Berserk
+    db 3, 0,  0 ; 18: Aura
+    db 3, 0,  0 ; 19: Barrier
+    db 4, 0,  0 ; 20: Wall
+    db 3, 0,  0 ; 21: Dispel
+    db 5, 0,  0 ; 22: Death
+    db 5, 0,  0 ; 23: Break
+    db 3, 0,  0 ; 24: Mini
+    db 3, 0,  0 ; 25: Toad
+    db 4, 0, 24 ; 26: Drain
+    db 3, 0, 16 ; 27: Aspir
+    db 3, 0, 16 ; 28: Osmose
+    db 2, 0,  0 ; 29: Sleep
+    db 2, 0,  0 ; 30: Stun
+    db 2, 0,  0 ; 31: Confuse
+    db 1, 0,  0 ; 32: Blind
+    db 2, 0,  0 ; 33: Silence
+    db 2, 0,  0 ; 34: Curse
+    db 2, 0,  0 ; 35: Fog/Amnesia
+    db 2, 0,  0 ; 36: Venom/Poison
+    db 2, 0,  0 ; 37: Slow
+    db 2, 0,  0 ; 38: Fear
+    db 4, 0,  0 ; 39: Swap
+    db 1, 1,  0 ; 40: Basuna   (1 MP/lv, field OK: clears Poison/Blind/Silence/Sleep/Paralyze/Confuse)
+    db 1, 0,  0 ; 41: Peep
+    db 3, 1,  0 ; 42: Stona    (3 MP/lv, field OK: clears Stone)
+    db 2, 0, 18 ; 43: Breeze
+    db 2, 0, 16 ; 44: Sap
+    db 3, 0,  0 ; 45: Stop
+    db 2, 0,  0 ; 46: Anti
+    db 6, 1,  0 ; 47: Revive   (6 MP/lv, field OK: revives KO to 25 HP)
+    db 6, 0, 56 ; 48: Destroy
+
+; Verbatim NES Bank 12 Spell/Ability Table ($85D9, 48 x 7 B = 336 B)
+P3NesSpells:: INCBIN "p3_nes_spells.bin"
 
 ; Default 6-byte Menu Font names for NES char IDs 0..8
 P3DefaultNames:
