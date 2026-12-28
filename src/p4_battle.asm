@@ -411,6 +411,23 @@ P4ResolvePhysAttackImpl::
     ld b, a
     ld a, [wP4TmpBaseAtk]
     add b ; A = STR/2 + wpn_atk
+    jr nc, .wpnAtkOk
+    ld a, 255
+.wpnAtkOk:
+    ld b, a
+    ld a, [wP4CmdArg0]
+    and 3
+    ld hl, wP4CharAtkMod
+    add l
+    ld l, a
+    jr nc, .amNc
+    inc h
+.amNc:
+    ld a, [hl]
+    add b               ; add Berserk ATK bonus
+    jr nc, .atkModOk
+    ld a, 255
+.atkModOk:
 
     ; Back Row melee penalty: if BackRow != 0 and NOT Bow ($68..$6E), halve ATK!
     ld b, a
@@ -674,6 +691,20 @@ P4EnemyAttackCharImpl::
     add hl, de
     call ReadWRAM3HL
     ld c, a ; C = char EVA%
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4CharEvaMod
+    add l
+    ld l, a
+    jr nc, .emNc
+    inc h
+.emNc:
+    ld a, [hl]
+    add c               ; add Blink EVA% bonus
+    jr nc, .evaModOk
+    ld a, 255
+.evaModOk:
+    ld c, a
     ld a, b
     cp c
     jr nc, .didHit
@@ -699,6 +730,20 @@ P4EnemyAttackCharImpl::
     add hl, de
     call ReadWRAM3HL
     ld c, a ; C = char DEF
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4CharDefMod
+    add l
+    ld l, a
+    jr nc, .dmNc
+    inc h
+.dmNc:
+    ld a, [hl]
+    add c               ; add Protect DEF bonus
+    jr nc, .defModOk
+    ld a, 255
+.defModOk:
+    ld c, a
     ld a, [wP4TmpEnAtk]
     sub c
     jr c, .m1
@@ -1092,17 +1137,129 @@ P4CastBattleSpellImpl::
     ; lowest clamp(spell_lv, 1, 8) bits (0..N-1) of wP4CharBuffs[target_slot]
     ; ($A1+$05) via $900A (ORA $9020,X). Exact mirror of Dispel ($B7D1 / $900E).
     ld a, [wP4CmdArg1]
+    cp 13
+    jp z, .doPartyProtectBuff
+    cp 14
+    jp z, .doPartyShellBuff
+    cp 15
+    jp z, .doPartyBlinkBuff
     cp 16
-    jr z, .doPartyHasteBuff
+    jp z, .doPartyHasteBuff
+    cp 17
+    jp z, .doPartyBerserkBuff
+    cp 18
+    jp z, .doPartyResistBuff  ; Aura: elemental/status buff mask in wP4CharBuffs
     cp 19
-    jr z, .doPartyResistBuff
+    jp z, .doPartyResistBuff
     cp 20
-    jr z, .doPartyResistBuff
+    jp z, .doPartyResistBuff
+    cp 21
+    jp z, .doEnemyDispelBuff
     ld a, [wP4CmdArg2]
     call GetEnemyHL
     ld bc, EN_BUFF
     add hl, bc
     ld a, [wP4SpElem]
+    ld [hl], a
+    ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+
+; Shared helper for NES Bank 12 $B77F/$B789/$B64E additive stat buffs:
+;   HL = base array (wP4CharDefMod / MdefMod / EvaMod / AtkMod), C = per-success delta
+;   1) successes = P4RollAiSuccesses(spell_lv, wP4SpAcc) ($BD7F)
+;   2) If successes == 0: miss (returns 0 in wP4CmdRes0)
+;   3) target_mod = min(255, target_mod + C * successes)
+.doPartyProtectBuff:
+    ld hl, wP4CharDefMod
+    ld c, 8
+    jr .doPartyStatBuffCommon
+.doPartyShellBuff:
+    ld hl, wP4CharMdefMod
+    ld c, 8
+    jr .doPartyStatBuffCommon
+.doPartyBlinkBuff:
+    ld hl, wP4CharEvaMod
+    ld c, 10
+    jr .doPartyStatBuffCommon
+.doPartyBerserkBuff:
+    ld hl, wP4CharAtkMod
+    ld c, 8
+.doPartyStatBuffCommon:
+    push hl             ; save array base
+    push bc             ; save C = per-success delta
+    ld a, [wP4CmdArg0]
+    and 3
+    ld b, a             ; B = caster (0..3)
+    ld hl, wP4ActSpellSlot
+    add l
+    ld l, a
+    jr nc, .psbSsNc
+    inc h
+.psbSsNc:
+    ld c, [hl]          ; C = spell slot (0..15)
+    ld a, b
+    swap a
+    add c
+    ld hl, P3_SPLV_BASE
+    add l
+    ld l, a
+    jr nc, .psbLvNc
+    inc h
+.psbLvNc:
+    call ReadWRAM3HL    ; A = spell_lv
+    or a
+    jr nz, .psbLvOk
+    inc a
+.psbLvOk:
+    ld b, a
+    ld a, [wP4SpAcc]
+    ld [wP4TmpAiAcc], a
+    call P4RollAiSuccesses ; A = successes
+    pop bc              ; C = per-success delta
+    pop hl              ; HL = array base
+    or a
+    jr nz, .psbHit
+    xor a
+    ld [wP4CmdRes0], a
+    ret
+.psbHit:
+    ; Compute B = min(255, A * C)
+    ld d, a             ; D = successes
+    xor a
+.psbMulLp:
+    add c
+    jr nc, .psbMulNc
+    ld a, 255
+    jr .psbMulDone
+.psbMulNc:
+    dec d
+    jr nz, .psbMulLp
+.psbMulDone:
+    ld b, a             ; B = total bonus
+    ld a, [wP4CmdArg2]
+    and 3
+    add l
+    ld l, a
+    jr nc, .psbIdxNc
+    inc h
+.psbIdxNc:
+    ld a, [hl]
+    add b
+    jr nc, .psbSatOk
+    ld a, 255
+.psbSatOk:
+    ld [hl], a
+    ld [wP4CmdRes0], a
+    ret
+
+.doEnemyDispelBuff:
+    ; Player Dispel (GBC id 21): clears EN_BUFF on target enemy
+    ld a, [wP4CmdArg2]
+    call GetEnemyHL
+    ld bc, EN_BUFF
+    add hl, bc
+    xor a
     ld [hl], a
     ld a, 1
     ld [wP4CmdRes0], a
@@ -2163,6 +2320,22 @@ P4TryNesEnemyAI:
     add hl, de
     call ReadWRAM3HL
     ld c, a                ; C = target SPI (mdef % per roll)
+    ld a, [wP4CmdArg1]
+    and 3
+    push hl
+    ld hl, wP4CharMdefMod
+    add l
+    ld l, a
+    jr nc, .mdmNc
+    inc h
+.mdmNc:
+    ld a, [hl]
+    pop hl
+    add c                  ; add Shell MDEF bonus
+    jr nc, .mdmOk
+    ld a, 255
+.mdmOk:
+    ld c, a
     ld a, [wP4TmpAiAcc]
     push af                ; save spell acc
     ld a, c
@@ -2359,7 +2532,7 @@ P4ResetPartyBattleMods:
     jr nz, .rhmLp
     ld hl, wP4CharBuffs
     xor a
-    ld b, 4
+    ld b, 20            ; clears Buffs, AtkMod, DefMod, EvaMod, MdefMod (5 x 4 B)
 .rcbLp:
     ld [hl+], a
     dec b
@@ -2426,6 +2599,10 @@ wP4ActSpellSlot:: ds 4  ; Per-char last-cast spell slot (0..15)
 wP4LastEnemyAct:: db    ; Last NES Bank 12 AI action byte ($00 = physical)
 wP4CharHitMod::  ds 4   ; Per-char NES ($A1),$07 hit-count modifier (default $14 = 20)
 wP4CharBuffs::   ds 4   ; Per-char NES ($A1),$05 battle buff/resistance bitfield (default $00)
+wP4CharAtkMod::  ds 4   ; Per-char Berserk ($B789) ATK bonus (default 0, battle-only)
+wP4CharDefMod::  ds 4   ; Per-char Protect ($B77F) DEF bonus (default 0, battle-only)
+wP4CharEvaMod::  ds 4   ; Per-char Blink ($B64E) EVA% bonus (default 0, battle-only)
+wP4CharMdefMod:: ds 4   ; Per-char Shell MDEF bonus (default 0, battle-only)
 wP4TmpAiAcc:     db     ; Current NES AI spell accuracy (0..100)
 wP4TmpAiElem:    db     ; Current NES AI spell element mask (($9F),$28)
 wP4TmpAiLv:      db     ; Current NES AI spell level
