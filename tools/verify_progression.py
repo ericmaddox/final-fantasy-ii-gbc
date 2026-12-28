@@ -625,29 +625,51 @@ def main():
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_20, crit_20, hits_20, _ = p4_run(2, 0, 0)
     assert hits_20 == 2 and crit_20 == 0 and dmg_20 > 0, f"Dual-wield baseline failed: {(dmg_20, crit_20, hits_20)}"
-    # 2) Cast Slow ($71 -> wP4CharHitMod=18) => capped to 1 hit, strictly lower damage!
+    # 2) Exact NES $AF89..$AFAF: sum = raw_hits + hit_mod; if sum < 20 -> 1 else sum - 20
+    # Dual-wield (raw_hits=2): hit_mod=19 -> sum=21 -> 1 hit (strictly lower dmg than 2 hits!)
+    p4_run(1, 4)
+    pb.memory[hit_mod_addr] = 19
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_19, _, hits_19, _ = p4_run(2, 0, 0)
+    assert hits_19 == 1 and dmg_19 < dmg_20, f"NES hit_mod=19 dual-wield failed: base={(dmg_20,hits_20)} hm19={(dmg_19,hits_19)}"
+    # Dual-wield + Slow ($71 -> hit_mod=18): sum = 2+18 = 20 -> 20-20 = 0 hits, 0 dmg!
     pb.memory[hit_mod_addr] = 20
     assert exec_enemy_ai_preserve_mods(127, 11) == (0x71, 0, 0)
     assert pb.memory[hit_mod_addr] == 18
     p4_run(1, 4)
     pb.memory[hit_mod_addr] = 18
     pb.memory[syms["wP4RngSeed"]] = s_dh
-    dmg_18, crit_18, hits_18, _ = p4_run(2, 0, 0)
-    assert hits_18 == 1 and dmg_18 < dmg_20, f"Slow dual-wield cap failed: base={(dmg_20,hits_20)} slowed={(dmg_18,hits_18)}"
-    # 3) wP4CharHitMod=0 => 0 hits, 0 damage
+    dmg_18, _, hits_18, _ = p4_run(2, 0, 0)
+    assert (dmg_18, hits_18) == (0, 0), f"Slow dual-wield hit_mod=18 (sum=20->0) failed: {(dmg_18, hits_18)}"
+    # Dual-wield underflow boundary: hit_mod=1 (sum=3<20) -> 1, hit_mod=0 (sum=2<20) -> 1 (authentic NES $AFA9 floor!)
+    p4_run(1, 4)
+    pb.memory[hit_mod_addr] = 1
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_1, _, hits_1, _ = p4_run(2, 0, 0)
+    assert hits_1 == 1 and dmg_1 == dmg_19, f"NES $AFA9 floor hit_mod=1 failed: {(dmg_1, hits_1)}"
     p4_run(1, 4)
     pb.memory[hit_mod_addr] = 0
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_0, _, hits_0, _ = p4_run(2, 0, 0)
-    assert (dmg_0, hits_0) == (0, 0), f"HitMod=0 should give 0 hits/0 dmg, got {(dmg_0, hits_0)}"
-    # 4) Single-wield with heavy Slow (wP4CharHitMod=5 < 10) => 0 hits, 0 damage
+    assert hits_0 == 1 and dmg_0 == dmg_19, f"NES $AFA9 floor hit_mod=0 failed: {(dmg_0, hits_0)}"
+    # Single-wield (raw_hits=1): hit_mod=20 -> 1, hit_mod=19 -> 0 (sum=20->0), hit_mod=18 -> 1 (sum=19<20->$AFA9 floor)
     p3_run(4, 0, 0, 0x53)
     p3_run(4, 0, 1, 0x31)
     p4_run(1, 4)
-    pb.memory[hit_mod_addr] = 5
+    pb.memory[hit_mod_addr] = 20
     pb.memory[syms["wP4RngSeed"]] = s_dh
-    dmg_s5, _, hits_s5, _ = p4_run(2, 0, 0)
-    assert (dmg_s5, hits_s5) == (0, 0), f"Single-wield HitMod=5 should give 0 hits/0 dmg, got {(dmg_s5, hits_s5)}"
+    dmg_s20, _, hits_s20, _ = p4_run(2, 0, 0)
+    assert hits_s20 == 1
+    p4_run(1, 4)
+    pb.memory[hit_mod_addr] = 19
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_s19, _, hits_s19, _ = p4_run(2, 0, 0)
+    assert (dmg_s19, hits_s19) == (0, 0), f"Single-wield hit_mod=19 (sum=20->0) failed: {(dmg_s19, hits_s19)}"
+    p4_run(1, 4)
+    pb.memory[hit_mod_addr] = 18
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_s18, _, hits_s18, _ = p4_run(2, 0, 0)
+    assert hits_s18 == 1 and dmg_s18 == dmg_s20, f"Single-wield NES $AFA9 floor hit_mod=18 failed: {(dmg_s18, hits_s18)}"
     # Restore equipment
     p3_run(4, 0, 0, orig_rh)
     p3_run(4, 0, 1, orig_lh)
@@ -679,7 +701,7 @@ def main():
     # Re-cast Red Soul #108 ($19): status $40 MUST apply again!
     assert exec_enemy_ai_preserve_mods(108, 11) == (0x19, 0, 0), "Post-Dispel Red Soul #108 ($19) cmd failed"
     assert (read_wram3(pb, 0xD000 + 0x01) & 0x40) != 0, "Post-Dispel Red Soul #108 ($19) should restore status $40!"
-    print(f"  [PASS] Live Slow/Dispel consumers verified: HitMod 20->18 ({dmg_20}/{hits_20}h -> {dmg_18}/{hits_18}h -> 0/0h), Fire/Thunder halved (20->10, 40->20), buff $01 blocks $19 & Dispel restores $40")
+    print(f"  [PASS] Exact NES $AF89..$AFAF hit scaling verified: dual 20->{dmg_20}/2h, 19->{dmg_19}/1h, 18(Slow)->0/0h, 1/0->$AFA9 floor 1h; single 20->1h, 19->0h, 18->1h; Fire/Thunder halved (20->10, 40->20), buff $01 blocks $19 & Dispel restores $40")
 
     # --- Player Buff Spells -> wP4CharBuffs (NES Bank 12 $B68E -> $B6F4 -> $B70C..$B721) ---
     # Give Maria (char 1) Barrier (19) in slot 14 and Wall (20) in slot 15, with MP=50
