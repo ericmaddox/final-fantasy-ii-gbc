@@ -298,9 +298,11 @@ P4ResolvePhysAttackImpl::
 .oneHit:
     ld a, 1
 .setHits:
-    ; Consume wP4CharHitMod[attacker_slot] (NES ($A1),$07; default 20 = uncapped normal hits).
-    ; 0 => 0 hits; 1..19 => cap dual-wield (2 -> 1) and heavy Slow (<10) single-wield (1 -> 0).
-    ld b, a             ; B = base hits (1 or 2)
+    ; Exact NES Bank 12 $AF89..$AFAF hit-count formula:
+    ;   sum = raw_hits ($9F,$18) + wP4CharHitMod[attacker_slot] ($9F,$07, default $14 = 20)
+    ;   if sum < 20 (underflow, carry set on sub 20): effective_hits = 1 (authentic $AFA9 floor)
+    ;   else:                                        effective_hits = sum - 20
+    ld b, a             ; B = raw_hits (1 or 2)
     ld a, [wP4CmdArg0]
     and 3
     ld hl, wP4CharHitMod
@@ -309,23 +311,17 @@ P4ResolvePhysAttackImpl::
     jr nc, .hmNc
     inc h
 .hmNc:
-    ld a, [hl]
-    cp 20
-    jr nc, .hitModDone  ; default 20 or Haste (>=20): unchanged
-    or a
-    jr z, .hitModZero   ; 0 => 0 hits
-    ld c, a             ; C = 1..19
-    ld a, b
-    cp 2
-    jr c, .hmSingle
-    ld b, 1             ; Slow caps dual-wield 2 hits -> 1 hit
+    ld a, [hl]          ; A = hit_mod (0..255)
+    add b               ; A = raw_hits + hit_mod
+    jr c, .hmHiCap      ; 8-bit overflow (>255) -> keep raw_hits
+    sub 20              ; NES $AF9D: SBC #$14
+    jr nc, .hmSubOk     ; sum >= 20 -> effective_hits = sum - 20
+    ld a, 1             ; NES $AFA9: sum < 20 -> floor = 1
+.hmSubOk:
+    ld b, a
     jr .hitModDone
-.hmSingle:
-    ld a, c
-    cp 10
-    jr nc, .hitModDone  ; 10..19 single-wield stays 1 hit
-.hitModZero:
-    ld b, 0             ; 0 (or heavy Slow <10 single-wield) => 0 hits
+.hmHiCap:
+    ; Overflow implies Haste >> 20; keep raw_hits (max 2 strikes)
 .hitModDone:
     ld a, b
     ld [wP4CmdRes2], a
