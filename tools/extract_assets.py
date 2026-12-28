@@ -631,8 +631,41 @@ def main():
     # NES Bank 12 Armor stats ($0004, 41 entries x 6 bytes for item IDs $70..$98)
     open(os.path.join(OUT_DIR, "p3_nes_armor.bin"), "wb").write(b12[0x0004 : 0x0004 + 41 * 6])
 
-    # --- P4: Full NES Monster Table (Bank 12 $0800, 128 x 10 B) & Bank 7 Monster Tiles ---
-    open(os.path.join(OUT_DIR, "p4_nes_monsters.bin"), "wb").write(b12[0x0800 : 0x0800 + 128 * 10])
+    # --- P4: Full NES Monster Table (Bank 12 $87C3 = 0x07C3, 128 x 10 B) & Bank 7 Monster Tiles ---
+    # Verified directly from Bank 12 6502 loader at $9943 (base $87C3, stride 10) and lookup tables:
+    #   hp_tbl  = b12[0x0CC3] (32 x uint16 LE, CPU $8CC3)
+    #   hit_tbl = b12[0x0D03] (16 x uint8,     CPU $8D03)
+    #   pct_tbl = b12[0x0D13] (16 x uint8,     CPU $8D13)
+    #   pow_tbl = b12[0x0D23] (16 x uint8,     CPU $8D23)
+    raw_mon = b12[0x07C3 : 0x07C3 + 128 * 10]
+    open(os.path.join(OUT_DIR, "p4_nes_monsters.bin"), "wb").write(raw_mon)
+    hp_tbl  = [int.from_bytes(b12[0x0CC3 + i*2 : 0x0CC5 + i*2], "little") for i in range(32)]
+    hit_tbl = list(b12[0x0D03 : 0x0D13])
+    pct_tbl = list(b12[0x0D13 : 0x0D23])
+    pow_tbl = list(b12[0x0D23 : 0x0D33])
+    dec_mon = bytearray()
+    for i in range(128):
+        r = raw_mon[i*10 : (i+1)*10]
+        hp = hp_tbl[r[1] & 0x1F]
+        mp_idx = r[2] & 0x1F
+        hits = hit_tbl[r[3] >> 4]
+        acc_pct = pct_tbl[r[3] & 0x0F]
+        atk = pow_tbl[r[4] >> 4]
+        eva_blk = hit_tbl[r[5] >> 4]
+        eva_pct = pct_tbl[r[5] & 0x0F]
+        df = pow_tbl[r[6] >> 4]
+        mdef_blk = hit_tbl[r[6] & 0x0F]
+        mdef_pct = pct_tbl[r[7] >> 4]
+        weak_n = r[7] & 0x0F
+        res_n = r[8] >> 4
+        imm_n = r[8] & 0x0F
+        ai_id = r[0]
+        # 16-byte record matching P4MonsterDB[0..9] + extra NES battle fields
+        dec_mon.extend([
+            hp & 0xFF, (hp >> 8) & 0xFF, atk, df, eva_pct, mdef_pct, hits,
+            weak_n, res_n, imm_n, acc_pct, eva_blk, mdef_blk, ai_id, mp_idx, 0
+        ])
+    open(os.path.join(OUT_DIR, "p4_nes_monsters_decoded.bin"), "wb").write(dec_mon)
     # Extract 80 monster tiles (5 distinct complete 4x4=16-tile enemies from Banks 7 & 8:
     # $80=Leg Eater, $90=Hornet, $A0=Warrior/Dreadnought, $B0=Black Knight ($21000), $C0=Emperor ($20200))
     p4_chr = bytearray()

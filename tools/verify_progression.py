@@ -87,6 +87,38 @@ def close_dialogue_if_open(pb, syms):
         tap(pb, "a", 3, 10)
 
 
+def read_enemy0(pb, syms):
+    base = syms["wP4Enemies"]
+    mon_id = pb.memory[base + 0]
+    hp = pb.memory[base + 1] | (pb.memory[base + 2] << 8)
+    maxhp = pb.memory[base + 3] | (pb.memory[base + 4] << 8)
+    atk = pb.memory[base + 7]
+    df = pb.memory[base + 8]
+    return mon_id, hp, maxhp, atk, df
+
+
+def assert_story_boss_battle(pb, syms, label, exp_id, exp_hp, exp_atk, exp_def, test_flee=False, expect_ending=False):
+    assert pb.memory[syms["wGameState"]] == 12, f"{label}: expected STATE_P4_BATTLE (12), got {pb.memory[syms['wGameState']]}"
+    mon_id, hp, maxhp, atk, df = read_enemy0(pb, syms)
+    assert (mon_id, hp, maxhp, atk, df) == (exp_id, exp_hp, exp_hp, exp_atk, exp_def), (
+        f"{label}: expected NES monster #{exp_id} ({exp_hp}HP/{exp_atk}ATK/{exp_def}DEF), "
+        f"got #{mon_id} ({hp}/{maxhp}HP/{atk}ATK/{df}DEF)"
+    )
+    if test_flee:
+        # Fleeing must return to interior WITHOUT setting the story flag
+        pb.memory[syms["wP4BattleResult"]] = 2  # BRES_FLED
+        tap(pb, "a", 3, 20)
+        assert pb.memory[syms["wGameState"]] == 9, f"{label}: flee did not return to interior"
+        assert pb.memory[syms["wP4StoryPendingNpc"]] == 0, f"{label}: pending NPC not cleared on flee"
+        return
+    # Simulate battle victory and confirm A exits cleanly & advances story state
+    pb.memory[syms["wP4BattleResult"]] = 1  # BRES_VICTORY
+    tap(pb, "a", 3, 25)
+    exp_state = 8 if expect_ending else 9
+    assert pb.memory[syms["wGameState"]] == exp_state, f"{label}: victory expected state {exp_state}, got {pb.memory[syms['wGameState']]}"
+    assert pb.memory[syms["wP4StoryPendingNpc"]] == 0, f"{label}: pending NPC not cleared on victory"
+
+
 def verify_overworld_stages_bfs():
     ow_map = bytearray()
     for q in range(4):
@@ -238,8 +270,13 @@ def main():
     assert (read_wram3(pb, P7_KEY_LO) & 0x08) == 0, "Snow Cavern Bell granted before Mythril!"
     place_in_interior_facing_up(pb, syms, 0x2F, 15, 25)
     tap(pb, "a", 3, 15)
+    assert (read_wram3(pb, P7_FLAGS_LO) & 0x10) == 0, "Beat 5 flag flipped BEFORE winning boss battle!"
+    assert_story_boss_battle(pb, syms, "Beat 5 Flee", 15, 300, 40, 35, test_flee=True)
+    assert (read_wram3(pb, P7_FLAGS_LO) & 0x10) == 0, "Beat 5 flag flipped after FLEEING boss battle!"
+    tap(pb, "a", 3, 15)
+    assert_story_boss_battle(pb, syms, "Beat 5 Win", 15, 300, 40, 35)
     assert (read_wram3(pb, P7_FLAGS_LO) & 0x10) != 0 and read_slot3_maxhp(pb) == 235
-    print("  [PASS] Beat 5 (Semitt Falls Mythril -> Josef 235HP)")
+    print("  [PASS] Beat 5 (Semitt Falls NES #15 300HP boss -> flee blocked, win -> Mythril + Josef 235HP)")
 
     # Beat 6: Snow Cavern ($32) -> Goddess's Bell + Gordon (64 HP)
     place_in_interior_facing_up(pb, syms, 0x40, 15, 25)
@@ -247,8 +284,10 @@ def main():
     assert (read_wram3(pb, P7_KEY_LO) & 0x20) == 0, "Kashuan Sunfire granted before Goddess's Bell!"
     place_in_interior_facing_up(pb, syms, 0x32, 15, 25)
     tap(pb, "a", 3, 15)
+    assert (read_wram3(pb, P7_KEY_LO) & 0x08) == 0, "Beat 6 flag flipped BEFORE winning boss battle!"
+    assert_story_boss_battle(pb, syms, "Beat 6 Win", 11, 450, 50, 60)
     assert (read_wram3(pb, P7_KEY_LO) & 0x08) != 0 and read_slot3_maxhp(pb) == 64
-    print("  [PASS] Beat 6 (Snow Cavern Bell -> Gordon 64HP)")
+    print("  [PASS] Beat 6 (Snow Cavern NES #11 450HP boss -> win -> Bell + Gordon 64HP)")
 
     # Beat 7: Kashuan Keep ($40) -> Sunfire
     place_in_interior_facing_up(pb, syms, 0x0A, 15, 25)
@@ -292,15 +331,18 @@ def main():
     assert pb.memory[syms["wGameState"]] == 9, "Pandaemonium Emperor Final triggered before Cyclone!"
     place_in_interior_facing_up(pb, syms, 0x41, 15, 25)
     tap(pb, "a", 3, 15)
+    assert (read_wram3(pb, P7_FLAGS_HI) & 0x08) == 0, "Beat 12 flag flipped BEFORE winning Emperor 1!"
+    assert_story_boss_battle(pb, syms, "Beat 12 Win", 126, 7000, 150, 180)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x08) != 0 and read_slot3_maxhp(pb) == 1098
-    print("  [PASS] Beats 12-13 (Cyclone Emperor 1 -> Fynn Liberated + Leon 1098HP)")
+    print("  [PASS] Beats 12-13 (Cyclone Emperor 1 NES #126 7000HP boss -> win -> Fynn + Leon 1098HP)")
 
     # Beats 14-15: Pandaemonium ($E0) -> Emperor Final -> STATE_ENDING (8)!
     place_in_interior_facing_up(pb, syms, 0xE0, 15, 25)
     tap(pb, "a", 3, 25)
-    assert (read_wram3(pb, P7_FLAGS_HI) & 0x40) != 0, "Emperor Final flag not set!"
-    assert pb.memory[syms["wGameState"]] == 8, f"Expected STATE_ENDING (8), got {pb.memory[syms['wGameState']]}"
-    print("  [PASS] Beats 14-15 (Pandaemonium Emperor Final -> Full Ending & Credits)")
+    assert (read_wram3(pb, P7_FLAGS_HI) & 0x40) == 0, "Emperor Final flag flipped BEFORE winning!"
+    assert_story_boss_battle(pb, syms, "Beat 14 Win", 127, 10000, 180, 210, expect_ending=True)
+    assert (read_wram3(pb, P7_FLAGS_HI) & 0x40) != 0, "Emperor Final flag not set after win!"
+    print("  [PASS] Beats 14-15 (Pandaemonium Emperor Final NES #127 10000HP boss -> win -> Ending & Credits)")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")

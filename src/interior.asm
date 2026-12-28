@@ -1929,21 +1929,27 @@ HandleLiveProgressionNPC:
     ld a, 3 ; EV_GUARD_RING (Gated: Wild Rose -> Scott's Ring)
     jr .runP7
 .evSemittMythril:
-    ; Gated by Minwu/Canoe (P7_FLAGS_LO bit 3)
+    ; Gated by Minwu/Canoe (P7_FLAGS_LO bit 3); real NES boss battle before Mythril/Josef!
     ld hl, P7_FLAGS_LO
     call ReadWRAM3HL
     bit 3, a
     jr z, .gateRefuseSFX
-    ld a, 5 ; EV_SEMITT_MYTH (Mythril + Josef)
-    jr .runP7
+    ; NES Bank 12 #15 ($0F): HP=300, ATK=40, DEF=35, HITS=3, ACC=70%, EVA=1x40%
+    ld a, 15
+    ld b, 33
+    ld c, 2 ; Cave backdrop
+    jp LaunchStoryBossBattle
 .evSnowBell:
-    ; Gated by Mythril (P7_FLAGS_LO bit 4)
+    ; Gated by Mythril (P7_FLAGS_LO bit 4); real NES boss battle before Bell/Gordon!
     ld hl, P7_FLAGS_LO
     call ReadWRAM3HL
     bit 4, a
     jr z, .gateRefuseSFX
-    ld a, 6 ; EV_SNOW_BELL (Bell + Gordon)
-    jr .runP7
+    ; NES Bank 12 #11 ($0B): HP=450, ATK=50, DEF=60, HITS=2, ACC=75%, EVA=0x0%
+    ld a, 11
+    ld b, 34
+    ld c, 2 ; Cave backdrop
+    jp LaunchStoryBossBattle
 .evKashuanSunfire:
     ld a, 7 ; EV_KASHUAN_SUN (Gated: Goddess's Bell -> Sunfire)
     jr .runP7
@@ -1964,28 +1970,27 @@ HandleLiveProgressionNPC:
     ld a, 11 ; EV_MYSIDIA_ULT (Gated: Crystal Rod -> Ultima + Cid's Airship!)
     jr .runP7
 .evCycloneEmp1:
-    ; Gated by Airship (P7_WORLD_FLAGS bit 2)
+    ; Gated by Airship (P7_WORLD_FLAGS bit 2); real NES Emperor 1 battle before Fynn/Leon!
     ld hl, P7_WORLD_FLAGS
     call ReadWRAM3HL
     bit 2, a
     jr z, .gateRefuseSFX
-    ld a, 12 ; EV_CYCLONE_SPWN
-    call P7DispatchCmd
-    ld a, 13 ; EV_CYCLONE_EMP1 (Emperor 1 + Leon!)
-    jr .runP7
+    ; NES Bank 12 #126 ($7E): HP=7000, MP=540, ATK=150, DEF=180, HITS=8, ACC=100%, AI=$38
+    ld a, 126
+    ld b, 39
+    ld c, 1 ; Dungeon/Castle backdrop
+    jp LaunchStoryBossBattle
 .evPandaFinal:
-    ; Gated by Cyclone cleared (P7_FLAGS_HI bit 3)
+    ; Gated by Cyclone cleared (P7_FLAGS_HI bit 3); real NES Emperor Final battle before Ending!
     ld hl, P7_FLAGS_HI
     call ReadWRAM3HL
     bit 3, a
     jr z, .gateRefuseSFX
-    ld a, 14 ; EV_PANDA_EMP2 (Emperor Final -> Ending!)
-    call P7DispatchCmd
-    ld a, STATE_ENDING
-    ld [wGameState], a
-    ld a, 1
-    ld [wEndingNeedInit], a
-    ret
+    ; NES Bank 12 #127 ($7F): HP=10000, MP=540, ATK=180, DEF=210, HITS=8, ACC=100%, AI=$39
+    ld a, 127
+    ld b, 40
+    ld c, 5 ; Pandaemonium backdrop
+    jp LaunchStoryBossBattle
 
 .runP7:
     call P7DispatchCmd
@@ -1996,6 +2001,31 @@ HandleLiveProgressionNPC:
     jp PlaySFX
 .gateRefuseSFX:
     ld a, SFX_CANCEL
+    jp PlaySFX
+
+; LaunchStoryBossBattle - launches a real STATE_P4_BATTLE backed by P4NesMonstersDecoded
+; Input: A = NES monster ID (0..127), B = story npc_id (33/34/39/40), C = backdrop (0..5)
+LaunchStoryBossBattle:
+    push af
+    ld a, b
+    ld [wP4StoryPendingNpc], a
+    ld a, c
+    ld [wP4Backdrop], a
+    ld a, [wIntMapId]
+    ld [wP4StoryReturnMap], a
+    ld a, [wIntX]
+    ld [wP4StoryReturnX], a
+    ld a, [wIntY]
+    ld [wP4StoryReturnY], a
+    pop af
+    ld [wP4CmdArg0], a
+    ld a, 9 ; P4_CMD_INIT_NES_BOSS
+    call P4DispatchCmd
+    ld a, 1
+    ld [wP4BattleNeedInit], a
+    ld a, STATE_P4_BATTLE
+    ld [wGameState], a
+    ld a, SFX_CONFIRM
     jp PlaySFX
 
 ; TryInteractInteriorShop - maps (wIntMapId, wShopTownId) -> authentic NES Bank 14 shop ID (1..17)
