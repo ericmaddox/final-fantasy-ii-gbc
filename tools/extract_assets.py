@@ -449,6 +449,12 @@ def main():
         c = (r >> 3) | ((g >> 3) << 5) | ((b >> 3) << 10)
         nes_rgb555.extend([c & 0xFF, (c >> 8) & 0xFF])
     open(os.path.join(OUT_DIR, "nes_pal_rgb555.bin"), "wb").write(nes_rgb555)
+    # Exact NES Bank 0 $8380-$838F Overworld BG Palettes 0..3 -> GBC RGB555 (32 bytes, zero hand-written colors!)
+    ow_bg_pal = bytearray()
+    for nes_col in b0[0x0380:0x0390]:
+        idx = nes_col & 0x3F
+        ow_bg_pal.extend(nes_rgb555[idx * 2 : idx * 2 + 2])
+    open(os.path.join(OUT_DIR, "ow_bg_pal.bin"), "wb").write(ow_bg_pal)
     open(os.path.join(OUT_DIR, "int_pal_c1.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0E00:0x0E80]))
     open(os.path.join(OUT_DIR, "int_pal_c2.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0E80:0x0F00]))
     open(os.path.join(OUT_DIR, "int_pal_c3.bin"), "wb").write(bytes(b & 0x3F for b in b0[0x0F00:0x0F80]))

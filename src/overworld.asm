@@ -8,32 +8,14 @@ INCLUDE "constants.inc"
 SECTION "OverworldEngine", ROMX, BANK[3]
 
 ; ---------------------------------------------------------------------------
-; CGB Overworld Palettes
+; Authentic NES Bank 0 $8380-$838F Overworld BG Palettes (via 2C02->RGB555 LUT)
+;   Pal 0: $0F,$1A,$10,$30 (Black, Grass Green, Mountain Gray, White)
+;   Pal 1: $0F,$1A,$27,$37 (Black, Grass Green, Desert Tan, Sand)
+;   Pal 2: $0F,$1A,$31,$21 (Black, Grass Green, Light Blue, Ocean Blue - fixes coastline!)
+;   Pal 3: $0F,$1A,$19,$29 (Black, Grass Green, Dark Forest, Light Forest)
 ; ---------------------------------------------------------------------------
-OwBGPalettes:
-    ; Pal 0: Grass / Mountains / Towns / Castles (charcoal stone mortar & roof outlines, not ocean blue!)
-    RGB555  3,  4,  4 ; 0: Deep stone shadow / brick mortar
-    RGB555  8, 22,  6 ; 1: Lush grass
-    RGB555  3, 12,  4 ; 2: Dark foliage/rock
-    RGB555 29, 27, 21 ; 3: Town stone / mountain highlight
-
-    ; Pal 1: Desert / Sand / Caves
-    RGB555  4,  6, 12 ; 0: Shadow
-    RGB555 29, 23, 13 ; 1: Desert sand
-    RGB555 20, 13,  6 ; 2: Ochre earth
-    RGB555 31, 30, 24 ; 3: Bright sand highlight
-
-    ; Pal 2: Ocean / Rivers / Snowfields
-    RGB555  2,  6, 18 ; 0: Deep ocean
-    RGB555  4, 12, 26 ; 1: Mid sea
-    RGB555 10, 19, 30 ; 2: Wave blue
-    RGB555  6, 15, 28 ; 3: Ocean body / gentle highlight
-
-    ; Pal 3: Forests / Woods / Special
-    RGB555  2,  6,  4 ; 0: Woodland shadow
-    RGB555  6, 20,  6 ; 1: Forest green
-    RGB555  2, 12,  3 ; 2: Deep pine
-    RGB555 16, 27, 10 ; 3: Canopy highlight
+OwBGPalettes::
+    INCBIN "ow_bg_pal.bin"
 
 OwOBJPalettes:
     ; OBJ Pal 0: Firion (crimson bandana/tunic + skin highlight)
@@ -318,58 +300,53 @@ OverworldUpdate::
     or a
     jp nz, .continueStep
 
-    ; Idle: A button cycles ONLY story-unlocked Overworld Vehicles (unless wDebugMode != 0)
-    ;   0=Foot (always), 1=Canoe (Minwu/KEYITEM_CANOE), 2=Ship (Dreadnought/Leila), 3=Airship (Cid)
+    ; Idle: A button vehicle handling
+    ;   Release mode (wDebugMode == 0): authentic NES rules!
+    ;     - NEVER morph into Canoe or Ship on land (Canoe auto-boards on river tiles!)
+    ;     - If Airship unlocked (P7_WORLD_FLAGS bit 2): A boards/lands Airship ONLY on plain grass (prop0 & $0F == $06)!
+    ;   Debug mode (wDebugMode != 0): cycles Foot->Canoe->Ship->Airship for legacy M8a/P8 tests.
     ld a, [wJoypadPressed]
     and PADF_A
     jr z, .checkB
-    ld c, 4 ; try up to 4 candidate vehicle modes
-    ld a, [wVehicleMode]
-.tryNextVeh:
-    inc a
-    and 3
-    ld b, a
-    or a
-    jr z, .vehAllowed ; 0 = Foot always allowed
     ld a, [wDebugMode]
     or a
-    jr nz, .vehAllowed ; debug harness override
-    ld a, b
-    cp VEH_CANOE
-    jr z, .vChkCanoe
-    cp VEH_SHIP
-    jr z, .vChkShip
-    ; VEH_AIRSHIP (3): requires Cid's Airship unlock (P7_WORLD_FLAGS bit 2)
+    jr nz, .dbgCycleVeh
+    ; Release mode: only Airship takeoff/landing on plain grass when Cid's Airship is unlocked
     ld hl, P7_WORLD_FLAGS
     call ReadWRAM3HL
     bit 2, a
-    jr nz, .vehAllowed
-    jr .vehBlocked
-.vChkCanoe:
-    ; VEH_CANOE (1): requires KEYITEM_CANOE or Minwu joined (P7_FLAGS_LO bit 3)
-    ld a, [wKeyItemsLo]
-    and KEYITEM_CANOE
-    jr nz, .vehAllowed
-    ld hl, P7_FLAGS_LO
-    call ReadWRAM3HL
-    bit 3, a
-    jr nz, .vehAllowed
-    jr .vehBlocked
-.vChkShip:
-    ; VEH_SHIP (2): requires Dreadnought destroyed / Leila joined (P7_FLAGS_HI bit 0)
-    ld hl, P7_FLAGS_HI
-    call ReadWRAM3HL
-    bit 0, a
-    jr nz, .vehAllowed
-.vehBlocked:
-    ld a, b
-    dec c
-    jr nz, .tryNextVeh
-    ret
+    jr z, .checkB ; Airship not unlocked -> A does nothing on overworld!
+    ; Check current tile is plain grass (prop0 & $0F == $06) before taking off or landing
+    ld a, [wPlayerY]
+    ld b, a
+    ld a, [wPlayerX]
+    ld c, a
+    call ReadOverworldMap
+    ld hl, OwMetaProp0
+    add l
+    ld l, a
+    jr nc, .ncAirP
+    inc h
+.ncAirP:
+    ld a, [hl]
+    and $0F
+    cp $06
+    jr nz, .checkB ; Cannot land/take off on water, mountains, or forests!
+    ld a, [wVehicleMode]
+    cp VEH_AIRSHIP
+    ld b, VEH_FOOT
+    jr z, .vehAllowed
+    ld b, VEH_AIRSHIP
+    jr .vehAllowed
+.dbgCycleVeh:
+    ld a, [wVehicleMode]
+    inc a
+    and 3
+    ld b, a
 .vehAllowed:
     ld a, [wVehicleMode]
     cp b
-    ret z ; no other vehicle unlocked -> stay on Foot silently!
+    ret z
     ld a, b
     ld [wVehicleMode], a
     ld a, SFX_CONFIRM
