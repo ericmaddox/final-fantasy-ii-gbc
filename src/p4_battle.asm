@@ -1955,33 +1955,119 @@ P4TryNesEnemyAI:
     or 1       ; Z=0 handled
     ret
 .aiDmg:
-    ; dmg = max(1, sp_pow * spell_lv), clamped to 255
+    ; Exact NES Bank 12 $BD11..$BD5B + $BC0F..$BC78 enemy spell-damage formula:
+    ;   1) atk_hits = 0 if (elem & wP4CharBuffs[slot]) != 0 ($BDBC),
+    ;      else P4RollAiSuccesses(spell_lv, wP4TmpAiAcc) ($BD7F -> $BBB3)
+    ;   2) mdef_blocks = P4RollAiSuccesses(target.P3C_EVA_CNT, target.P3C_SPI) ($BD9C -> $BBB3)
+    ;      (P3C_EVA_CNT/P3C_SPI used since separate MDEF fields are absent from 64B struct)
+    ;   3) net_hits = max(0, atk_hits - mdef_blocks) ($B5A1)
+    ;      total_hits = spell_lv + net_hits ($BD1F..$BD2C)
+    ;   4) For each hit: dmg += sp_pow + ((rng * (sp_pow + 1)) >> 8) ($BC0F..$BC78, clamped 255)
+    ;   5) If (elem & wP4CharBuffs[slot]) != 0: dmg >>= 1 ($BD4D)
     ld a, b
     or a
     jr nz, .aiLvOk
     inc a
 .aiLvOk:
+    ld [wP4TmpAiLv], a     ; save spell_lv (1+)
     ld b, a
     ld a, d
     or a
     jr nz, .aiPowOk
     ld a, 10
 .aiPowOk:
-    ld d, a
+    ld [wP4TmpAiPow], a    ; save sp_pow (1..255)
+    push hl                ; save char base WRAM3 ptr
+
+    ; 1) Accuracy hit rolls ($BD7F / $BDBC)
+    call P4CheckTargetBuffResist
+    jr z, .aiDmgRollAtk
+    xor a                  ; $BDBC: buff resist zeroes atk_hits
+    jr .aiDmgGotAtk
+.aiDmgRollAtk:
+    ld a, [wP4TmpAiLv]
+    ld b, a
+    call P4RollAiSuccesses ; A = atk_hits (0..spell_lv)
+.aiDmgGotAtk:
+    ld [wP4TmpAiHits], a
+
+    ; 2) Magic-defense block rolls ($BD9C -> $BBB3)
+    pop hl
+    push hl
+    ld de, P3C_EVA_CNT
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a                ; B = target EVA_CNT (mdef roll count)
+    pop hl
+    push hl
+    ld de, P3C_SPI
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a                ; C = target SPI (mdef % per roll)
+    ld a, [wP4TmpAiAcc]
+    push af                ; save spell acc
+    ld a, c
+    ld [wP4TmpAiAcc], a
+    call P4RollAiSuccesses ; A = mdef_blocks
+    ld c, a
+    pop af
+    ld [wP4TmpAiAcc], a    ; restore spell acc
+
+    ; 3) net_hits = max(0, atk_hits - mdef_blocks); total_hits = spell_lv + net_hits ($B5A1/$BD1F)
+    ld a, [wP4TmpAiHits]
+    sub c
+    jr nc, .aiNetOk
     xor a
-.aiMul:
-    add d
-    jr nc, .aiMulNc
+.aiNetOk:
+    ld c, a
+    ld a, [wP4TmpAiLv]
+    add c
+    jr nc, .aiTotHitsOk
     ld a, 255
-    jr .aiMulDone
-.aiMulNc:
+.aiTotHitsOk:
+    ld b, a                ; B = total_hits (guaranteed >= spell_lv)
+
+    ; 4) Accumulate per-hit damage ($BC0F..$BC78): sp_pow + ((rng * (sp_pow + 1)) >> 8)
+    xor a
+    ld c, a                ; C = total_dmg (clamped 0..255)
+.aiHitLp:
+    ld a, b
+    or a
+    jr z, .aiHitDone
+    push bc
+    call P4NextRng         ; A = rng (0..255)
+    ld e, a
+    ld a, [wP4TmpAiPow]
+    ld d, a                ; D = sp_pow
+    cp 255
+    jr z, .aiVarMax
+    inc a                  ; sp_pow + 1
+    call P4Mul8x8Hi        ; A = (rng * (sp_pow + 1)) >> 8
+    jr .aiVarOk
+.aiVarMax:
+    ld a, e                ; 256 * rng >> 8 == rng
+.aiVarOk:
+    ld d, a
+    ld a, [wP4TmpAiPow]
+    add d
+    jr nc, .aiOneHitOk
+    ld a, 255
+.aiOneHitOk:
+    pop bc
+    add c
+    jr nc, .aiSumOk
+    ld a, 255
+.aiSumOk:
+    ld c, a
     dec b
-    jr nz, .aiMul
-.aiMulDone:
-    ld b, a    ; B = spell damage
+    jr .aiHitLp
+.aiHitDone:
+    pop hl                 ; restore char base WRAM3 ptr
+    ld b, c                ; B = total_dmg
+    ; 5) Elemental resistance halving ($BD4D)
     call P4CheckTargetBuffResist
     jr z, .aiDmgNoRes
-    srl b      ; NES $BD57: LSR $4B / ROR $4A (halve spell damage)
+    srl b                  ; NES $BD57: LSR $4B / ROR $4A
 .aiDmgNoRes:
     ld a, b
     ld [wP4CmdRes0], a
@@ -2029,6 +2115,27 @@ P4TryNesEnemyAI:
     ret
 
 ; Roll B = spell_lv hits against wP4TmpAiAcc (0..100). Returns A = successes.
+; 8x8 unsigned multiply returning HIGH byte: A = (A * E) >> 8.
+; Preserves nothing except returns result in A.
+P4Mul8x8Hi:
+    ld d, a
+    ld hl, 0
+    ld b, 8
+.m8Lp:
+    add hl, hl
+    sla d
+    jr nc, .m8NoAdd
+    ld a, l
+    add e
+    ld l, a
+    jr nc, .m8NoAdd
+    inc h
+.m8NoAdd:
+    dec b
+    jr nz, .m8Lp
+    ld a, h
+    ret
+
 ; Returns NZ if (wP4TmpAiElem & wP4CharBuffs[wP4CmdArg1 & 3]) != 0 (NES ($9F),$28 & ($A1),$05).
 ; Preserves BC, DE, HL.
 P4CheckTargetBuffResist:
@@ -2162,3 +2269,6 @@ wP4CharHitMod::  ds 4   ; Per-char NES ($A1),$07 hit-count modifier (default $14
 wP4CharBuffs::   ds 4   ; Per-char NES ($A1),$05 battle buff/resistance bitfield (default $00)
 wP4TmpAiAcc:     db     ; Current NES AI spell accuracy (0..100)
 wP4TmpAiElem:    db     ; Current NES AI spell element mask (($9F),$28)
+wP4TmpAiLv:      db     ; Current NES AI spell level
+wP4TmpAiPow:     db     ; Current NES AI spell base power
+wP4TmpAiHits:    db     ; Current NES AI spell hit successes

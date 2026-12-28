@@ -450,16 +450,16 @@ def main():
         return act, dmg, ev, st
 
     # Emperor 1 (#126, AI $38: [$55, $53, $4B, $00, $00, $5E, $65, $00])
-    assert run_emperor_ai(126, 0)[:3] == (0x55, 20, 0), "Emperor 1 slot 0 ($55 Drain) failed"
-    assert run_emperor_ai(126, 1)[:3] == (0x53, 20, 0), "Emperor 1 slot 1 ($53 Scourge) failed"
-    assert run_emperor_ai(126, 5)[:3] == (0x4B, 20, 0), "Emperor 1 slot 2 ($4B Fire) failed"
+    assert run_emperor_ai(126, 0)[:3] == (0x55, 73, 0), "Emperor 1 slot 0 ($55 Drain) failed"
+    assert run_emperor_ai(126, 1)[:3] == (0x53, 35, 0), "Emperor 1 slot 1 ($53 Scourge) failed"
+    assert run_emperor_ai(126, 5)[:3] == (0x4B, 67, 0), "Emperor 1 slot 2 ($4B Fire) failed"
     act_b, dmg_b, ev_b, st_b = run_emperor_ai(126, 13)
     assert (act_b, dmg_b, ev_b) == (0x5E, 0, 0) and (st_b & 0x02) != 0, f"Emperor 1 slot 5 ($5E Blind) failed: {(act_b, dmg_b, ev_b, st_b)}"
     assert run_emperor_ai(126, 16)[0] == 0x00, "Emperor 1 slot 7 ($00 physical) failed"
 
     # Emperor 2 (#127, AI $39: [$00, $85, $59, $00, $71, $60, $6E, $5E])
-    assert run_emperor_ai(127, 1)[:3] == (0x85, 70, 0), "Emperor 2 slot 1 ($85 Starfall) failed"
-    assert run_emperor_ai(127, 5)[:3] == (0x59, 40, 0), "Emperor 2 slot 2 ($59 Flare) failed"
+    assert run_emperor_ai(127, 1)[:3] == (0x85, 200, 0), "Emperor 2 slot 1 ($85 Starfall) failed"
+    assert run_emperor_ai(127, 5)[:3] == (0x59, 134, 0), "Emperor 2 slot 2 ($59 Flare) failed"
     assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Emperor 2 slot 4 ($71 Slow) failed"
     assert run_emperor_ai(127, 15)[:3] == (0x6E, 0, 0), "Emperor 2 slot 6 ($6E Dispel) failed"
     act_b2, dmg_b2, ev_b2, st_b2 = run_emperor_ai(127, 16)
@@ -475,7 +475,7 @@ def main():
         return run_emperor_ai(mon_id, seed)
 
     # #108 Red Soul (AI $2E): slot 0 ($54 drain, dmg=10), slot 4 ($19 eff=$04 stat=$40), slot 5 ($61 eff=$03 stat=$20)
-    assert run_ai_clean_status(108, 0)[:3] == (0x54, 10, 0), "Red Soul #108 slot 0 ($54 Drain) failed"
+    assert run_ai_clean_status(108, 0)[:3] == (0x54, 32, 0), "Red Soul #108 slot 0 ($54 Drain) failed"
     act_rs4, dmg_rs4, ev_rs4, st_rs4 = run_ai_clean_status(108, 11)
     assert (act_rs4, dmg_rs4, ev_rs4) == (0x19, 0, 0) and (st_rs4 & 0x40) != 0, (
         f"Red Soul #108 slot 4 ($19 eff_type $04 status $40) failed: {(act_rs4, dmg_rs4, ev_rs4, st_rs4)}"
@@ -486,25 +486,25 @@ def main():
     )
 
     # Gigas trio: #114 Fire ($2B), #115 Ice ($32), #116 Thunder ($33)
-    assert run_ai_clean_status(114, 0)[:3] == (0x79, 30, 0), "Fire Gigas #114 slot 0 ($79) failed"
-    assert run_ai_clean_status(114, 1)[:3] == (0x4B, 20, 0), "Fire Gigas #114 slot 1 ($4B) failed"
+    assert run_ai_clean_status(114, 0)[:3] == (0x79, 109, 0), "Fire Gigas #114 slot 0 ($79) failed"
+    assert run_ai_clean_status(114, 1)[:3] == (0x4B, 35, 0), "Fire Gigas #114 slot 1 ($4B) failed"
     assert run_ai_clean_status(114, 5)[0] == 0x00, "Fire Gigas #114 slot 2 ($00 phys) failed"
 
-    assert run_ai_clean_status(115, 0)[:3] == (0x50, 10, 0), "Ice Gigas #115 slot 0 ($50) failed"
-    assert run_ai_clean_status(115, 9)[:3] == (0x79, 30, 0), "Ice Gigas #115 slot 3 ($79) failed"
+    assert run_ai_clean_status(115, 0)[:3] == (0x50, 32, 0), "Ice Gigas #115 slot 0 ($50) failed"
+    assert run_ai_clean_status(115, 9)[:3] == (0x79, 105, 0), "Ice Gigas #115 slot 3 ($79) failed"
     assert run_ai_clean_status(115, 5)[0] == 0x00, "Ice Gigas #115 slot 2 ($00 phys) failed"
 
-    assert run_ai_clean_status(116, 0)[:3] == (0x7E, 40, 0), "Thunder Gigas #116 slot 0 ($7E) failed"
-    assert run_ai_clean_status(116, 9)[:3] == (0x79, 30, 0), "Thunder Gigas #116 slot 3 ($79) failed"
+    assert run_ai_clean_status(116, 0)[:3] == (0x7E, 146, 0), "Thunder Gigas #116 slot 0 ($7E) failed"
+    assert run_ai_clean_status(116, 9)[:3] == (0x79, 105, 0), "Thunder Gigas #116 slot 3 ($79) failed"
     assert run_ai_clean_status(116, 5)[0] == 0x00, "Thunder Gigas #116 slot 2 ($00 phys) failed"
 
     # Regular non-boss enemies: #14 (AI $00) & #96 (AI $24)
-    assert run_ai_clean_status(14, 0)[:3] == (0x4E, 10, 0), "Enemy #14 slot 0 ($4E) failed"
+    assert run_ai_clean_status(14, 0)[:3] == (0x4E, 32, 0), "Enemy #14 slot 0 ($4E) failed"
     act_14_5, dmg_14_5, ev_14_5, st_14_5 = run_ai_clean_status(14, 13)
     assert (act_14_5, dmg_14_5, ev_14_5) == (0x5A, 0, 0) and (st_14_5 & 0x08) != 0, (
         f"Enemy #14 slot 5 ($5A eff_type $04 status $08) failed: {(act_14_5, dmg_14_5, ev_14_5, st_14_5)}"
     )
-    assert run_ai_clean_status(96, 0)[:3] == (0x78, 14, 0), "Enemy #96 slot 0 ($78) failed"
+    assert run_ai_clean_status(96, 0)[:3] == (0x78, 51, 0), "Enemy #96 slot 0 ($78) failed"
     assert run_ai_clean_status(96, 1)[0] == 0x00, "Enemy #96 slot 1 ($00 phys) failed"
 
     # Out-of-range AI ID ($FF >= 58) & act >= 134 ($86/$87) safe physical fallback
@@ -677,17 +677,17 @@ def main():
     # 5) wP4CharBuffs halves elemental AI damage (NES $BD4D: Fire Gigas #114 $4B elem=$02)
     pb.memory[buffs_addr] = 0x00
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 20, 0), "Unresisted Fire Gigas #114 ($4B) != 20 dmg"
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 35, 0), "Unresisted Fire Gigas #114 ($4B) != 35 dmg"
     pb.memory[buffs_addr] = 0x02
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 10, 0), "Resisted Fire Gigas #114 ($4B) with buff $02 != 10 dmg"
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 17, 0), "Resisted Fire Gigas #114 ($4B) with buff $02 != 17 dmg"
     # Thunder Gigas #116 ($7E elem=$08): 40 -> 20
     pb.memory[buffs_addr] = 0x00
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    assert exec_enemy_ai_preserve_mods(116, 0) == (0x7E, 40, 0), "Unresisted Thunder Gigas #116 ($7E) != 40 dmg"
+    assert exec_enemy_ai_preserve_mods(116, 0) == (0x7E, 146, 0), "Unresisted Thunder Gigas #116 ($7E) != 146 dmg"
     pb.memory[buffs_addr] = 0x08
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    assert exec_enemy_ai_preserve_mods(116, 0) == (0x7E, 20, 0), "Resisted Thunder Gigas #116 ($7E) with buff $08 != 20 dmg"
+    assert exec_enemy_ai_preserve_mods(116, 0) == (0x7E, 24, 0), "Resisted Thunder Gigas #116 ($7E) with buff $08 != 24 dmg"
 
     # 6) wP4CharBuffs blocks matching AI status spell (NES $BBE4/$BDBC: Red Soul #108 $19 elem=$01 st=$40)
     #    and stripping bit 0 via Dispel ($6E) restores full status infliction!
@@ -701,7 +701,7 @@ def main():
     # Re-cast Red Soul #108 ($19): status $40 MUST apply again!
     assert exec_enemy_ai_preserve_mods(108, 11) == (0x19, 0, 0), "Post-Dispel Red Soul #108 ($19) cmd failed"
     assert (read_wram3(pb, 0xD000 + 0x01) & 0x40) != 0, "Post-Dispel Red Soul #108 ($19) should restore status $40!"
-    print(f"  [PASS] Exact NES $AF89..$AFAF hit scaling verified: dual 20->{dmg_20}/2h, 19->{dmg_19}/1h, 18(Slow)->0/0h, 1/0->$AFA9 floor 1h; single 20->1h, 19->0h, 18->1h; Fire/Thunder halved (20->10, 40->20), buff $01 blocks $19 & Dispel restores $40")
+    print(f"  [PASS] Exact NES $AF89..$AFAF hit scaling verified: dual 20->{dmg_20}/2h, 19->{dmg_19}/1h, 18(Slow)->0/0h, 1/0->$AFA9 floor 1h; single 20->1h, 19->0h, 18->1h; Fire/Thunder resisted (35->17, 146->24), buff $01 blocks $19 & Dispel restores $40")
 
     # --- Player Buff Spells -> wP4CharBuffs (NES Bank 12 $B68E -> $B6F4 -> $B70C..$B721) ---
     # Give Maria (char 1) Barrier (19) in slot 14 and Wall (20) in slot 15, with MP=50
@@ -733,18 +733,36 @@ def main():
     # 4) Cast Wall (20, lv=2) on Firion (slot 0) -> sets wP4CharBuffs[0] |= $03; Fire Gigas #114 ($4B elem=$02) halved 20 -> 10!
     write_wram3(pb, 0xD000 + 0x01, 0x00)
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 20, 0), "Unbuffed Fire Gigas #114 != 20 dmg"
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 35, 0), "Unbuffed Fire Gigas #114 != 35 dmg"
     mask_wall, _, _, _ = p4_run(4, 1, 20, 0, 0)
     assert mask_wall == 0x03, f"Wall lv=2 returned mask {mask_wall:#x}, expected 0x03"
     assert pb.memory[buffs_addr + 0] == 0x03, f"Wall lv=2 buff byte={pb.memory[buffs_addr]:#x}, expected 0x03"
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 10, 0), "Wall lv=2 ($03) should halve Fire Gigas #114 ($4B) 20 -> 10 dmg!"
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 17, 0), "Wall lv=2 ($03) should reduce Fire Gigas #114 ($4B) 35 -> 17 dmg!"
     # Clean up Maria's temporary test spell slots
     write_wram3(pb, maria_base + 0x30 + 14, 0)
     write_wram3(pb, maria_base + 0x30 + 15, 0)
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     write_wram3(pb, p3_splv_base + 16 + 15, 0)
-    print("  [PASS] Player buff spells (NES $B6F4/$900A): Barrier lv1->$01 blocks #108 $19 & Dispel restores $40; Wall lv2->$03 halves #114 $4B (20->10)")
+    print("  [PASS] Player buff spells (NES $B6F4/$900A): Barrier lv1->$01 blocks #108 $19 & Dispel restores $40; Wall lv2->$03 reduces #114 $4B (35->17)")
+
+    # --- NES Bank 12 AI Magic-Defense Reduction & Accuracy Roll Verification ---
+    orig_eva = read_wram3(pb, 0xD000 + 0x16)
+    orig_spi = read_wram3(pb, 0xD000 + 0x14)
+    pb.memory[buffs_addr] = 0x00
+    write_wram3(pb, 0xD000 + 0x16, 1)
+    write_wram3(pb, 0xD000 + 0x14, 10)
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    d_low_mdef = exec_enemy_ai_preserve_mods(114, 1)
+    assert d_low_mdef == (0x4B, 35, 0), f"Low MDEF Fire Gigas #114 != 35: {d_low_mdef}"
+    write_wram3(pb, 0xD000 + 0x16, 4)
+    write_wram3(pb, 0xD000 + 0x14, 100)
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    d_hi_mdef = exec_enemy_ai_preserve_mods(114, 1)
+    assert d_hi_mdef == (0x4B, 32, 0), f"High MDEF Fire Gigas #114 != 32: {d_hi_mdef}"
+    write_wram3(pb, 0xD000 + 0x16, orig_eva)
+    write_wram3(pb, 0xD000 + 0x14, orig_spi)
+    print(f"  [PASS] NES Bank 12 AI damage formula ($BD11..$BD5B/$BC0F): MDEF reduction (35->32), base/lv scaling (32/35/134) & buff halving verified")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
