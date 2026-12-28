@@ -1671,6 +1671,14 @@ P3LoadSlotImpl::
     call ReadWRAM3HL
     ld [wIntY], a
 .noIntLoc:
+    ; Clamp P7_GIGAS_STAGE ($D202): valid values are 0..3 (3=cleared); reset any >= 4 to 0
+    ld hl, P7_GIGAS_STAGE
+    call ReadWRAM3HL
+    cp 4
+    jr c, .gigasStageOk
+    xor a
+    call WriteWRAM3HL
+.gigasStageOk:
     xor a ; SRAMV2_OK
     ret
 
