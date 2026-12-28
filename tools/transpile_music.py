@@ -102,7 +102,7 @@ TRACK_NAMES = {
 }
 
 
-def parse_nes_channel(b13: bytes, start_addr: int, max_events: int = 160):
+def parse_nes_channel(b13: bytes, start_addr: int, max_events: int = 4096):
     """
     Parse one NES Bank 13 channel stream into (events, loop_event_idx, has_loop).
     Each event is (pitch_idx, dur_frames) where pitch_idx=0 is rest, 1..72 is C2..B7.
@@ -120,7 +120,7 @@ def parse_nes_channel(b13: bytes, start_addr: int, max_events: int = 160):
     visited_fe = set()
     steps = 0
 
-    while steps < 512 and len(events) < max_events:
+    while steps < 8192 and len(events) < max_events:
         steps += 1
         if not (0x9E4B <= pc < 0xBFC0):
             break
@@ -269,7 +269,7 @@ def transpile_all():
         }
 
         for ch_idx, addr in enumerate(ptrs):
-            events, loop_ev, has_loop = parse_nes_channel(b13, addr, max_events=200)
+            events, loop_ev, has_loop = parse_nes_channel(b13, addr, max_events=4096)
             gbc_bytes = encode_gbc_channel(events, loop_ev, has_loop)
             total_bytes += len(gbc_bytes)
             note_cnt = sum(1 for p, _ in events if p > 0)
