@@ -109,44 +109,70 @@ def main():
     # ------------------------------------------------------------------
     # 1. Fixed-Seed Physical Damage: Normal, Dual-Wield, Crit, Back-Row, Shield Evade
     # ------------------------------------------------------------------
-    # Find seed where r1&0x7F >= 20 (hits) and r2&0x1F != 0 (no crit) and r3&0x7F >= 20 and r4&0x1F != 0
-    s_norm = find_seed_for(
-        lambda s: (next_rng(s) & 0x7F) >= 20
-        and (next_rng(next_rng(s)) & 0x1F) != 0
-        and (next_rng(next_rng(next_rng(s))) & 0x7F) >= 20
-        and (next_rng(next_rng(next_rng(next_rng(s)))) & 0x1F) != 0
-    )
-    # Find seed where r1&0x7F >= 20 (hits) and r2&0x1F == 0 (CRITICAL!)
-    s_crit = find_seed_for(lambda s: (next_rng(s) & 0x7F) >= 20 and (next_rng(next_rng(s)) & 0x1F) == 0)
+    # Exact NES Bank 12 physical damage helper (mirrors P4ResolvePhysAttackImpl):
+    #   r1 = eva roll (& 0x7F >= enemy_eva -> hit)
+    #   r2 = variance byte (0..255 -> hit_atk = atk + (((atk + 1) * r2) >> 8))
+    #   r3 = crit roll (r3 % 100 < 5 -> crit=1, hit_dmg += raw atk ignoring DEF)
+    def nes_phys_strike(seed, atk, enemy_def, enemy_eva):
+        r1 = next_rng(seed)
+        if (r1 & 0x7F) < enemy_eva:
+            return r1, 0, 0
+        r2 = next_rng(r1)
+        r3 = next_rng(r2)
+        bonus = ((atk + 1) * r2) >> 8
+        hit_dmg = max(0, (atk + bonus) - enemy_def)
+        crit = 0
+        if (r3 % 100) < 5:
+            crit = 1
+            hit_dmg += atk
+        return r3, hit_dmg, crit
 
-    # 1a. Normal physical hit: Firion (STR=10, Broadsword=8 -> atk=13) vs Leg Eater (DEF=4) => 9 dmg
+    # Find seed where strike 1 hits (no crit) and strike 2 hits (no crit) vs eva<=20
+    def is_norm_seed(s):
+        s1, _, c1 = nes_phys_strike(s, 13, 4, 20)
+        if s1 == next_rng(s) or c1:
+            return False
+        s2, _, c2 = nes_phys_strike(s1, 13, 4, 20)
+        return s2 != next_rng(s1) and not c2
+
+    s_norm = find_seed_for(is_norm_seed)
+    # Find seed where strike 1 hits AND crits (r3 % 100 < 5)
+    s_crit = find_seed_for(lambda s: (next_rng(s) & 0x7F) >= 20 and (next_rng(next_rng(next_rng(s))) % 100) < 5)
+
+    # 1a. Normal physical hit: Firion (STR=10, Broadsword=8 -> atk=13) vs Leg Eater (DEF=4, EVA=8)
+    _, exp_norm, _ = nes_phys_strike(s_norm, 13, 4, 8)
     p4_cmd(pyboy, syms, 1, 0)  # Formation 0 (2x Leg Eater)
     pyboy.memory[syms["wP4RngSeed"]] = s_norm
     dmg, crit, hits, _ = p4_cmd(pyboy, syms, 2, 0, 0)
-    assert (dmg, crit, hits) == (9, 0, 1), f"Normal hit mismatch: {(dmg, crit, hits)}"
+    assert (dmg, crit, hits) == (exp_norm, 0, 1), f"Normal hit mismatch: {(dmg, crit, hits)} != {(exp_norm, 0, 1)}"
 
-    # 1b. Critical hit: 2 * 13 = 26 dmg ignoring DEF!
+    # 1b. Critical hit: NES $BC79..$BC94 adds raw atk=13 ignoring DEF on top of max(0, hit_atk - DEF)
+    _, exp_crit, _ = nes_phys_strike(s_crit, 13, 4, 8)
     p4_cmd(pyboy, syms, 1, 0)
     pyboy.memory[syms["wP4RngSeed"]] = s_crit
     dmg, crit, hits, _ = p4_cmd(pyboy, syms, 2, 0, 0)
-    assert (dmg, crit, hits) == (26, 1, 1), f"Crit hit mismatch: {(dmg, crit, hits)}"
+    assert (dmg, crit, hits) == (exp_crit, 1, 1), f"Crit hit mismatch: {(dmg, crit, hits)} != {(exp_crit, 1, 1)}"
 
-    # 1c. Back Row melee penalty: Firion Back Row -> atk = 13 >> 1 = 6 -> 6 - 4 = 2 dmg!
+    # 1c. Back Row melee penalty: Firion Back Row -> atk = 13 >> 1 = 6
+    _, exp_back, _ = nes_phys_strike(s_norm, 6, 4, 8)
     p4_cmd(pyboy, syms, 1, 0)
     write_wram3(pyboy, 0xD000 + 0x00, 0x80)  # Back Row
     pyboy.memory[syms["wP4RngSeed"]] = s_norm
     dmg, crit, hits, _ = p4_cmd(pyboy, syms, 2, 0, 0)
-    assert (dmg, crit, hits) == (2, 0, 1), f"Back-Row hit mismatch: {(dmg, crit, hits)}"
+    assert (dmg, crit, hits) == (exp_back, 0, 1), f"Back-Row hit mismatch: {(dmg, crit, hits)} != {(exp_back, 0, 1)}"
     write_wram3(pyboy, 0xD000 + 0x00, 0x00)  # Restore Front Row
 
     # 1d. Dual-Wield 2-hit: Firion equips Mythril Swd ($55, atk=20) + Long Sword ($54, atk=13)
-    # Strike 1: (5+20)-4 = 21; Strike 2: (5+13)-4 = 14 => total 35 dmg, 2 hits!
+    # vs Imperial Sergeant (HP=120, DEF=12, EVA=16): Strike1 atk=25, Strike2 atk=18
     p3_cmd(pyboy, syms, 4, 0, 0, 0x55)
     p3_cmd(pyboy, syms, 4, 0, 1, 0x54)
-    p4_cmd(pyboy, syms, 1, 4)  # Imperial Sergeant (HP=120, DEF=12): Strike1=25-12=13, Strike2=18-12=6 => 19 dmg!
+    p4_cmd(pyboy, syms, 1, 4)
+    s_mid, d1, c1 = nes_phys_strike(s_norm, 25, 12, 16)
+    _, d2, c2 = nes_phys_strike(s_mid, 18, 12, 16)
+    exp_dw = min(255, d1 + d2)
     pyboy.memory[syms["wP4RngSeed"]] = s_norm
     dmg, crit, hits, _ = p4_cmd(pyboy, syms, 2, 0, 0)
-    assert (dmg, crit, hits) == (19, 0, 2), f"Dual-Wield mismatch: {(dmg, crit, hits)}"
+    assert (dmg, crit, hits) == (exp_dw, c1 or c2, 2), f"Dual-Wield mismatch: {(dmg, crit, hits)} != {(exp_dw, c1 or c2, 2)}"
     # Restore Broadsword + Buckler
     p3_cmd(pyboy, syms, 4, 0, 0, 0x53)
     p3_cmd(pyboy, syms, 4, 0, 1, 0x31)
@@ -157,7 +183,7 @@ def main():
     pyboy.memory[syms["wP4RngSeed"]] = s_eva
     dmg, evaded, _, _ = p4_cmd(pyboy, syms, 3, 0, 0)
     assert (dmg, evaded) == (0, 1), f"Shield evasion mismatch: {(dmg, evaded)}"
-    print("  [PASS] Physical combat exact (fixed seed): Normal=9, Crit=26, BackRow=2, DualWield=19(2 hits), ShieldEvade=0")
+    print(f"  [PASS] Physical combat exact (NES Bank 12, fixed seed): Normal={exp_norm}, Crit={exp_crit}, BackRow={exp_back}, DualWield={exp_dw}(2 hits), ShieldEvade=0")
 
     # ------------------------------------------------------------------
     # 2. Elemental Weakness (Fire 2x) & Resistance (Blizzard 0.5x)

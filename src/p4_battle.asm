@@ -429,50 +429,107 @@ P4ResolvePhysAttackImpl::
     jr nz, .noRowPen
     inc b
 .noRowPen:
-    ; 2) Critical check: (P4NextRng() & $1F) == 0 -> 2x ATK ignoring DEF!
-    push bc
-    call P4NextRng
-    pop bc
-    and $1F
-    jr nz, .normalDmg
-    ; CRITICAL HIT!
-    ld a, 1
-    ld [wP4CmdRes1], a
-    ld a, b
-    add a ; 2x ATK
-    jr nc, .applyDmg
-    ld a, 255
-    jr .applyDmg
+    ; 2) Exact NES Bank 12 $BC2E..$BC94 per-hit damage pipeline:
+    ;    - Variance ($BC2E..$BC56): hit_atk = atk + (((atk + 1) * rng) >> 8)  [atk .. 2*atk]
+    ;    - Defense  ($BC57..$BC6B): hit_dmg = max(0, hit_atk - EN_DEF)        (no min-1 floor)
+    ;    - Crit     ($BC79..$BC94): if (rng % 100) < 5: crit=1, hit_dmg += atk (raw, ignores DEF)
+    ; Note: Evasion uses existing EN_EVA check above (GBC enemy struct lacks split eva_cnt/eva_pct).
+    push de             ; save enemy ptr
+    push bc             ; save B = raw atk (0..255)
+    call P4NextRng      ; A = variance byte (0..255, matches NES $7A48,X)
+    pop bc              ; B = raw atk
+    push bc             ; preserve B = raw atk
 
-.normalDmg:
+    ; Compute 16-bit HL = (atk + 1) * A (max 256 * 255 = 65280, fits 16-bit)
+    ld c, a             ; C = rng byte
+    ld e, b
+    ld d, 0
+    inc de              ; DE = atk + 1 (1..256)
+    ld hl, 0
+    ld b, 8
+.mulLp:
+    add hl, hl
+    sla c
+    jr nc, .mulNoAdd
+    add hl, de
+.mulNoAdd:
+    dec b
+    jr nz, .mulLp
+    ld a, h             ; A = bonus = ((atk + 1) * rng) >> 8 (0..255)
+
+    pop bc              ; B = raw atk
+    pop de              ; DE = enemy ptr
+
+    ; hit_atk (HL) = atk (B) + bonus (A)
+    ld l, b
+    ld h, 0
+    ld c, a
+    ld b, b             ; B still = raw atk
+    push bc             ; save B = raw atk
+    ld b, 0
+    add hl, bc          ; HL = hit_atk (0..510)
+
+    ; Subtract EN_DEF from 16-bit hit_atk; clamp at 0 on borrow (NES $BC57..$BC6B)
+    push hl
     ld hl, EN_DEF
     add hl, de
-    ld c, [hl]
-    ld a, b
+    ld c, [hl]          ; C = enemy.def (0..255)
+    pop hl
+    ld a, l
     sub c
-    jr c, .min1
-    jr nz, .applyDmg
-.min1:
-    ld a, 1
+    ld l, a
+    ld a, h
+    sbc 0
+    ld h, a
+    jr nc, .defOk
+    ld hl, 0
+.defOk:
+    pop bc              ; B = raw atk
 
-.applyDmg:
-    ld b, a ; B = strike damage
+    ; Critical hit check: (P4NextRng() % 100) < 5 -> add raw atk ignoring DEF (NES $BC79..$BC94)
+    push de             ; save enemy ptr
+    push hl             ; save 16-bit hit_dmg
+    push bc             ; save B = raw atk
+    call P4NextRng
+.critMod100:
+    cp 100
+    jr c, .critModDone
+    sub 100
+    jr .critMod100
+.critModDone:
+    pop bc              ; B = raw atk
+    pop hl              ; HL = 16-bit hit_dmg
+    pop de              ; DE = enemy ptr
+    cp 5
+    jr nc, .noCrit
+    ld a, 1
+    ld [wP4CmdRes1], a
+    ld c, b
+    ld b, 0
+    add hl, bc          ; hit_dmg += raw atk (ignoring DEF)
+.noCrit:
+    ; Clamp 8-bit RPC accumulator wP4TmpTotal to 255
+    ld a, h
+    or a
+    jr nz, .totCap
     ld a, [wP4TmpTotal]
-    add b
+    add l
     jr nc, .totOk
+.totCap:
     ld a, 255
 .totOk:
     ld [wP4TmpTotal], a
 
-    ; Subtract B from 16-bit enemy HP (clamped at 0)
+    ; Subtract full 16-bit HL from 16-bit enemy HP (clamped at 0)
+    push hl
     ld hl, EN_HP_LO
     add hl, de
+    pop bc              ; BC = 16-bit damage
     ld a, [hl]
-    sub b
+    sub c
     ld [hl+], a
-    jr nc, .hpOk
     ld a, [hl]
-    sub 1
+    sbc b
     ld [hl], a
     jr nc, .hpOk
     ; Underflow -> clamp HP to 0!
