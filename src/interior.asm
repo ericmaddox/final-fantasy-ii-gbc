@@ -160,20 +160,36 @@ InteriorInit::
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
     ldh [rLCDC], a
 
-    ; Play Town BGM (tflags bit 0 == 0) or Dungeon BGM (tflags bit 0 == 1)
-    ld a, [wIntTFlags]
-    ; Play authentic per-map NES music (Rebel HQ $5E = Castle/Rebel Army, Towns/Shops = Town, Dungeons = Dungeon)
+    ; Play per-map NES music using existing BGM_* constants in src/audio.asm
+    ; Verified map IDs from docs/PROGRESSION.md:
+    ;   $5E (Rebel HQ), $40 (Kashuan Keep)  -> BGM_CASTLE (10, Track 7)
+    ;   $2F (Semitt Falls), $32 (Snow Cav.) -> BGM_CAVE   (11, Track 14)
+    ;   $E0 (Pandaemonium)                  -> BGM_PANDA  (12, Track 19)
     ld a, [wIntMapId]
     cp $5E
-    jr nz, .notRebelMusic
-    ld a, BGM_CASTLE
-    jr .playM
-.notRebelMusic:
+    jr z, .playCastle
+    cp $40
+    jr z, .playCastle
+    cp $2F
+    jr z, .playCave
+    cp $32
+    jr z, .playCave
+    cp $E0
+    jr z, .playPanda
     ld a, [wIntTFlags]
     bit 0, a
     ld a, BGM_TOWN
     jr z, .playM
     ld a, BGM_DUNGEON
+    jr .playM
+.playCastle:
+    ld a, BGM_CASTLE
+    jr .playM
+.playCave:
+    ld a, BGM_CAVE
+    jr .playM
+.playPanda:
+    ld a, BGM_PANDA
 .playM:
     jp PlayBGM
 
