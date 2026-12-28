@@ -677,6 +677,7 @@ def main():
     open(os.path.join(OUT_DIR, "p4_nes_drop_groups.bin"), "wb").write(b5[0x3780 : 0x3800])
     open(os.path.join(OUT_DIR, "p4_nes_drop_lists.bin"), "wb").write(b5[0x3800 : 0x39E0])
     open(os.path.join(OUT_DIR, "p4_nes_gil_table.bin"), "wb").write(b5[0x39E0 : 0x3A00])
+    open(os.path.join(OUT_DIR, "p4_nes_drop_thresholds.bin"), "wb").write(b5[0x2A4F : 0x2A57])
     # Extract 80 monster tiles (5 distinct complete 4x4=16-tile enemies from Banks 7 & 8:
     # $80=Leg Eater, $90=Hornet, $A0=Warrior/Dreadnought, $B0=Black Knight ($21000), $C0=Emperor ($20200))
     p4_chr = bytearray()
