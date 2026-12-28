@@ -238,7 +238,7 @@ def verify_rendered_and_transactions(syms):
         (0x18, 6, 22, 6, 19, "Poft Pub"),
         (0x27, 25, 25, 25, 23, "Item Shop"),
         (0x2B, 16, 24, 16, 21, "Inn"),
-        (0x2C, 9, 22, 9, 20, "Sanctuary"),
+        (0x2C, 9, 17, 9, 15, "Sanctuary"),
     ]
     for mid, px, py, nx, ny, name in INTERIOR_CHECKS:
         pb.memory[syms["wGameState"]] = 9

@@ -124,8 +124,9 @@ def main():
         walk_interior_steps(pb, syms, bfs_interior_path(altair_grid, altair_props, cur, app, blocked_npcs=load_town_npcs(0x05)))
         walk_interior_steps(pb, syms, ["up"])
         assert pb.memory[syms["wIntMapId"]] == dest
-        # Walk up to the shop counter (4 steps north) so shopkeeper/innkeeper behind counter is in view!
-        walk_interior_steps(pb, syms, ["up", "up", "up", "up"])
+        # Walk up to the shop counter / Sanctuary priest so NPC is in view!
+        up_steps = ["up"] * (8 if dest == 0x2C else 4)
+        walk_interior_steps(pb, syms, up_steps)
         assert_shop_npc_and_menu(pb, syms, sname, hdr, items, shot, is_inn=is_inn)
         # Test Buy + Sell on Altair Item Shop (Potion 50G -> sell 25G)
         if sname == "Altair Item":
@@ -140,7 +141,7 @@ def main():
             assert gil2 == gil1 + 25, f"Item Shop Sell Potion expected {gil1+25}G, got {gil2}G"
             press(pb, "b", hold=4, wait=25)
             wait_lcd_on(pb, 40)
-        for _ in range(10):
+        for _ in range(16):
             if pb.memory[syms["wIntMapId"]] != dest:
                 break
             walk_interior_steps(pb, syms, ["down"])

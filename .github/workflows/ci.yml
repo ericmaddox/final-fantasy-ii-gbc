@@ -53,9 +53,17 @@ jobs:
                   os.remove(dummy)
           EOF
 
-      - name: Check required verification docs & fixtures present
+      - name: Check required verification docs, fixtures & deterministic NES reference hashes
         run: |
-          for f in PROGRESS.md CHANGELOG.md README.md docs/COVERAGE.md docs/DEFECTS.md tests/fixtures/v1.0.7_save.ram tests/fixtures/0b8e98b_save.ram; do
+          for f in PROGRESS.md CHANGELOG.md README.md docs/COVERAGE.md docs/DEFECTS.md tests/nes_ref_hashes.json tests/fixtures/v1.0.7_save.ram tests/fixtures/0b8e98b_save.ram; do
             test -f "$f" || { echo "Missing required file: $f"; exit 1; }
           done
-          echo "PASS: All verification docs and SRAM migration fixtures present."
+          python3 - << 'EOF'
+          import json
+          d = json.load(open("tests/nes_ref_hashes.json"))
+          assert d["source_prg_crc32"] == "42095c30", f"Bad CRC32: {d['source_prg_crc32']}"
+          assert d["map_count"] == 128 and len(d["maps"]) == 128, "Expected 128 NES reference maps"
+          assert d["maps"]["0x5E"]["npc_count"] == 12, "Rebel HQ ($5E) must have 12 NES NPCs"
+          print("PASS: tests/nes_ref_hashes.json validated (128/128 maps, PRG CRC32 42095c30).")
+          EOF
+          echo "PASS: All verification docs, NES reference hashes, and SRAM migration fixtures present."

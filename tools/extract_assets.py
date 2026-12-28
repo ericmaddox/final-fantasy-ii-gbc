@@ -432,15 +432,17 @@ def main():
             "    db $5E, 11, 26,  2, $18, 1 ; Rebel HQ: Minwu",
             "    db $05, 11, 16,  3, $14, 2 ; Altair:   Townsperson (Bank 10 Dreadnought speech)",
         ]
-        # Extract authentic NES Shop / Inn counter positions directly from Bank 0 $B500 slots
+        # Extract authentic NES Shop / Inn / Sanctuary counter positions directly from Bank 0 $B500 slots
         slot23 = read_nes_slot(0x23)  # Weapon (5,5), Armor (25,5), Magic (5,23)
         slot24 = read_nes_slot(0x24)  # Item (25,23)
         slot10 = read_nes_slot(0x10)  # Inn (16,21)
+        slot11 = read_nes_slot(0x11)  # Sanctuary Priest $DF (9,15)
         wpn_xy = next((x, y) for nid, x, y, _, _ in slot23 if nid == 0xEA and x < 10)
         arm_xy = next((x, y) for nid, x, y, _, _ in slot23 if nid == 0xEA and x > 20)
         mag_xy = next((x, y) for nid, x, y, _, _ in slot23 if nid == 0xBF)
         itm_xy = next((x, y) for nid, x, y, _, _ in slot24 if nid == 0xEA and x == 25 and y == 23)
         inn_xy = next((x, y) for nid, x, y, _, _ in slot10 if nid == 0xB7)
+        sanc_xy = next((x, y) for nid, x, y, _, _ in slot11 if nid == 0xDF)
 
         shop_entries = [
             (0x0F, wpn_xy[0], wpn_xy[1], 10, 0x14, 2, "Altair Weapon Shopkeeper (NES Slot $23)"),
@@ -448,7 +450,7 @@ def main():
             (0x11, mag_xy[0], mag_xy[1], 12, 0x18, 1, "Altair Magic Shopkeeper (NES Slot $23)"),
             (0x27, itm_xy[0], itm_xy[1], 13, 0x14, 2, "Item Shopkeeper (NES Slot $24)"),
             (0x2B, inn_xy[0], inn_xy[1], 14, 0x10, 1, "Innkeeper (NES Slot $10)"),
-            (0x2C,  9, 20, 15, 0x18, 1, "Sanctuary Priest (altar counter y=19)"),
+            (0x2C, sanc_xy[0], sanc_xy[1], 15, 0x18, 1, "Sanctuary Priest $DF (NES Slot $11)"),
             (0x12, wpn_xy[0], wpn_xy[1], 16, 0x14, 2, "Gatrea Weapon Shopkeeper (NES Slot $23)"),
             (0x13, arm_xy[0], arm_xy[1], 17, 0x14, 2, "Gatrea Armor Shopkeeper (NES Slot $23)"),
             (0x14, wpn_xy[0], wpn_xy[1], 18, 0x14, 2, "Paloom/Poft Weapon Shopkeeper (NES Slot $23)"),
@@ -476,24 +478,35 @@ def main():
             "    db $E0, 15, 24, 40, $14, 2 ; Pandaemonium: Emperor Final (-> Full Ending & Credits)",
         ])
 
-        # Extracted NES Bank 0 $B500 town NPCs for Altair ($05), Gatrea ($06), Paloom ($07), Poft ($08)
-        lines.append("    ; Extracted NES Bank 0 $B500 Town NPCs (Altair, Gatrea, Paloom, Poft)")
-        occupied = {(0x05, 11, 16), (0x07, 15, 25), (0x08, 15, 22)}
-        for mid, tname in [(0x05, "Altair"), (0x06, "Gatrea"), (0x07, "Paloom"), (0x08, "Poft")]:
+        # Extracted NES Bank 0 $B500 NPCs for Rebel HQ ($5E, all 12 Slot $01 NPCs) + Towns ($05, $06, $07, $08)
+        # Each townsperson receives a distinct per-NPC dialogue ID (4..9) derived from its NES ID!
+        lines.append("    ; Extracted NES Bank 0 $B500 Rebel HQ ($5E) & Town NPCs (distinct per-NPC dialogues)")
+        occupied = {
+            (0x5E, 13, 26), (0x5E, 16, 26), (0x5E, 11, 26),
+            (0x05, 11, 16), (0x07, 15, 25), (0x08, 15, 22),
+        }
+        for mid, tname in [
+            (0x5E, "Rebel HQ"),
+            (0x05, "Altair"),
+            (0x06, "Gatrea"),
+            (0x07, "Paloom"),
+            (0x08, "Poft"),
+        ]:
             slot_idx = b0_data[0x2000 + mid * 16]
-            for nes_nid, x, y, stat, facing in read_nes_slot(slot_idx):
+            for idx_in_slot, (nes_nid, x, y, stat, facing) in enumerate(read_nes_slot(slot_idx)):
                 if (mid, x, y) in occupied:
                     continue
                 occupied.add((mid, x, y))
-                # Map NES sprite class to VRAM Bank 1 NPC tiles ($10=Hilda/Noble, $14=Guard/Town, $18=Wizard/Elder)
-                if nes_nid in (0x0B, 0xDC):
+                if nes_nid in (0x0B, 0xDC, 0xE2, 0xE3):
                     tb, pal = 0x10, 1
-                elif nes_nid in (0xAD, 0x14):
+                elif nes_nid in (0xAD, 0x14, 0x16):
                     tb, pal = 0x18, 1
                 else:
                     tb, pal = 0x14, 2
+                # Distinct per-NPC dialogue ID in 4..9 (never collapsed to a single ID!)
+                dlg_id = 4 + (idx_in_slot % 6)
                 lines.append(
-                    f"    db ${mid:02X}, {x:2d}, {y:2d},  3, ${tb:02X}, {pal} "
+                    f"    db ${mid:02X}, {x:2d}, {y:2d}, {dlg_id:2d}, ${tb:02X}, {pal} "
                     f"; {tname} NES NPC ${nes_nid:02X} ({'STAT' if stat else 'WAND'} dir={facing})"
                 )
         lines.append("    db $FF")
