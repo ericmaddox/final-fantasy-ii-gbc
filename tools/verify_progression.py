@@ -512,28 +512,62 @@ def main():
     assert run_ai_clean_status(97, 0)[0] == 0x87, "Enemy #97 (AI $25) slot 0 should record act $87 and fall back safely"
     assert run_ai_clean_status(110, 1)[0] == 0x86, "Enemy #110 (AI $2F) slot 1 should record act $86 and fall back safely"
     print("  [PASS] All-enemy NES AI: #108 ($2E/eff$04), Gigas #114-#116 ($2B/$32/$33), #14 ($00/eff$04), #96 ($24) & OOB $FF/$86/$87 fallbacks verified")
-    # --- Slow ($05) & Dispel ($0D) NES-aligned effects verification ---
-    # Emperor 2 (#127, AI $39): seed=11 -> slot 4 ($71 Slow, sp_id=35, lv=2), seed=15 -> slot 6 ($6E Dispel, sp_id=30, lv=1)
-    eva_addr = 0xD000 + 0x16  # char 0 P3C_EVA_CNT
-    act_flags_addr = syms["wP4ActFlags"]
-    # Slow reduces P3C_EVA_CNT by spell_lv (2), clamped to min 1, no-op at 1
-    write_wram3(pb, eva_addr, 5)
-    assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Slow ($71) cmd result failed"
-    assert read_wram3(pb, eva_addr) == 3, f"Slow 5 - 2 expected 3, got {read_wram3(pb, eva_addr)}"
-    write_wram3(pb, eva_addr, 2)
-    assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Slow ($71) clamp cmd result failed"
-    assert read_wram3(pb, eva_addr) == 1, f"Slow 2 - 2 should clamp to 1, got {read_wram3(pb, eva_addr)}"
-    write_wram3(pb, eva_addr, 1)
-    assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Slow ($71) min no-op cmd result failed"
-    assert read_wram3(pb, eva_addr) == 1, f"Slow at 1 should remain 1, got {read_wram3(pb, eva_addr)}"
-    # Dispel clears active wP4ActFlags on target, no-op when already 0
-    pb.memory[act_flags_addr] = 0x07
-    assert run_emperor_ai(127, 15)[:3] == (0x6E, 0, 0), "Dispel ($6E) cmd result failed"
-    assert pb.memory[act_flags_addr] == 0x00, f"Dispel expected wP4ActFlags=0, got {pb.memory[act_flags_addr]:#x}"
-    pb.memory[act_flags_addr] = 0x00
-    assert run_emperor_ai(127, 15)[:3] == (0x6E, 0, 0), "Dispel ($6E) no-op cmd result failed"
-    assert pb.memory[act_flags_addr] == 0x00, "Dispel on 0 should stay 0"
-    print("  [PASS] Slow ($05, EVA_CNT -lv floor 1 + no-op) & Dispel ($0D, clear wP4ActFlags + no-op) verified")
+    # --- Slow ($05 @ $B5E2) & Dispel ($0D @ $B7D1/$900E) 1:1 NES mechanics verification ---
+    # Emperor 2 (#127, AI $39): seed=11 -> slot 4 ($71 Slow, sp_id=35, acc=100, lv=2),
+    #                           seed=15 -> slot 6 ($6E Dispel, sp_id=30, acc=100, lv=1)
+    hit_mod_addr = syms["wP4CharHitMod"]
+    buffs_addr = syms["wP4CharBuffs"]
+    def exec_enemy_ai_preserve_mods(mon_id, seed):
+        # Load boss (which resets wP4CharHitMod/wP4CharBuffs), then restore saved test values before casting
+        saved_hm = [pb.memory[hit_mod_addr + i] for i in range(4)]
+        saved_bf = [pb.memory[buffs_addr + i] for i in range(4)]
+        pb.memory[syms["wP4CmdArg0"]] = mon_id
+        pb.memory[syms["wP4CmdReq"]] = 9
+        for _ in range(30):
+            pb.tick()
+            if pb.memory[syms["wP4CmdReq"]] == 0:
+                break
+        for i in range(4):
+            pb.memory[hit_mod_addr + i] = saved_hm[i]
+            pb.memory[buffs_addr + i] = saved_bf[i]
+        pb.memory[syms["wP4RngSeed"]] = seed
+        pb.memory[syms["wP4CmdArg0"]] = 0
+        pb.memory[syms["wP4CmdArg1"]] = 0
+        pb.memory[syms["wP4CmdReq"]] = 3
+        for _ in range(30):
+            pb.tick()
+            if pb.memory[syms["wP4CmdReq"]] == 0:
+                break
+        return (pb.memory[syms["wP4CmdRes2"]], pb.memory[syms["wP4CmdRes0"]], pb.memory[syms["wP4CmdRes1"]])
+    # Verify battle init defaults ($14=20 for hit modifier, $00 for buffs)
+    pb.memory[syms["wP4CmdArg0"]] = 127
+    pb.memory[syms["wP4CmdReq"]] = 9
+    for _ in range(30):
+        pb.tick()
+        if pb.memory[syms["wP4CmdReq"]] == 0:
+            break
+    assert [pb.memory[hit_mod_addr + i] for i in range(4)] == [20, 20, 20, 20], "Battle init hit mod default != 20"
+    assert [pb.memory[buffs_addr + i] for i in range(4)] == [0, 0, 0, 0], "Battle init buffs default != 0"
+    # Slow: 20 - 2 = 18 updates when lower (20 -> 18), does NOT overwrite when equal (18) or lower (15)
+    assert exec_enemy_ai_preserve_mods(127, 11) == (0x71, 0, 0), "Slow ($71) cmd result failed"
+    assert pb.memory[hit_mod_addr] == 18, f"Slow 20 -> 20-2 expected 18, got {pb.memory[hit_mod_addr]}"
+    pb.memory[hit_mod_addr] = 18
+    assert exec_enemy_ai_preserve_mods(127, 11) == (0x71, 0, 0), "Slow ($71) equal no-op failed"
+    assert pb.memory[hit_mod_addr] == 18, f"Slow on 18 should stay 18, got {pb.memory[hit_mod_addr]}"
+    pb.memory[hit_mod_addr] = 15
+    assert exec_enemy_ai_preserve_mods(127, 11) == (0x71, 0, 0), "Slow ($71) lower no-op failed"
+    assert pb.memory[hit_mod_addr] == 15, f"Slow on 15 should stay 15, got {pb.memory[hit_mod_addr]}"
+    # Dispel ($6E, lv=1, acc=100 -> 1 success): clears lowest 1 bit (bit 0 only) via $900E mask $FE
+    pb.memory[buffs_addr] = 0xFF
+    assert exec_enemy_ai_preserve_mods(127, 15) == (0x6E, 0, 0), "Dispel ($6E) cmd result failed"
+    assert pb.memory[buffs_addr] == 0xFE, f"Dispel lv=1 on 0xFF expected 0xFE, got {pb.memory[buffs_addr]:#x}"
+    pb.memory[buffs_addr] = 0x05
+    assert exec_enemy_ai_preserve_mods(127, 15) == (0x6E, 0, 0), "Dispel ($6E) partial strip failed"
+    assert pb.memory[buffs_addr] == 0x04, f"Dispel lv=1 on 0x05 expected 0x04, got {pb.memory[buffs_addr]:#x}"
+    pb.memory[buffs_addr] = 0x00
+    assert exec_enemy_ai_preserve_mods(127, 15) == (0x6E, 0, 0), "Dispel ($6E) zero no-op failed"
+    assert pb.memory[buffs_addr] == 0x00, "Dispel on 0x00 should stay 0x00"
+    print("  [PASS] Slow ($05 @ $B5E2: 20-hits, update only if lower) & Dispel ($0D @ $B7D1/$900E: bit-0 partial strip + no-op) verified")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
