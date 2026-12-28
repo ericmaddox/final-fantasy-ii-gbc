@@ -661,26 +661,35 @@ HandleTalk:
 
 ; --- Ask Keyword ---
 OpenAskList:
-    ; Populate wP2ListIds from wLearnedKeywords bits 0..7
+    ; Populate wP2ListIds from wLearnedKeywords (0..7) and wLearnedKeywordsHi (8..15)
     ld hl, wP2ListIds
     xor a
     ld [wP2ListCount], a
-    ld b, 0 ; bit index 0..7
+    ld b, 0 ; bit index 0..15
     ld a, [wLearnedKeywords]
+    call .scanAskByte
+    ld a, [wLearnedKeywordsHi]
+    call .scanAskByte
+    jr .doneAskScan
+
+.scanAskByte:
     ld c, a
-.scanKw:
+    ld d, 8
+.scanAskLp:
     srl c
-    jr nc, .nextKw
+    jr nc, .nextAskBit
     ld [hl], b
     inc hl
     ld a, [wP2ListCount]
     inc a
     ld [wP2ListCount], a
-.nextKw:
+.nextAskBit:
     inc b
-    ld a, b
-    cp 8
-    jr nz, .scanKw
+    dec d
+    jr nz, .scanAskLp
+    ret
+
+.doneAskScan:
 
     ld a, [wP2ListCount]
     or a
@@ -752,25 +761,35 @@ HandleAskKeyword:
 
 ; --- Show Key Item ---
 OpenItemList:
+    ; Populate wP2ListIds from wKeyItemsLo (0..7) and wKeyItemsHi (8..15)
     ld hl, wP2ListIds
     xor a
     ld [wP2ListCount], a
-    ld b, 0
+    ld b, 0 ; bit index 0..15
     ld a, [wKeyItemsLo]
+    call .scanKiByte
+    ld a, [wKeyItemsHi]
+    call .scanKiByte
+    jr .doneKiScan
+
+.scanKiByte:
     ld c, a
-.scanKi:
+    ld d, 8
+.scanKiLp:
     srl c
-    jr nc, .nextKi
+    jr nc, .nextKiBit
     ld [hl], b
     inc hl
     ld a, [wP2ListCount]
     inc a
     ld [wP2ListCount], a
-.nextKi:
+.nextKiBit:
     inc b
-    ld a, b
-    cp 8
-    jr nz, .scanKi
+    dec d
+    jr nz, .scanKiLp
+    ret
+
+.doneKiScan:
 
     ld a, [wP2ListCount]
     or a
@@ -972,19 +991,32 @@ RenderActionMenu:
 
 RenderAskList:
     call DrawBlueWindowFrame
+    ; 4-row sliding scroll window: if cursor >= 4, first visible = cursor - 3
+    ld a, [wP2DlgCursor]
+    cp 4
+    jr c, .noScroll
+    sub 3
+    jr .setScroll
+.noScroll:
+    xor a
+.setScroll:
+    ld [wP2TmpRow], a
     xor a
     ld [wP2TmpIdx], a
 .lp:
     ld a, [wP2TmpIdx]
-    ld b, a
-    ld a, [wP2ListCount]
-    cp b
-    ret z
-    ld a, b
     cp 4
     ret nc
+    ld b, a             ; b = visible row (0..3)
+    ld a, [wP2TmpRow]
+    add b
+    ld c, a             ; c = entry index (scroll + row)
+    ld a, [wP2ListCount]
+    cp c
+    ret c
+    ret z
 
-    ; Compute row addr = _SCRN1 + (row+1)*32 + 3
+    ; Compute row addr = _SCRN1 + (visible_row+1)*32 + 3
     ld a, b
     inc a
     ld l, a
@@ -999,21 +1031,22 @@ RenderAskList:
     ld d, h
     ld e, l
 
-    ; Cursor check
+    ; Cursor check against entry index c
     ld a, [wP2DlgCursor]
-    cp b
+    cp c
     jr nz, .noCur
     dec de
     dec de
+    call WaitVRAMReady
     ld a, $52
     ld [de], a
     inc de
     inc de
 .noCur:
-    ; Look up keyword label string
+    ; Look up keyword label string via wP2ListIds[c]
     ld hl, wP2ListIds
     ld a, l
-    add b
+    add c
     ld l, a
     jr nc, .lNc
     inc h
@@ -1038,17 +1071,30 @@ RenderAskList:
 
 RenderItemList:
     call DrawBlueWindowFrame
+    ; 4-row sliding scroll window: if cursor >= 4, first visible = cursor - 3
+    ld a, [wP2DlgCursor]
+    cp 4
+    jr c, .noScroll
+    sub 3
+    jr .setScroll
+.noScroll:
+    xor a
+.setScroll:
+    ld [wP2TmpRow], a
     xor a
     ld [wP2TmpIdx], a
 .lp:
     ld a, [wP2TmpIdx]
-    ld b, a
-    ld a, [wP2ListCount]
-    cp b
-    ret z
-    ld a, b
     cp 4
     ret nc
+    ld b, a             ; b = visible row (0..3)
+    ld a, [wP2TmpRow]
+    add b
+    ld c, a             ; c = entry index (scroll + row)
+    ld a, [wP2ListCount]
+    cp c
+    ret c
+    ret z
 
     ld a, b
     inc a
@@ -1065,10 +1111,11 @@ RenderItemList:
     ld e, l
 
     ld a, [wP2DlgCursor]
-    cp b
+    cp c
     jr nz, .noCur
     dec de
     dec de
+    call WaitVRAMReady
     ld a, $52
     ld [de], a
     inc de
@@ -1076,7 +1123,7 @@ RenderItemList:
 .noCur:
     ld hl, wP2ListIds
     ld a, l
-    add b
+    add c
     ld l, a
     jr nc, .lNc
     inc h
@@ -1249,6 +1296,7 @@ StaticTokGordon:    db "Gordon", 0
 
 KeywordLabelPtrs:
     dw KwLbl0, KwLbl1, KwLbl2, KwLbl3, KwLbl4, KwLbl5, KwLbl6, KwLbl7
+    dw KwLbl8, KwLbl9, KwLbl10, KwLbl11, KwLblRsv, KwLblRsv, KwLblRsv, KwLblRsv
 KwLbl0: db "Wild Rose", 0
 KwLbl1: db "Mythril", 0
 KwLbl2: db "Dreadnought", 0
@@ -1257,9 +1305,16 @@ KwLbl4: db "Sunfire", 0
 KwLbl5: db "Goddess Bell", 0
 KwLbl6: db "Mysidia", 0
 KwLbl7: db "Ultima Tome", 0
+; Bits 8..11 match P7_KW_HI ($D1F7) in src/constants.inc:31; bits 12..15 unused
+KwLbl8: db "Dragoon", 0
+KwLbl9: db "Wyvern", 0
+KwLbl10: db "Cyclone", 0
+KwLbl11: db "Jade", 0
+KwLblRsv: db "Unused", 0
 
 KeyItemLabelPtrs:
     dw KiLbl0, KiLbl1, KiLbl2, KiLbl3, KiLbl4, KiLbl5, KiLbl6, KiLbl7
+    dw KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv, KiLblRsv
 KiLbl0: db "Scott's Ring", 0
 KiLbl1: db "Mythril", 0
 KiLbl2: db "Canoe", 0
@@ -1268,6 +1323,8 @@ KiLbl4: db "Snowcraft", 0
 KiLbl5: db "Goddess Bell", 0
 KiLbl6: db "Egil's Torch", 0
 KiLbl7: db "Sunfire", 0
+; wKeyItemsHi bits 8..15 are not yet defined in src/constants.inc (note P7_KEY_LO/HI differs in bit order)
+KiLblRsv: db "Unused", 0
 
 ; Verbatim NES Bank 15 DTE tables, Bank 10 tokens, and Banks 6/10/13 compressed dialogue!
 NesDte1::           INCBIN "nes_dte1.bin"
@@ -1277,6 +1334,6 @@ INCLUDE "nes_dialogue_p2.inc"
 
 SECTION "P2DialogueWRAMScratch", WRAM0
 wP2ListCount:       db
-wP2ListIds:         ds 8
+wP2ListIds:         ds 16
 wP2TmpIdx:          db
 wP2TmpRow:          db
