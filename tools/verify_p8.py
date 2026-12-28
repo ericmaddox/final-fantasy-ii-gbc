@@ -346,28 +346,21 @@ def audit_4_pure_joypad_playtest(syms):
         press(pb, "a")
         assert pb.memory[syms["wVehicleMode"]] == 0, "Vehicle boarded before story unlock!"
 
-    # Verify progressive story gating: Canoe -> Ship -> Airship
+    # Verify authentic NES vehicle rules: A on land NEVER morphs into Canoe/Ship; Airship grass-only after Cid!
     def set_w3(addr, val):
         s = pb.memory[0xFF70]; pb.memory[0xFF70] = 3; pb.memory[addr] = val; pb.memory[0xFF70] = s
 
-    # 1) Unlock Canoe only (P7_FLAGS_LO bit 3 = Minwu joined): A toggles 0 <-> 1, blocks Ship/Airship
+    # 1) Unlock Canoe & Ship flags: pressing A on grass MUST stay Foot (0) (Canoe auto-boards on rivers!)
     set_w3(0xD1F1, 0x08)
-    press(pb, "a")
-    assert pb.memory[syms["wVehicleMode"]] == 1, "Canoe should unlock after Minwu"
-    press(pb, "a")
-    assert pb.memory[syms["wVehicleMode"]] == 0, "Ship/Airship must remain blocked before Dreadnought/Cid!"
-
-    # 2) Unlock Ship (P7_FLAGS_HI bit 0 = Dreadnought/Leila): A cycles 0 -> 1 -> 2 -> 0, blocks Airship
     set_w3(0xD1F2, 0x01)
-    press(pb, "a"); assert pb.memory[syms["wVehicleMode"]] == 1
-    press(pb, "a"); assert pb.memory[syms["wVehicleMode"]] == 2, "Ship should unlock after Dreadnought/Leila"
-    press(pb, "a"); assert pb.memory[syms["wVehicleMode"]] == 0, "Airship must remain blocked before Cid!"
+    press(pb, "a")
+    assert pb.memory[syms["wVehicleMode"]] == 0, "A on land must NOT morph into Canoe/Ship!"
 
-    # 3) Unlock Airship (P7_WORLD_FLAGS bit 2 = Cid): A now reaches Airship (3)!
+    # 2) Unlock Airship (P7_WORLD_FLAGS bit 2 = Cid): A on plain grass (91,118) boards/lands Airship (3 <-> 0)!
     set_w3(0xD1F3, 0x04)
-    press(pb, "a"); press(pb, "a"); press(pb, "a")
-    assert pb.memory[syms["wVehicleMode"]] == 3, "Airship should unlock after Cid"
-    press(pb, "a")  # back to Foot (0)
+    press(pb, "a")
+    assert pb.memory[syms["wVehicleMode"]] == 3, "Airship should board on plain grass after Cid"
+    press(pb, "a")  # land back to Foot (0)
     assert pb.memory[syms["wVehicleMode"]] == 0
     # Reset story flags cleanly before continuing pure-joypad Altair opening
     set_w3(0xD1F1, 0x00); set_w3(0xD1F2, 0x00); set_w3(0xD1F3, 0x00)

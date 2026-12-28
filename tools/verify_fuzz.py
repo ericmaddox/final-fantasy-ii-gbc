@@ -25,6 +25,8 @@ from verify_play import load_syms, press, wait_lcd_on
 GBC_ROM = "build/ff2gbc.gbc"
 SYM_FILE = "build/ff2gbc.sym"
 BUTTONS = ["up", "down", "left", "right", "a", "b", "start", "select"]
+OW_MAP = bytearray().join(open(f"build/assets/ow_map_q{q}.bin", "rb").read() for q in range(4))
+OW_P0 = open("build/assets/ow_meta_prop0.bin", "rb").read()
 
 
 def fuzz_state(label, setup_fn, syms, frames, seed):
@@ -60,6 +62,13 @@ def fuzz_state(label, setup_fn, syms, frames, seed):
             assert 0 <= st <= 14, f"[FAIL Fuzz {label} @ {f}] Invalid wGameState={st}"
             assert 0xD000 <= sp <= 0xDFFF, f"[FAIL Fuzz {label} @ {f}] Stack overflow/underflow SP=${sp:04X}"
             assert 1 <= bk <= 31, f"[FAIL Fuzz {label} @ {f}] Invalid ROM bank={bk}"
+            # Per-checkpoint legal-terrain invariant on Overworld (never standing on water on foot!)
+            if st == 1 and pb.memory[syms["wStepTimer"]] == 0:
+                px, py = pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]
+                veh = pb.memory[syms["wVehicleMode"]]
+                p0 = OW_P0[OW_MAP[py * 256 + px] & 0x7F]
+                if veh == 0:
+                    assert (p0 & 1) == 0, f"[FAIL Fuzz {label} @ {f}] Standing on illegal terrain on Foot at ({px},{py}) prop0=${p0:02X}!"
             # Verify live frame counter advances across 15 ticks (>6-frame LCD-OFF VRAM init, <256 mod wrap)
             for _ in range(15):
                 pb.tick()

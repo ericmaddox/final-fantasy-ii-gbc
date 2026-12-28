@@ -99,6 +99,17 @@ def flee_if_battle(pb, syms):
     return False
 
 
+def load_ow_passability():
+    ow_map = bytearray()
+    for q in range(4):
+        ow_map.extend(open(f"build/assets/ow_map_q{q}.bin", "rb").read())
+    ow_p0 = open("build/assets/ow_meta_prop0.bin", "rb").read()
+    return ow_map, ow_p0
+
+
+OW_MAP, OW_P0 = load_ow_passability()
+
+
 def assert_invariants(pb, syms, baseline, violations, tag):
     pot = pb.memory[syms["wItemPotions"]]
     gil = pb.memory[syms["wGil"]] | (pb.memory[syms["wGil"] + 1] << 8)
@@ -112,6 +123,17 @@ def assert_invariants(pb, syms, baseline, violations, tag):
         violations.append(f"{tag}: Unconfirmed save {baseline['saves']} -> {saves}!")
     if names != ["Firion", "Maria", "Guy", "Leon"]:
         violations.append(f"{tag}: Party names mutated -> {names}!")
+    # Per-frame legal-terrain invariant: on Overworld, player terrain MUST be legal for current vehicle!
+    if pb.memory[syms["wGameState"]] == 1 and pb.memory[syms["wStepTimer"]] == 0:
+        px, py = pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]
+        veh = pb.memory[syms["wVehicleMode"]]
+        p0 = OW_P0[OW_MAP[py * 256 + px] & 0x7F]
+        if veh == 0 and (p0 & 1) != 0:
+            violations.append(f"{tag}: ILLEGAL TERRAIN ON FOOT at ({px},{py}) prop0=${p0:02X}!")
+        elif veh == 1 and (p0 & 2) != 0:
+            violations.append(f"{tag}: ILLEGAL TERRAIN ON CANOE at ({px},{py}) prop0=${p0:02X}!")
+        elif veh == 2 and (p0 & 4) != 0:
+            violations.append(f"{tag}: ILLEGAL TERRAIN ON SHIP at ({px},{py}) prop0=${p0:02X}!")
 
 
 def adversarial_storm(pb, syms, rng, baseline, violations, label, n_actions=40):
