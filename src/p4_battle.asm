@@ -1035,6 +1035,8 @@ P4CastBattleSpellImpl::
     ; lowest clamp(spell_lv, 1, 8) bits (0..N-1) of wP4CharBuffs[target_slot]
     ; ($A1+$05) via $900A (ORA $9020,X). Exact mirror of Dispel ($B7D1 / $900E).
     ld a, [wP4CmdArg1]
+    cp 16
+    jr z, .doPartyHasteBuff
     cp 19
     jr z, .doPartyResistBuff
     cp 20
@@ -1046,6 +1048,67 @@ P4CastBattleSpellImpl::
     ld a, [wP4SpElem]
     ld [hl], a
     ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+.doPartyHasteBuff:
+    ; Exact NES Bank 12 Haste (eff $06 @ $B60D..$B633):
+    ;   1) successes = P4RollAiSuccesses(spell_lv, wP4SpAcc) ($BD7F)
+    ;   2) If successes == 0: miss (leave wP4CharHitMod unchanged)
+    ;   3) new_mod = min(255, 20 + successes)
+    ;   4) Update wP4CharHitMod[target_slot] ONLY if new_mod > current ($B636 / BCS)
+    ld a, [wP4CmdArg0]
+    and 3
+    ld b, a             ; B = caster (0..3)
+    ld hl, wP4ActSpellSlot
+    add l
+    ld l, a
+    jr nc, .phbSsNc
+    inc h
+.phbSsNc:
+    ld c, [hl]          ; C = spell slot (0..15)
+    ld a, b
+    swap a              ; caster * 16
+    add c
+    ld hl, P3_SPLV_BASE
+    add l
+    ld l, a
+    jr nc, .phbLvNc
+    inc h
+.phbLvNc:
+    call ReadWRAM3HL    ; A = spell_lv
+    or a
+    jr nz, .phbLvOk
+    inc a               ; clamp min 1
+.phbLvOk:
+    ld b, a             ; B = spell_lv (roll count)
+    ld a, [wP4SpAcc]
+    ld [wP4TmpAiAcc], a
+    call P4RollAiSuccesses ; A = successes (0..spell_lv)
+    or a
+    jr nz, .phbHit
+    xor a
+    ld [wP4CmdRes0], a
+    ret
+.phbHit:
+    add 20              ; new_mod = 20 + successes
+    jr nc, .phbCapOk
+    ld a, 255
+.phbCapOk:
+    ld b, a             ; B = candidate new_mod
+    ld a, [wP4CmdArg2]
+    and 3
+    ld hl, wP4CharHitMod
+    add l
+    ld l, a
+    jr nc, .phbHmNc
+    inc h
+.phbHmNc:
+    ld a, [hl]          ; A = current wP4CharHitMod[target]
+    cp b
+    jr nc, .phbDone     ; skip if current >= new_mod ($B620: BCS)
+    ld [hl], b
+    ld a, b
+.phbDone:
     ld [wP4CmdRes0], a
     ret
 .doPartyResistBuff:

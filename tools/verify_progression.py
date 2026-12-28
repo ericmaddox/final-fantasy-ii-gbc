@@ -764,6 +764,43 @@ def main():
     write_wram3(pb, 0xD000 + 0x14, orig_spi)
     print(f"  [PASS] NES Bank 12 AI damage formula ($BD11..$BD5B/$BC0F): MDEF reduction (35->32), base/lv scaling (32/35/134) & buff halving verified")
 
+    # --- Player Haste Recovery -> wP4CharHitMod (NES Bank 12 eff $06 @ $B60D..$B633) ---
+    # 1) Dual-wield Firion vs fresh enemy, apply Slow (hitmod=18) -> exact 0 hits / 0 dmg
+    hitmod_addr = syms["wP4CharHitMod"]
+    orig_rh = read_wram3(pb, 0xD000 + 0x1D)
+    orig_lh = read_wram3(pb, 0xD000 + 0x1E)
+    orig_st = read_wram3(pb, 0xD000 + 0x01)
+    write_wram3(pb, 0xD000 + 0x1D, 0x53)  # Broadsword R
+    write_wram3(pb, 0xD000 + 0x1E, 0x53)  # Broadsword L
+    write_wram3(pb, 0xD000 + 0x01, 0x00)  # clear status
+    pb.memory[syms["wP4CmdArg0"]] = 0
+    pb.memory[syms["wP4CmdReq"]] = 1      # legacy formation 0 (alive enemy)
+    tick(pb, 4)
+    pb.memory[hitmod_addr + 0] = 18
+    d_slow, _, h_slow, _ = p4_run(2, 0, 0, 0, 0)
+    assert (d_slow, h_slow) == (0, 0), f"Slowed Firion (hitmod=18) expected 0 dmg / 0 hits, got {(d_slow, h_slow)}"
+    # 2) Give Maria (char 1) Haste (GBC id 16) in slot 14 with spell_lv=2, MP>=3
+    write_wram3(pb, maria_base + 0x0C, 50)
+    write_wram3(pb, maria_base + 0x30 + 14, 16)
+    write_wram3(pb, p3_splv_base + 16 + 14, 2)
+    haste_res, _, _, _ = p4_run(4, 1, 16, 0, 0)
+    assert haste_res == 22, f"Haste lv=2 on hitmod=18 returned {haste_res}, expected 22 (20+2)"
+    assert pb.memory[hitmod_addr + 0] == 22, f"wP4CharHitMod[0]={pb.memory[hitmod_addr]}, expected 22"
+    # 3) Attacking again restores full hits & damage (> 0) with bonus Haste hits!
+    d_haste, _, h_haste, _ = p4_run(2, 0, 0, 0, 0)
+    assert d_haste > 0 and h_haste == 4, f"Hasted Firion (hitmod=22) expected >0 dmg & 4 hits, got {(d_haste, h_haste)}"
+    # 4) Lower-level Haste (lv=1 -> 21) does NOT downgrade hitmod from 22 (NES $B620: BCS)
+    write_wram3(pb, p3_splv_base + 16 + 14, 1)
+    haste_low, _, _, _ = p4_run(4, 1, 16, 0, 0)
+    assert haste_low == 22 and pb.memory[hitmod_addr + 0] == 22, f"Haste lv=1 downgraded hitmod from 22 -> {haste_low}"
+    # Clean up temporary test state
+    write_wram3(pb, 0xD000 + 0x1D, orig_rh)
+    write_wram3(pb, 0xD000 + 0x1E, orig_lh)
+    write_wram3(pb, 0xD000 + 0x01, orig_st)
+    write_wram3(pb, maria_base + 0x30 + 14, 0)
+    write_wram3(pb, p3_splv_base + 16 + 14, 0)
+    print(f"  [PASS] Player Haste recovery (NES $B60D/$B636): Slow 18(0h/0d) -> Haste lv2=22({h_haste}h/{d_haste}d), lv1 no-downgrade")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 
