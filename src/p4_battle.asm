@@ -140,6 +140,9 @@ P4InitFormationImpl::
     ld hl, wP4Enemies
     ld bc, 128
     call MemClear
+    ld hl, wP4ActWpnSlot
+    ld bc, 8
+    call MemClear
 
     ; Look up formation template (count, mon_id_0..7)
     ld a, [wP4FormationId]
@@ -315,6 +318,29 @@ P4ResolvePhysAttackImpl::
     ld a, [hl]
     or ACT_PHYS
     ld [hl], a
+
+    ; Record actual weapon skill slot (0=Shield,1=Knife,2=Staff,3=Spear,4=Sword,5=Axe,6=Bow,7=Unarmed)
+    ld a, [wP4TmpRH]
+    cp $3A
+    jr nc, .useRHSlot
+    ld a, [wP4TmpLH]
+    cp $3A
+    jr nc, .useWpnSlot
+    ld a, [wP4TmpRH]
+    jr .useWpnSlot
+.useRHSlot:
+.useWpnSlot:
+    call GetWeaponSkillSlot
+    ld b, a
+    ld a, [wP4CmdArg0]
+    and 3
+    ld hl, wP4ActWpnSlot
+    add l
+    ld l, a
+    jr nc, .wsNc
+    inc h
+.wsNc:
+    ld [hl], b
     ret
 
 ; Resolve 1 physical strike using weapon item ID in A against enemy wP4CmdArg1
@@ -416,6 +442,49 @@ P4ResolvePhysAttackImpl::
     ld [hl-], a
     ld [hl], a
 .hpOk:
+    ret
+
+; Map weapon/shield item ID in A to P3C_WPN_LV/XP slot (0..7)
+; Matches src/constants.inc:138,153-162 contiguous NES Bank 12 weapon ranges
+GetWeaponSkillSlot:
+    cp $31
+    jr c, .unarmed
+    cp $6F
+    jr nc, .unarmed
+    cp $3A
+    jr c, .shield
+    cp $41
+    jr c, .knife
+    cp $4A
+    jr c, .staff
+    cp $53
+    jr c, .spear
+    cp $61
+    jr c, .sword
+    cp $68
+    jr c, .axe
+    ld a, 6 ; Bow ($68..$6E)
+    ret
+.axe:
+    ld a, 5
+    ret
+.sword:
+    ld a, 4
+    ret
+.spear:
+    ld a, 3
+    ret
+.staff:
+    ld a, 2
+    ret
+.knife:
+    ld a, 1
+    ret
+.shield:
+    xor a
+    ret
+.unarmed:
+    ld a, 7
     ret
 
 ; Weapon ATK lookup matching NES Bank 12 ($00FE + (id-$31)*9, byte 3)
@@ -688,6 +757,35 @@ P4CastBattleSpellImpl::
     ld a, [hl]
     or ACT_MAGIC
     ld [hl], a
+
+    ; Find cast spell_id (wP4CmdArg1) inside caster's P3C_SPELLS (0..15); default 0
+    push de
+    ld hl, P3C_SPELLS
+    add hl, de
+    ld a, [wP4CmdArg1]
+    ld c, a ; C = spell_id
+    ld b, 0 ; B = slot 0..15
+.findSpSlot:
+    call ReadWRAM3HL
+    cp c
+    jr z, .spSlotFound
+    inc hl
+    inc b
+    ld a, b
+    cp 16
+    jr nz, .findSpSlot
+    ld b, 0 ; fallback slot 0 if not in spell list
+.spSlotFound:
+    ld a, [wP4CmdArg0]
+    and 3
+    ld hl, wP4ActSpellSlot
+    add l
+    ld l, a
+    jr nc, .ssNc
+    inc h
+.ssNc:
+    ld [hl], b
+    pop de
 
     ; Dispatch by effect type
     ld a, [wP4SpEff]
@@ -1155,16 +1253,29 @@ P4FinalizeVictoryImpl::
     inc a
     call WriteWRAM3HL
 
-    ld hl, P3C_WPN_XP + 4 ; Sword skill XP
+    ld a, [wP4TmpIdx]
+    ld hl, wP4ActWpnSlot
+    add l
+    ld l, a
+    jr nc, .gwsNc
+    inc h
+.gwsNc:
+    ld a, [hl]
+    and 7
+    ld c, a
+    ld b, 0
+    ld hl, P3C_WPN_XP
     add hl, de
+    add hl, bc
     call ReadWRAM3HL
     add 25
     cp 100
     jr c, .wXpOk
     sub 100
     call WriteWRAM3HL
-    ld hl, P3C_WPN_LV + 4
+    ld hl, P3C_WPN_LV
     add hl, de
+    add hl, bc
     call ReadWRAM3HL
     inc a
     call WriteWRAM3HL
@@ -1193,11 +1304,22 @@ P4FinalizeVictoryImpl::
     add 2
     call WriteWRAM3HL
 
-    ; Spell XP at P3_SPXP_BASE ($D140) + char*16 + 0
+    ; Spell XP at P3_SPXP_BASE ($D140) + char*16 + wP4ActSpellSlot[char]
+    ld a, [wP4TmpIdx]
+    ld hl, wP4ActSpellSlot
+    add l
+    ld l, a
+    jr nc, .gssNc
+    inc h
+.gssNc:
+    ld a, [hl]
+    and $0F
+    ld b, a
     ld a, [wP4TmpIdx]
     swap a
     and $F0
     add $40
+    add b
     ld l, a
     ld h, HIGH(P3_SPXP_BASE)
     call ReadWRAM3HL
@@ -1403,3 +1525,5 @@ wP4SpRaw:        db
 wP4TmpDropItem:  db
 wP4TmpDropRate:  db
 wP4TmpAct:       db
+wP4ActWpnSlot::  ds 4   ; Per-char last-used weapon skill slot (0..7)
+wP4ActSpellSlot:: ds 4  ; Per-char last-cast spell slot (0..15)
