@@ -801,6 +801,53 @@ def main():
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     print(f"  [PASS] Player Haste recovery (NES $B60D/$B636): Slow 18(0h/0d) -> Haste lv2=22({h_haste}h/{d_haste}d), lv1 no-downgrade")
 
+    # Remaining EFF_BUFF spells: Protect (13), Shell (14), Blink (15), Berserk (17), Aura (18), Dispel (21)
+    p4_run(1, 0, 0, 0, 0)  # reset formation & party battle mods
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + 0x30 + 14, 13)  # Protect
+    write_wram3(pb, p3_splv_base + 16 + 14, 2)
+    pb.memory[syms["wP4RngSeed"]] = 0x11
+    res_prot, _, _, _ = p4_run(4, 1, 13, 0, 0)
+    assert res_prot > 0 and pb.memory[syms["wP4CharDefMod"]] == res_prot, f"Protect failed: {res_prot}"
+
+    write_wram3(pb, maria_base + 0x30 + 14, 14)  # Shell
+    pb.memory[syms["wP4RngSeed"]] = 0x11
+    res_shell, _, _, _ = p4_run(4, 1, 14, 0, 0)
+    assert res_shell > 0 and pb.memory[syms["wP4CharMdefMod"]] == res_shell, f"Shell failed: {res_shell}"
+
+    write_wram3(pb, maria_base + 0x30 + 14, 15)  # Blink
+    pb.memory[syms["wP4RngSeed"]] = 0x11
+    res_blink, _, _, _ = p4_run(4, 1, 15, 0, 0)
+    assert res_blink > 0 and pb.memory[syms["wP4CharEvaMod"]] == res_blink, f"Blink failed: {res_blink}"
+
+    write_wram3(pb, maria_base + 0x30 + 14, 17)  # Berserk
+    pb.memory[syms["wP4RngSeed"]] = 0x11
+    res_berk, _, _, _ = p4_run(4, 1, 17, 0, 0)
+    assert res_berk > 0 and pb.memory[syms["wP4CharAtkMod"]] == res_berk, f"Berserk failed: {res_berk}"
+
+    # Live consumer check: Berserk ATK bonus boosts physical damage on identical seed
+    p4_run(1, 0, 0, 0, 0)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_base, _, _, _ = p4_run(2, 0, 0, 0, 0)
+    p4_run(1, 0, 0, 0, 0)
+    pb.memory[syms["wP4CharAtkMod"]] = 16
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_berk, _, _, _ = p4_run(2, 0, 0, 0, 0)
+    assert d_berk > d_base, f"Berserk consumer failed: base={d_base}, berk={d_berk}"
+
+    write_wram3(pb, maria_base + 0x30 + 14, 18)  # Aura
+    p4_run(1, 0, 0, 0, 0)
+    p4_run(4, 1, 18, 0, 0)
+    assert pb.memory[syms["wP4CharBuffs"]] == 0x03, f"Aura mask mismatch: {pb.memory[syms['wP4CharBuffs']]:#x}"
+
+    write_wram3(pb, maria_base + 0x30 + 14, 21)  # Dispel
+    pb.memory[syms["wP4Enemies"] + 15] = 0x55
+    res_disp, _, _, _ = p4_run(4, 1, 21, 0, 0)
+    assert res_disp == 1 and pb.memory[syms["wP4Enemies"] + 15] == 0, "Dispel did not clear EN_BUFF"
+    write_wram3(pb, maria_base + 0x30 + 14, 0)
+    write_wram3(pb, p3_splv_base + 16 + 14, 0)
+    print(f"  [PASS] Remaining EFF_BUFF spells: Protect=+{res_prot} DEF, Shell=+{res_shell} MDEF, Blink=+{res_blink} EVA%, Berserk=+{res_berk} ATK ({d_base}->{d_berk} dmg), Aura=$03, Dispel cleared EN_BUFF")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 
