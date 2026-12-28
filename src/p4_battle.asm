@@ -239,6 +239,27 @@ LoadMonsterIntoSlot:
     jr nz, .cpSt
     xor a
     ld [hl], a ; EN_BUFF
+    ; Populate battle-only wP4EnEvaCnt[slot] from P4NesMonstersDecoded[mon_id] byte 11 (eva_blk)
+    ; DE currently points to db_entry + 10 (acc_pct); +1 is byte 11 (eva_blk)
+    ld a, [wP4UseNesDB]
+    or a
+    jr z, .evaCntZero
+    inc de
+    ld a, [de] ; eva_blk
+    jr .storeEvaCnt
+.evaCntZero:
+    xor a
+.storeEvaCnt:
+    ld b, a
+    ld a, [wP4TmpIdx]
+    and 7
+    ld hl, wP4EnEvaCnt
+    add l
+    ld l, a
+    jr nc, .evcNc
+    inc h
+.evcNc:
+    ld [hl], b
     ret
 
 ; ---------------------------------------------------------------------------
@@ -397,13 +418,40 @@ P4ResolvePhysAttackImpl::
     or [hl]
     ret z
 
-    ; 1) Evasion check: (P4NextRng() & $7F) < enemy.eva -> MISS
+    ; 1) Evasion check:
+    ;    - NES DB (wP4UseNesDB != 0): exact NES Bank 12 $BBBE split eva_cnt / eva_pct roll
+    ;      (eva_blocks = P4RollAiSuccesses(wP4EnEvaCnt[slot], EN_EVA); >=1 block -> MISS)
+    ;    - Legacy DB (wP4UseNesDB == 0): preserve (P4NextRng() & $7F) < EN_EVA
+    ld a, [wP4UseNesDB]
+    or a
+    jr z, .legacyEva
+    push de
+    ld hl, EN_EVA
+    add hl, de
+    ld a, [hl]          ; A = eva_pct (0..100)
+    ld [wP4TmpAiAcc], a
+    ld a, [wP4CmdArg1]
+    and 7
+    ld hl, wP4EnEvaCnt
+    add l
+    ld l, a
+    jr nc, .evIdxNc
+    inc h
+.evIdxNc:
+    ld b, [hl]          ; B = eva_cnt (roll count)
+    call P4RollAiSuccesses
+    pop de
+    or a
+    ret nz              ; eva_blocks > 0 -> MISS!
+    jr .evaDone
+.legacyEva:
     call P4NextRng
     and $7F
     ld hl, EN_EVA
     add hl, de
     cp [hl]
     ret c ; rng < eva -> MISS!
+.evaDone:
 
     ; Compute weapon attack from lookup
     ld a, [wP4TmpWpn]
@@ -2569,6 +2617,7 @@ P4InitNesBossImpl::
 SECTION "P4BattleWRAM", WRAM0
 wP4EnemyCount::  db
 wP4Enemies::     ds 128 ; 8 x 16 bytes
+wP4EnEvaCnt::    ds 8   ; Battle-only NES Bank 12 eva_blk count per enemy slot (0..7)
 wP4ActFlags::    ds 4   ; Per-char battle action flags
 wP4TotalGil::    dw
 wP4DroppedItem:: db
