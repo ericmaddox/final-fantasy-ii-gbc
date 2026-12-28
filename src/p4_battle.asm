@@ -1018,41 +1018,84 @@ P4TryFleeImpl::
 ; 7. P4FinalizeVictoryImpl - Gil, Drop Table, Restored v1.0d Growth, Fanfare
 ; ---------------------------------------------------------------------------
 P4FinalizeVictoryImpl::
-    ; Compute total Gil from defeated enemies & check Enemy 0 drop table
-    ld a, [wP4Enemies + EN_ID]
-    ld c, a
-    ; Drop table: P4DropTable[mon_id * 4] = gil_lo, gil_hi, drop_item, drop_rate
-    add a
-    add a
-    ld hl, P4DropTable
-    add l
-    ld l, a
-    jr nc, .dtNc
-    inc h
-.dtNc:
-    ld a, [hl+]
+    ; Sum 16-bit Gil across ALL defeated enemies in formation & read Enemy 0 drop table
+    xor a
     ld [wP4TotalGil], a
-    ld [wP4CmdRes0], a
-    ld a, [hl+]
     ld [wP4TotalGil + 1], a
+    ld [wP4TmpDropItem], a
+    ld [wP4TmpDropRate], a
+    ld [wP4TmpIdx], a
+
+    ld a, [wP4EnemyCount]
+    or a
+    jr z, .gilDone
+    cp 9
+    jr c, .gilCntOk
+    ld a, 8
+.gilCntOk:
+    ld e, a ; E = clamped enemy count (1..8)
+.gilSumLp:
+    push de
+    ld a, [wP4TmpIdx]
+    call GetEnemyHL
+    ld a, [hl] ; EN_ID (offset 0)
+    cp 6       ; Guard P4DropTable bounds (entries 0..5)
+    jr nc, .gilNext
+
+    ; Drop table: P4DropTable[mon_id * 4] = gil_lo, gil_hi, drop_item, drop_rate
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    ld de, P4DropTable
+    add hl, de
+
+    ; Add 16-bit enemy Gil into wP4TotalGil
+    ld c, [hl]
+    inc hl
+    ld b, [hl]
+    inc hl
+    ld a, [wP4TotalGil]
+    add c
+    ld [wP4TotalGil], a
+    ld a, [wP4TotalGil + 1]
+    adc b
+    ld [wP4TotalGil + 1], a
+
+    ; Keep Enemy 0 drop item & drop rate for post-battle drop roll
+    ld a, [wP4TmpIdx]
+    or a
+    jr nz, .gilNext
     ld a, [hl+]
     ld [wP4TmpDropItem], a
     ld a, [hl]
     ld [wP4TmpDropRate], a
+.gilNext:
+    pop de
+    ld a, [wP4TmpIdx]
+    inc a
+    ld [wP4TmpIdx], a
+    cp e
+    jr nz, .gilSumLp
+.gilDone:
+    ld a, [wP4TotalGil]
+    ld [wP4CmdRes0], a
 
-    ; Add Gil to WRAM3 P3_META_BASE
+    ; Add full 16-bit wP4TotalGil to WRAM3 P3_META_BASE
     ld hl, P3_META_BASE
     call ReadWRAM3HL
     ld b, a
     ld a, [wP4TotalGil]
     add b
     call WriteWRAM3HL
-    jr nc, .gilNc
+    push af
     inc hl
     call ReadWRAM3HL
-    inc a
+    ld b, a
+    pop af
+    ld a, [wP4TotalGil + 1]
+    adc b
     call WriteWRAM3HL
-.gilNc:
 
     ; Roll Drop Table!
     xor a
