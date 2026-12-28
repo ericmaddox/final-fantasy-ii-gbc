@@ -343,49 +343,6 @@ P4ResolvePhysAttackImpl::
     ld [hl], b
     ret
 
-; Map weapon/shield item ID in A to P3C_WPN_LV/XP slot (0..7)
-; Matches src/constants.inc:138,153-162 contiguous NES Bank 12 weapon ranges
-GetWeaponSkillSlot:
-    cp $31
-    jr c, .unarmed
-    cp $6F
-    jr nc, .unarmed
-    cp $3A
-    jr c, .shield
-    cp $41
-    jr c, .knife
-    cp $4A
-    jr c, .staff
-    cp $53
-    jr c, .spear
-    cp $61
-    jr c, .sword
-    cp $68
-    jr c, .axe
-    ld a, 6 ; Bow ($68..$6E)
-    ret
-.axe:
-    ld a, 5
-    ret
-.sword:
-    ld a, 4
-    ret
-.spear:
-    ld a, 3
-    ret
-.staff:
-    ld a, 2
-    ret
-.knife:
-    ld a, 1
-    ret
-.shield:
-    xor a
-    ret
-.unarmed:
-    ld a, 7
-    ret
-
 ; Resolve 1 physical strike using weapon item ID in A against enemy wP4CmdArg1
 .resolveOneStrike:
     ld [wP4TmpWpn], a
@@ -485,6 +442,49 @@ GetWeaponSkillSlot:
     ld [hl-], a
     ld [hl], a
 .hpOk:
+    ret
+
+; Map weapon/shield item ID in A to P3C_WPN_LV/XP slot (0..7)
+; Matches src/constants.inc:138,153-162 contiguous NES Bank 12 weapon ranges
+GetWeaponSkillSlot:
+    cp $31
+    jr c, .unarmed
+    cp $6F
+    jr nc, .unarmed
+    cp $3A
+    jr c, .shield
+    cp $41
+    jr c, .knife
+    cp $4A
+    jr c, .staff
+    cp $53
+    jr c, .spear
+    cp $61
+    jr c, .sword
+    cp $68
+    jr c, .axe
+    ld a, 6 ; Bow ($68..$6E)
+    ret
+.axe:
+    ld a, 5
+    ret
+.sword:
+    ld a, 4
+    ret
+.spear:
+    ld a, 3
+    ret
+.staff:
+    ld a, 2
+    ret
+.knife:
+    ld a, 1
+    ret
+.shield:
+    xor a
+    ret
+.unarmed:
+    ld a, 7
     ret
 
 ; Weapon ATK lookup matching NES Bank 12 ($00FE + (id-$31)*9, byte 3)
