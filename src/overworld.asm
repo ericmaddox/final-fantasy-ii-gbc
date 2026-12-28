@@ -516,8 +516,8 @@ OverworldUpdate::
     ; Blocked on foot: check if river tile (bit 1 == 0) AND player owns Canoe -> auto-board!
     bit 1, b
     jp nz, .blocked
-    ld a, [wKeyItemsLo]
-    and KEYITEM_CANOE
+    ld a, [wKeyItemsHi]
+    and KEYITEM_CANOE_HI
     jr nz, .autoBoardCanoe
     ld hl, P7_FLAGS_LO
     call ReadWRAM3HL

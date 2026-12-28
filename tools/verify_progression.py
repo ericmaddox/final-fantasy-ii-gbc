@@ -196,7 +196,7 @@ def main():
     close_dialogue_if_open(pb, syms)
     assert (read_wram3(pb, P7_FLAGS_LO) & 0x08) == 0x08, "Minwu join flag not set!"
     assert read_slot3_maxhp(pb) == 175, f"Expected Minwu MaxHP=175, got {read_slot3_maxhp(pb)}"
-    assert (pb.memory[syms["wKeyItemsLo"]] & 0x04) != 0, "KEYITEM_CANOE not granted!"
+    assert (pb.memory[syms["wKeyItemsHi"]] & 0x04) != 0, "KEYITEM_CANOE_HI not granted!"
 
     # --- AUTO-CANOE VERIFICATION: Step onto river (91, 111) -> auto VEH_CANOE, step back -> VEH_FOOT! ---
     pb.memory[syms["wGameState"]] = 1

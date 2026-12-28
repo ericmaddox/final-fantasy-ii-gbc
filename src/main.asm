@@ -107,8 +107,8 @@ wP2DlgHasMore::      db ; 1 if more pages remain in WRAM4
 wP2DlgTestId::       db ; test hook: index into P2TestStringTable
 wP2DlgTestReq::      db ; test hook: 1 = expand wP2DlgTestId -> WRAM4 $D000
 wLearnedKeywordsHi:: db ; upper 8 of 16 official FF2 keywords
-wKeyItemsLo::        db ; lower 8 Key Items (bit0=Scott's Ring, bit1=Mythril, ...)
-wKeyItemsHi::        db ; upper 8 Key Items
+wKeyItemsLo::        db ; lower 8 Key Items (matches P7_KEY_LO: Ring..Crystal Rod)
+wKeyItemsHi::        db ; upper 8 Key Items (matches P7_KEY_HI: bit0=Ultima, bit1=Pass, bit2=Canoe)
 wPartySlotIds::      ds 4 ; [0]=Firion(0), [1]=Maria(1), [2]=Guy(2), [3]=Leon(3)/Minwu(4)
 wPartyNames::        ds 32 ; 4 x 8B null-terminated Menu Font tile IDs
 

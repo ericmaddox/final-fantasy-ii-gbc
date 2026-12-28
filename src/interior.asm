@@ -1849,9 +1849,9 @@ TryInteractInteriorNPC:
     ld a, [wP7CmdRes0]
     or a
     jr nz, .openP2Dlg
-    ld a, [wKeyItemsLo]
-    or KEYITEM_CANOE
-    ld [wKeyItemsLo], a
+    ld a, [wKeyItemsHi]
+    or KEYITEM_CANOE_HI
+    ld [wKeyItemsHi], a
 .openP2Dlg:
     pop af
     jp P2DialogueOpen
@@ -2174,8 +2174,8 @@ DrawInteriorNPCs:
     ; Story-state NPC visibility: Minwu (npc_id == 2) leaves Rebel HQ after joining (KEYITEM_CANOE set)
     cp 2
     jr nz, .visNpcOk
-    ld a, [wKeyItemsLo]
-    and KEYITEM_CANOE
+    ld a, [wKeyItemsHi]
+    and KEYITEM_CANOE_HI
     jr z, .visNpcOk
     inc hl
     inc hl
