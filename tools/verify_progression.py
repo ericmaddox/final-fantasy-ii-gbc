@@ -512,6 +512,28 @@ def main():
     assert run_ai_clean_status(97, 0)[0] == 0x87, "Enemy #97 (AI $25) slot 0 should record act $87 and fall back safely"
     assert run_ai_clean_status(110, 1)[0] == 0x86, "Enemy #110 (AI $2F) slot 1 should record act $86 and fall back safely"
     print("  [PASS] All-enemy NES AI: #108 ($2E/eff$04), Gigas #114-#116 ($2B/$32/$33), #14 ($00/eff$04), #96 ($24) & OOB $FF/$86/$87 fallbacks verified")
+    # --- Slow ($05) & Dispel ($0D) NES-aligned effects verification ---
+    # Emperor 2 (#127, AI $39): seed=11 -> slot 4 ($71 Slow, sp_id=35, lv=2), seed=15 -> slot 6 ($6E Dispel, sp_id=30, lv=1)
+    eva_addr = 0xD000 + 0x16  # char 0 P3C_EVA_CNT
+    act_flags_addr = syms["wP4ActFlags"]
+    # Slow reduces P3C_EVA_CNT by spell_lv (2), clamped to min 1, no-op at 1
+    write_wram3(pb, eva_addr, 5)
+    assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Slow ($71) cmd result failed"
+    assert read_wram3(pb, eva_addr) == 3, f"Slow 5 - 2 expected 3, got {read_wram3(pb, eva_addr)}"
+    write_wram3(pb, eva_addr, 2)
+    assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Slow ($71) clamp cmd result failed"
+    assert read_wram3(pb, eva_addr) == 1, f"Slow 2 - 2 should clamp to 1, got {read_wram3(pb, eva_addr)}"
+    write_wram3(pb, eva_addr, 1)
+    assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Slow ($71) min no-op cmd result failed"
+    assert read_wram3(pb, eva_addr) == 1, f"Slow at 1 should remain 1, got {read_wram3(pb, eva_addr)}"
+    # Dispel clears active wP4ActFlags on target, no-op when already 0
+    pb.memory[act_flags_addr] = 0x07
+    assert run_emperor_ai(127, 15)[:3] == (0x6E, 0, 0), "Dispel ($6E) cmd result failed"
+    assert pb.memory[act_flags_addr] == 0x00, f"Dispel expected wP4ActFlags=0, got {pb.memory[act_flags_addr]:#x}"
+    pb.memory[act_flags_addr] = 0x00
+    assert run_emperor_ai(127, 15)[:3] == (0x6E, 0, 0), "Dispel ($6E) no-op cmd result failed"
+    assert pb.memory[act_flags_addr] == 0x00, "Dispel on 0 should stay 0"
+    print("  [PASS] Slow ($05, EVA_CNT -lv floor 1 + no-op) & Dispel ($0D, clear wP4ActFlags + no-op) verified")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")

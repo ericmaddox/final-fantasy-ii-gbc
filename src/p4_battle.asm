@@ -1744,11 +1744,62 @@ P4TryNesEnemyAI:
     jr z, .aiStatus
     cp $04
     jr z, .aiStatus
-    ; Utility/debuff spell ($05 Slow, $0D Dispel, etc.): recorded in wP4LastEnemyAct/wP4CmdRes2
+    cp $05
+    jr z, .aiSlow
+    cp $0D
+    jr z, .aiDispel
+    ; Remaining utility/buff spells recorded in wP4LastEnemyAct/wP4CmdRes2
     xor a
     ld [wP4CmdRes0], a
     ld [wP4CmdRes1], a
     or 1       ; Z=0 handled
+    ret
+.aiSlow:
+    ; NES Bank 12 $B5E2: lowers target hit/evade count by spell_lv (floor 1).
+    ld a, b
+    or a
+    jr nz, .aiSlowLvOk
+    inc a
+.aiSlowLvOk:
+    ld b, a             ; B = max(1, spell_lv)
+    ld de, P3C_EVA_CNT
+    add hl, de          ; HL = P3Char + P3C_EVA_CNT
+    call ReadWRAM3HL
+    cp 2
+    jr c, .aiSlowDone   ; already <= 1: safe no-op
+    sub b
+    jr c, .aiSlowFloor
+    jr nz, .aiSlowStore
+.aiSlowFloor:
+    ld a, 1
+.aiSlowStore:
+    call WriteWRAM3HL
+.aiSlowDone:
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    or 1                ; Z=0 handled
+    ret
+.aiDispel:
+    ; NES Bank 12 $B7D1: strips active battle buff/resistance flags on target (safe no-op if 0).
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4ActFlags
+    add l
+    ld l, a
+    jr nc, .aiDispelNc
+    inc h
+.aiDispelNc:
+    ld a, [hl]
+    or a
+    jr z, .aiDispelDone
+    xor a
+    ld [hl], a
+.aiDispelDone:
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    or 1                ; Z=0 handled
     ret
 .aiStatus:
     push de
