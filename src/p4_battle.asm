@@ -55,7 +55,7 @@ DEF EFF_STATUS   EQU 5
 ; ---------------------------------------------------------------------------
 P4DispatchCmdImpl::
     dec a
-    cp 8
+    cp 9
     ret nc
     add a
     ld hl, .tbl
@@ -78,6 +78,7 @@ P4DispatchCmdImpl::
     dw P4TryFleeImpl
     dw P4FinalizeVictoryImpl
     dw P4CheckPartyWipeImpl
+    dw P4InitNesBossImpl
 
 ; ---------------------------------------------------------------------------
 ; P4NextRng - Deterministic 8-bit LCG: seed = (seed * 5 + 17) & $FF
@@ -130,6 +131,7 @@ P4InitFormationImpl::
 
     ; Clear battle scratch
     xor a
+    ld [wP4UseNesDB], a
     ld [wP4BattleResult], a
     ld [wP4DroppedItem], a
     ld [wP4TotalGil], a
@@ -192,7 +194,14 @@ LoadMonsterIntoSlot:
     ld a, d
     and $F0
     ld l, a
+    ld a, [wP4UseNesDB]
+    or a
+    jr z, .useLegacyDB
+    ld de, P4NesMonstersDecoded
+    jr .haveDB
+.useLegacyDB:
     ld de, P4MonsterDB
+.haveDB:
     add hl, de
     ld d, h
     ld e, l ; DE = &P4MonsterDB[mon_id]
@@ -1136,9 +1145,31 @@ P4FinalizeVictoryImpl::
     push de
     ld a, [wP4TmpIdx]
     call GetEnemyHL
+    ld a, [wP4UseNesDB]
+    or a
+    jr nz, .gilFromNesBoss
     ld a, [hl] ; EN_ID (offset 0)
     cp 6       ; Guard P4DropTable bounds (entries 0..5)
     jr nc, .gilNext
+    jr .gilFromLegacy
+.gilFromNesBoss:
+    ; Provisional Gil reward for NES boss encounters (MaxHP >> 1, 16-bit) until Bank 12 Gil table is extracted
+    inc hl
+    inc hl
+    inc hl     ; EN_MAXHP_LO
+    ld a, [hl+]
+    ld c, a
+    ld b, [hl] ; BC = MaxHP
+    srl b
+    rr c       ; BC = MaxHP / 2
+    ld a, [wP4TotalGil]
+    add c
+    ld [wP4TotalGil], a
+    ld a, [wP4TotalGil + 1]
+    adc b
+    ld [wP4TotalGil + 1], a
+    jr .gilNext
+.gilFromLegacy:
 
     ; Drop table: P4DropTable[mon_id * 4] = gil_lo, gil_hi, drop_item, drop_rate
     ld l, a
@@ -1496,6 +1527,34 @@ P4SpellDB:
 
 ; Verbatim NES Bank 12 Monster Table (128 x 10 B = 1,280 B)
 P4NesMonsters:: INCBIN "p4_nes_monsters.bin"
+; Decoded NES Bank 12 Monster Table (128 x 16 B = 2,048 B, matching P4MonsterDB layout)
+P4NesMonstersDecoded:: INCBIN "p4_nes_monsters_decoded.bin"
+
+; ---------------------------------------------------------------------------
+; 9. P4InitNesBossImpl (arg0 = nes_mon_id 0..127 -> loads real ROM boss into slot 0)
+; ---------------------------------------------------------------------------
+P4InitNesBossImpl::
+    ld a, 1
+    ld [wP4UseNesDB], a
+    ld [wP4EnemyCount], a
+    xor a
+    ld [wP4BattleResult], a
+    ld [wP4DroppedItem], a
+    ld [wP4TotalGil], a
+    ld [wP4TotalGil + 1], a
+    ld [wP4TmpIdx], a
+    ld hl, wP4ActFlags
+    ld bc, 8
+    call MemClear
+    ld hl, wP4Enemies
+    ld bc, 128
+    call MemClear
+    ld hl, wP4ActWpnSlot
+    ld bc, 8
+    call MemClear
+    ld a, [wP4CmdArg0]
+    and $7F ; clamp to 0..127
+    jp LoadMonsterIntoSlot
 
 SECTION "P4BattleWRAM", WRAM0
 wP4EnemyCount::  db

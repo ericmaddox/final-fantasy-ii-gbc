@@ -377,6 +377,77 @@ P4BattleUIUpdate::
     jp ReturnToTitleScreen
 
 .notGO:
+    ; Victory / Fled exit for story boss battles (gates P7 flags on actual BRES_VICTORY!)
+    ld a, [wP4StoryPendingNpc]
+    or a
+    jr z, .normalCmd
+    ld a, [wP4BattleResult]
+    cp BRES_VICTORY
+    jr z, .storyVictoryExit
+    cp BRES_FLED
+    jr z, .storyFledExit
+    jr .normalCmd
+.storyVictoryExit:
+    ld a, b
+    and $09 ; A or START
+    ret z
+    ld a, [wP4StoryPendingNpc]
+    ld c, a
+    xor a
+    ld [wP4StoryPendingNpc], a
+    ld a, c
+    cp 33
+    jr z, .sv33
+    cp 34
+    jr z, .sv34
+    cp 39
+    jr z, .sv39
+    cp 40
+    jr z, .sv40
+    jr .returnToStoryInt
+.sv33:
+    ld a, 5 ; EV_SEMITT_MYTH (Mythril + Josef)
+    call P7DispatchCmd
+    jr .returnToStoryInt
+.sv34:
+    ld a, 6 ; EV_SNOW_BELL (Bell + Gordon)
+    call P7DispatchCmd
+    jr .returnToStoryInt
+.sv39:
+    ld a, 12 ; EV_CYCLONE_SPWN
+    call P7DispatchCmd
+    ld a, 13 ; EV_CYCLONE_EMP1 (Emperor 1 + Leon)
+    call P7DispatchCmd
+    jr .returnToStoryInt
+.sv40:
+    ld a, 14 ; EV_PANDA_EMP2 (Emperor Final -> Ending!)
+    call P7DispatchCmd
+    ld a, STATE_ENDING
+    ld [wGameState], a
+    ld a, 1
+    ld [wEndingNeedInit], a
+    ret
+.storyFledExit:
+    ld a, b
+    and $09 ; A or START
+    ret z
+    ; Fled: clear pending boss WITHOUT advancing any P7 story flag!
+    xor a
+    ld [wP4StoryPendingNpc], a
+.returnToStoryInt:
+    ld a, [wP4StoryReturnMap]
+    ld [wIntMapId], a
+    ld a, [wP4StoryReturnX]
+    ld [wIntX], a
+    ld a, [wP4StoryReturnY]
+    ld [wIntY], a
+    ld a, 1
+    ld [wIntNeedInit], a
+    ld a, STATE_INTERIOR
+    ld [wGameState], a
+    ret
+
+.normalCmd:
     ; Command cursor navigation (0=Fight, 1=Magic, 2=Item, 3=Flee)
     bit 6, b ; Up
     jr nz, .up
@@ -629,9 +700,15 @@ DrawEnemiesOnBG:
 .idNc:
     ld a, [hl] ; mon_id
     ld b, a
+    cp 126
+    jr c, .stdTile
+    ld a, $C0 ; Real NES Emperor sprite (5th 4x4 slot in p4_enemy_chr.2bpp)
+    jr .setTile
+.stdTile:
     and 3
     swap a ; *16 tiles per Bank 7 enemy
     add $80 ; VRAM $8800 base
+.setTile:
     ld [wP4DrTile], a
     ld a, b
     and 1

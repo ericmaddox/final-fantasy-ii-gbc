@@ -139,6 +139,11 @@ wP4CmdRes0::         db
 wP4CmdRes1::         db
 wP4CmdRes2::         db
 wP4CmdRes3::         db
+wP4UseNesDB::        db ; 0=legacy P4MonsterDB[0..5], 1=P4NesMonstersDecoded[0..127]
+wP4StoryPendingNpc:: db ; 0=normal battle, 33..40=story boss awaiting BRES_VICTORY
+wP4StoryReturnMap::  db
+wP4StoryReturnX::    db
+wP4StoryReturnY::    db
 
 ; P5 Overworld Systems: NES 256B RNG, 64x64 Zones, Vehicles, Teleport/Warp, World Map
 wWorldMapNeedInit::  db
