@@ -995,6 +995,15 @@ P4CastBattleSpellImpl::
     ret
 
 .doSpellBuff:
+    ; NES Bank 12 $B68E -> $B6F4 -> $B70C..$B721:
+    ; Barrier (GBC id 19, NES eff $0C) & Wall (GBC id 20, NES eff $0B) set the
+    ; lowest clamp(spell_lv, 1, 8) bits (0..N-1) of wP4CharBuffs[target_slot]
+    ; ($A1+$05) via $900A (ORA $9020,X). Exact mirror of Dispel ($B7D1 / $900E).
+    ld a, [wP4CmdArg1]
+    cp 19
+    jr z, .doPartyResistBuff
+    cp 20
+    jr z, .doPartyResistBuff
     ld a, [wP4CmdArg2]
     call GetEnemyHL
     ld bc, EN_BUFF
@@ -1002,6 +1011,73 @@ P4CastBattleSpellImpl::
     ld a, [wP4SpElem]
     ld [hl], a
     ld a, 1
+    ld [wP4CmdRes0], a
+    ret
+.doPartyResistBuff:
+    ; Read caster spell_lv from P3_SPLV_BASE + caster*16 + wP4ActSpellSlot[caster]
+    ld a, [wP4CmdArg0]
+    and 3
+    ld b, a             ; B = caster (0..3)
+    ld hl, wP4ActSpellSlot
+    add l
+    ld l, a
+    jr nc, .prbSsNc
+    inc h
+.prbSsNc:
+    ld c, [hl]          ; C = spell slot (0..15)
+    ld a, b
+    swap a              ; caster * 16
+    add c
+    ld hl, P3_SPLV_BASE
+    add l
+    ld l, a
+    jr nc, .prbLvNc
+    inc h
+.prbLvNc:
+    call ReadWRAM3HL    ; A = spell_lv (0..16)
+    or a
+    jr nz, .prbLvNz
+    inc a               ; treat 0 as level 1 (1 bit)
+.prbLvNz:
+    cp 9
+    jr c, .prbLvOk
+    ld a, 8             ; NES $B713: clamp max 8 bits (0..7)
+.prbLvOk:
+    ld b, a             ; B = 1..8
+    xor a               ; build mask = (1 << B) - 1 (exact $900A loop)
+.prbMaskLp:
+    scf
+    rla
+    dec b
+    jr nz, .prbMaskLp
+    ld c, a             ; C = bitmask to OR into wP4CharBuffs
+    ld a, [wP4CmdArg3]
+    or a
+    jr z, .prbSingle
+    ; AoE: apply to all 4 party slots
+    ld hl, wP4CharBuffs
+    ld b, 4
+.prbAoeLp:
+    ld a, [hl]
+    or c
+    ld [hl+], a
+    dec b
+    jr nz, .prbAoeLp
+    jr .prbDone
+.prbSingle:
+    ld a, [wP4CmdArg2]
+    and 3
+    ld hl, wP4CharBuffs
+    add l
+    ld l, a
+    jr nc, .prbTgtNc
+    inc h
+.prbTgtNc:
+    ld a, [hl]
+    or c
+    ld [hl], a
+.prbDone:
+    ld a, c
     ld [wP4CmdRes0], a
     ret
 

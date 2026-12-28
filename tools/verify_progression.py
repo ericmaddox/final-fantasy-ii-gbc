@@ -681,6 +681,49 @@ def main():
     assert (read_wram3(pb, 0xD000 + 0x01) & 0x40) != 0, "Post-Dispel Red Soul #108 ($19) should restore status $40!"
     print(f"  [PASS] Live Slow/Dispel consumers verified: HitMod 20->18 ({dmg_20}/{hits_20}h -> {dmg_18}/{hits_18}h -> 0/0h), Fire/Thunder halved (20->10, 40->20), buff $01 blocks $19 & Dispel restores $40")
 
+    # --- Player Buff Spells -> wP4CharBuffs (NES Bank 12 $B68E -> $B6F4 -> $B70C..$B721) ---
+    # Give Maria (char 1) Barrier (19) in slot 14 and Wall (20) in slot 15, with MP=50
+    p3_splv_base = 0xd100
+    maria_base = 0xD000 + 0x40  # char 1 struct (64 bytes per char)
+    write_wram3(pb, maria_base + 0x01, 0x00)   # clear status
+    write_wram3(pb, maria_base + 0xc, 50)     # MP lo = 50
+    write_wram3(pb, maria_base + 0xd, 0)      # MP hi = 0
+    write_wram3(pb, maria_base + 0x30 + 14, 19)  # slot 14 = Barrier (19)
+    write_wram3(pb, maria_base + 0x30 + 15, 20)  # slot 15 = Wall (20)
+    write_wram3(pb, p3_splv_base + 16 + 14, 1)   # Barrier lv 1 -> mask $01
+    write_wram3(pb, p3_splv_base + 16 + 15, 2)   # Wall lv 2 -> mask $03
+    # Reset battle -> wP4CharBuffs all 0
+    p4_run(1, 4)
+    assert [pb.memory[buffs_addr + i] for i in range(4)] == [0, 0, 0, 0]
+    # 1) Cast Barrier (19, lv=1) on Firion (slot 0) -> sets wP4CharBuffs[0] |= $01 (NO manual injection!)
+    mask_bar, _, _, _ = p4_run(4, 1, 19, 0, 0)
+    assert mask_bar == 0x01, f"Barrier lv=1 returned mask {mask_bar:#x}, expected 0x01"
+    assert pb.memory[buffs_addr + 0] == 0x01, f"Barrier lv=1 buff byte={pb.memory[buffs_addr]:#x}, expected 0x01"
+    # 2) Red Soul #108 ($19, elem=$01, st=$40) is BLOCKED by spell-applied Barrier buff $01
+    write_wram3(pb, 0xD000 + 0x01, 0x00)
+    assert exec_enemy_ai_preserve_mods(108, 11) == (0x19, 0, 0), "Barrier-blocked Red Soul #108 ($19) cmd failed"
+    assert read_wram3(pb, 0xD000 + 0x01) == 0x00, "Spell-applied Barrier ($01) should block Red Soul $19 status!"
+    # 3) Emperor 2 Dispel ($6E, lv=1) strips bit 0 ($01 -> $00) and restores Red Soul $19 status $40!
+    assert exec_enemy_ai_preserve_mods(127, 15) == (0x6E, 0, 0)
+    assert pb.memory[buffs_addr + 0] == 0x00, f"Dispel should clear Barrier $01 -> $00, got {pb.memory[buffs_addr]:#x}"
+    assert exec_enemy_ai_preserve_mods(108, 11) == (0x19, 0, 0)
+    assert (read_wram3(pb, 0xD000 + 0x01) & 0x40) != 0, "Post-Dispel Red Soul #108 ($19) should restore status $40!"
+    # 4) Cast Wall (20, lv=2) on Firion (slot 0) -> sets wP4CharBuffs[0] |= $03; Fire Gigas #114 ($4B elem=$02) halved 20 -> 10!
+    write_wram3(pb, 0xD000 + 0x01, 0x00)
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 20, 0), "Unbuffed Fire Gigas #114 != 20 dmg"
+    mask_wall, _, _, _ = p4_run(4, 1, 20, 0, 0)
+    assert mask_wall == 0x03, f"Wall lv=2 returned mask {mask_wall:#x}, expected 0x03"
+    assert pb.memory[buffs_addr + 0] == 0x03, f"Wall lv=2 buff byte={pb.memory[buffs_addr]:#x}, expected 0x03"
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 10, 0), "Wall lv=2 ($03) should halve Fire Gigas #114 ($4B) 20 -> 10 dmg!"
+    # Clean up Maria's temporary test spell slots
+    write_wram3(pb, maria_base + 0x30 + 14, 0)
+    write_wram3(pb, maria_base + 0x30 + 15, 0)
+    write_wram3(pb, p3_splv_base + 16 + 14, 0)
+    write_wram3(pb, p3_splv_base + 16 + 15, 0)
+    print("  [PASS] Player buff spells (NES $B6F4/$900A): Barrier lv1->$01 blocks #108 $19 & Dispel restores $40; Wall lv2->$03 halves #114 $4B (20->10)")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 
