@@ -569,6 +569,118 @@ def main():
     assert pb.memory[buffs_addr] == 0x00, "Dispel on 0x00 should stay 0x00"
     print("  [PASS] Slow ($05 @ $B5E2: 20-hits, update only if lower) & Dispel ($0D @ $B7D1/$900E: bit-0 partial strip + no-op) verified")
 
+    # --- Live Consumer Verification: wP4CharHitMod & wP4CharBuffs ---
+    def p4_run(cmd, a0=0, a1=0, a2=0, a3=0):
+        pb.memory[syms["wP4CmdArg0"]] = a0
+        pb.memory[syms["wP4CmdArg1"]] = a1
+        pb.memory[syms["wP4CmdArg2"]] = a2
+        pb.memory[syms["wP4CmdArg3"]] = a3
+        pb.memory[syms["wP4CmdReq"]] = cmd
+        for _ in range(40):
+            pb.tick()
+            if pb.memory[syms["wP4CmdReq"]] == 0:
+                break
+        return (
+            pb.memory[syms["wP4CmdRes0"]],
+            pb.memory[syms["wP4CmdRes1"]],
+            pb.memory[syms["wP4CmdRes2"]],
+            pb.memory[syms["wP4CmdRes3"]],
+        )
+
+    def p3_run(cmd, a0=0, a1=0, a2=0, a3=0):
+        pb.memory[syms["wP3CmdReq"]] = cmd
+        pb.memory[syms["wP3CmdArg0"]] = a0
+        pb.memory[syms["wP3CmdArg1"]] = a1
+        pb.memory[syms["wP3CmdArg2"]] = a2
+        pb.memory[syms["wP3CmdArg3"]] = a3
+        for _ in range(40):
+            pb.tick()
+            if pb.memory[syms["wP3CmdReq"]] == 0:
+                break
+
+    # Helper matching P4NextRng table lookup (build/assets/nes_rng_256.bin)
+    rng_tbl = open("build/assets/nes_rng_256.bin", "rb").read()
+    def sim_rng(s):
+        return rng_tbl[(s + 1) & 0xFF]
+    def find_seed_double_hit():
+        for s in range(256):
+            r1 = sim_rng(s); r2 = sim_rng(s + 1); r3 = sim_rng(s + 2); r4 = sim_rng(s + 3)
+            if (r1 & 0x7F) >= 20 and (r2 & 0x1F) != 0 and (r3 & 0x7F) >= 20 and (r4 & 0x1F) != 0:
+                return s
+        raise RuntimeError("No double-hit non-crit seed found")
+
+    s_dh = find_seed_double_hit()
+    # Save & set clean Firion state (STR=10, front row, no status, HP=200)
+    write_wram3(pb, 0xD000 + 0x01, 0x00)
+    write_wram3(pb, 0xD000 + 0x08, 200)
+    write_wram3(pb, 0xD000 + 0x09, 0)
+    orig_rh = read_wram3(pb, 0xD000 + 0x1A) if "P3C_EQ_RHAND" not in syms else read_wram3(pb, 0xD000 + syms["P3C_EQ_RHAND"])
+    orig_lh = read_wram3(pb, 0xD000 + 0x1B) if "P3C_EQ_LHAND" not in syms else read_wram3(pb, 0xD000 + syms["P3C_EQ_LHAND"])
+    # Dual-wield: Mythril Swd ($55) + Long Sword ($54)
+    p3_run(4, 0, 0, 0x55)
+    p3_run(4, 0, 1, 0x54)
+    # 1) Default wP4CharHitMod=20 => 2 hits, full damage
+    p4_run(1, 4)
+    assert pb.memory[hit_mod_addr] == 20
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_20, crit_20, hits_20, _ = p4_run(2, 0, 0)
+    assert hits_20 == 2 and crit_20 == 0 and dmg_20 > 0, f"Dual-wield baseline failed: {(dmg_20, crit_20, hits_20)}"
+    # 2) Cast Slow ($71 -> wP4CharHitMod=18) => capped to 1 hit, strictly lower damage!
+    pb.memory[hit_mod_addr] = 20
+    assert exec_enemy_ai_preserve_mods(127, 11) == (0x71, 0, 0)
+    assert pb.memory[hit_mod_addr] == 18
+    p4_run(1, 4)
+    pb.memory[hit_mod_addr] = 18
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_18, crit_18, hits_18, _ = p4_run(2, 0, 0)
+    assert hits_18 == 1 and dmg_18 < dmg_20, f"Slow dual-wield cap failed: base={(dmg_20,hits_20)} slowed={(dmg_18,hits_18)}"
+    # 3) wP4CharHitMod=0 => 0 hits, 0 damage
+    p4_run(1, 4)
+    pb.memory[hit_mod_addr] = 0
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_0, _, hits_0, _ = p4_run(2, 0, 0)
+    assert (dmg_0, hits_0) == (0, 0), f"HitMod=0 should give 0 hits/0 dmg, got {(dmg_0, hits_0)}"
+    # 4) Single-wield with heavy Slow (wP4CharHitMod=5 < 10) => 0 hits, 0 damage
+    p3_run(4, 0, 0, 0x53)
+    p3_run(4, 0, 1, 0x31)
+    p4_run(1, 4)
+    pb.memory[hit_mod_addr] = 5
+    pb.memory[syms["wP4RngSeed"]] = s_dh
+    dmg_s5, _, hits_s5, _ = p4_run(2, 0, 0)
+    assert (dmg_s5, hits_s5) == (0, 0), f"Single-wield HitMod=5 should give 0 hits/0 dmg, got {(dmg_s5, hits_s5)}"
+    # Restore equipment
+    p3_run(4, 0, 0, orig_rh)
+    p3_run(4, 0, 1, orig_lh)
+
+    # 5) wP4CharBuffs halves elemental AI damage (NES $BD4D: Fire Gigas #114 $4B elem=$02)
+    pb.memory[buffs_addr] = 0x00
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 20, 0), "Unresisted Fire Gigas #114 ($4B) != 20 dmg"
+    pb.memory[buffs_addr] = 0x02
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 10, 0), "Resisted Fire Gigas #114 ($4B) with buff $02 != 10 dmg"
+    # Thunder Gigas #116 ($7E elem=$08): 40 -> 20
+    pb.memory[buffs_addr] = 0x00
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    assert exec_enemy_ai_preserve_mods(116, 0) == (0x7E, 40, 0), "Unresisted Thunder Gigas #116 ($7E) != 40 dmg"
+    pb.memory[buffs_addr] = 0x08
+    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
+    assert exec_enemy_ai_preserve_mods(116, 0) == (0x7E, 20, 0), "Resisted Thunder Gigas #116 ($7E) with buff $08 != 20 dmg"
+
+    # 6) wP4CharBuffs blocks matching AI status spell (NES $BBE4/$BDBC: Red Soul #108 $19 elem=$01 st=$40)
+    #    and stripping bit 0 via Dispel ($6E) restores full status infliction!
+    write_wram3(pb, 0xD000 + 0x01, 0x00)
+    pb.memory[buffs_addr] = 0x01
+    assert exec_enemy_ai_preserve_mods(108, 11) == (0x19, 0, 0), "Resisted Red Soul #108 ($19) cmd failed"
+    assert read_wram3(pb, 0xD000 + 0x01) == 0x00, "Active buff $01 should block Red Soul #108 ($19 elem=$01) status!"
+    # Now strip bit 0 with Emperor 2 Dispel ($6E)
+    assert exec_enemy_ai_preserve_mods(127, 15) == (0x6E, 0, 0), "Dispel ($6E) failed before re-cast"
+    assert pb.memory[buffs_addr] == 0x00, f"Dispel should clear $01 -> $00, got {pb.memory[buffs_addr]:#x}"
+    # Re-cast Red Soul #108 ($19): status $40 MUST apply again!
+    assert exec_enemy_ai_preserve_mods(108, 11) == (0x19, 0, 0), "Post-Dispel Red Soul #108 ($19) cmd failed"
+    assert (read_wram3(pb, 0xD000 + 0x01) & 0x40) != 0, "Post-Dispel Red Soul #108 ($19) should restore status $40!"
+    print(f"  [PASS] Live Slow/Dispel consumers verified: HitMod 20->18 ({dmg_20}/{hits_20}h -> {dmg_18}/{hits_18}h -> 0/0h), Fire/Thunder halved (20->10, 40->20), buff $01 blocks $19 & Dispel restores $40")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 

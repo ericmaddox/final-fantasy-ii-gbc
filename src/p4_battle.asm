@@ -298,8 +298,40 @@ P4ResolvePhysAttackImpl::
 .oneHit:
     ld a, 1
 .setHits:
+    ; Consume wP4CharHitMod[attacker_slot] (NES ($A1),$07; default 20 = uncapped normal hits).
+    ; 0 => 0 hits; 1..19 => cap dual-wield (2 -> 1) and heavy Slow (<10) single-wield (1 -> 0).
+    ld b, a             ; B = base hits (1 or 2)
+    ld a, [wP4CmdArg0]
+    and 3
+    ld hl, wP4CharHitMod
+    add l
+    ld l, a
+    jr nc, .hmNc
+    inc h
+.hmNc:
+    ld a, [hl]
+    cp 20
+    jr nc, .hitModDone  ; default 20 or Haste (>=20): unchanged
+    or a
+    jr z, .hitModZero   ; 0 => 0 hits
+    ld c, a             ; C = 1..19
+    ld a, b
+    cp 2
+    jr c, .hmSingle
+    ld b, 1             ; Slow caps dual-wield 2 hits -> 1 hit
+    jr .hitModDone
+.hmSingle:
+    ld a, c
+    cp 10
+    jr nc, .hitModDone  ; 10..19 single-wield stays 1 hit
+.hitModZero:
+    ld b, 0             ; 0 (or heavy Slow <10 single-wield) => 0 hits
+.hitModDone:
+    ld a, b
     ld [wP4CmdRes2], a
     ld [wP4TmpHits], a
+    or a
+    jr z, .doneStrikes
 
     ; Strike 1: R-Hand (or unarmed)
     ld a, [wP4TmpRH]
@@ -1723,9 +1755,10 @@ P4TryNesEnemyAI:
     ld c, a
     inc hl      ; skip sp_acc
     ld d, [hl]  ; D = sp_pow
-    inc hl
-    inc hl      ; skip elem
-    ld e, [hl]  ; E = status_byte
+    inc hl      ; +3 = elem (NES ($9F),$28)
+    ld a, [hl+]
+    ld [wP4TmpAiElem], a
+    ld e, [hl]  ; +4 = status_byte
     ld a, c     ; preserve eff_type across pop bc
     pop bc      ; B = spell level
     ld c, a     ; restore C = eff_type
@@ -1829,6 +1862,14 @@ P4TryNesEnemyAI:
     ret
 
 .aiStatus:
+    call P4CheckTargetBuffResist
+    jr z, .aiStatusApply
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    or 1       ; Z=0 handled (resisted by active buff/resistance bit)
+    ret
+.aiStatusApply:
     push de
     ld bc, P3C_STATUS
     add hl, bc
@@ -1866,6 +1907,11 @@ P4TryNesEnemyAI:
     jr nz, .aiMul
 .aiMulDone:
     ld b, a    ; B = spell damage
+    call P4CheckTargetBuffResist
+    jr z, .aiDmgNoRes
+    srl b      ; NES $BD57: LSR $4B / ROR $4A (halve spell damage)
+.aiDmgNoRes:
+    ld a, b
     ld [wP4CmdRes0], a
     xor a
     ld [wP4CmdRes1], a
@@ -1911,6 +1957,30 @@ P4TryNesEnemyAI:
     ret
 
 ; Roll B = spell_lv hits against wP4TmpAiAcc (0..100). Returns A = successes.
+; Returns NZ if (wP4TmpAiElem & wP4CharBuffs[wP4CmdArg1 & 3]) != 0 (NES ($9F),$28 & ($A1),$05).
+; Preserves BC, DE, HL.
+P4CheckTargetBuffResist:
+    push hl
+    push bc
+    ld a, [wP4TmpAiElem]
+    or a
+    jr z, .brNoRes
+    ld c, a
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4CharBuffs
+    add l
+    ld l, a
+    jr nc, .brNc
+    inc h
+.brNc:
+    ld a, [hl]
+    and c
+.brNoRes:
+    pop bc
+    pop hl
+    ret
+
 P4RollAiSuccesses:
     ld a, b
     or a
@@ -2019,3 +2089,4 @@ wP4LastEnemyAct:: db    ; Last NES Bank 12 AI action byte ($00 = physical)
 wP4CharHitMod::  ds 4   ; Per-char NES ($A1),$07 hit-count modifier (default $14 = 20)
 wP4CharBuffs::   ds 4   ; Per-char NES ($A1),$05 battle buff/resistance bitfield (default $00)
 wP4TmpAiAcc:     db     ; Current NES AI spell accuracy (0..100)
+wP4TmpAiElem:    db     ; Current NES AI spell element mask (($9F),$28)
