@@ -141,8 +141,8 @@ EndingInit::
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_BGON
     ldh [rLCDC], a
 
-    ; Play Prelude Reprise!
-    ld a, BGM_TITLE
+    ; Play authentic NES Finale / Ending theme (Track 27)!
+    ld a, BGM_ENDING
     jp PlayBGM
 
 EndingUpdate::
