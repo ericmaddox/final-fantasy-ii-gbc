@@ -111,6 +111,8 @@ def assert_story_boss_battle(pb, syms, label, exp_id, exp_hp, exp_atk, exp_def, 
         assert pb.memory[syms["wGameState"]] == 9, f"{label}: flee did not return to interior"
         assert pb.memory[syms["wP4StoryPendingNpc"]] == 0, f"{label}: pending NPC not cleared on flee"
         return
+    # Seed wP4RngSeed=13 (next RNG=82 -> roll 82 -> Bank 5 slot 0) so Gil payouts stay deterministic
+    pb.memory[syms["wP4RngSeed"]] = 13
     # Run real P4FinalizeVictoryImpl (cmd 7) to verify NES Bank 5 Gil payout & set BRES_VICTORY
     gil_before = read_wram3(pb, 0xD1D0) | (read_wram3(pb, 0xD1D1) << 8)
     pb.memory[syms["wP4CmdReq"]] = 7
@@ -353,6 +355,45 @@ def main():
     assert_story_boss_battle(pb, syms, "Beat 14 Win", 127, 10000, 180, 210, exp_gil=0, expect_ending=True)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x40) != 0, "Emperor Final flag not set after win!"
     print("  [PASS] Beats 14-15 (Pandaemonium Emperor Final NES #127 10000HP/0G boss -> win -> Ending & Credits)")
+
+    # --- Bank 5 RNG $AA4F Drop/Gil Slot Verification (Emperor 1 #126, grp 59) ---
+    # grp 59 row: [Gil:10000, Gil:10000, Gil:10000, Item:$8A, Item:$2D, Item:$24, Item:$22, Item:$1C]
+    # Also test #15 (grp 30) slot 2 (seed=5 -> roll 42 -> 0xF8 = 400 Gil) & slot 7 (seed=17 -> roll 2 -> Item $35)
+    def run_nes_drop_case(mon_id, seed):
+        pb.memory[syms["wP4CmdArg0"]] = mon_id
+        pb.memory[syms["wP4CmdReq"]] = 9  # P4InitNesBoss
+        tick(pb, 4)
+        pb.memory[syms["wP4RngSeed"]] = seed
+        pb.memory[syms["wP4CmdReq"]] = 7  # P4FinalizeVictory
+        tick(pb, 4)
+        gil = pb.memory[syms["wP4TotalGil"]] | (pb.memory[syms["wP4TotalGil"] + 1] << 8)
+        drop = pb.memory[syms["wP4DroppedItem"]]
+        res1 = pb.memory[syms["wP4CmdRes1"]]
+        return gil, drop, res1
+
+    # #126 slot 0 (seed=13 -> roll=82 -> 10000G), slot 3 (seed=3 -> roll=32 -> Item $8A), slot 7 (seed=17 -> roll=2 -> Item $1C)
+    assert run_nes_drop_case(126, 13) == (10000, 0, 0), "NES #126 slot 0 failed"
+    assert run_nes_drop_case(126, 3) == (0, 0x8A, 0x8A), "NES #126 slot 3 item drop $8A failed"
+    assert run_nes_drop_case(126, 17) == (0, 0x1C, 0x1C), "NES #126 slot 7 item drop $1C failed"
+    # #15 slot 2 (seed=5 -> roll=42 -> 400G), slot 5 (seed=0 -> roll=17 -> 500G), slot 6 (seed=18 -> roll=7 -> Item $58)
+    assert run_nes_drop_case(15, 5) == (400, 0, 0), "NES #15 slot 2 (400G) failed"
+    assert run_nes_drop_case(15, 0) == (500, 0, 0), "NES #15 slot 5 (500G) failed"
+    assert run_nes_drop_case(15, 18) == (0, 0x58, 0x58), "NES #15 slot 6 item drop $58 failed"
+    # Confirm $1C was actually added to WRAM3 inventory (P3_INV_BASE = $D180, 32 x 2B)
+    inv_ids = [read_wram3(pb, 0xD180 + i * 2) for i in range(32)]
+    assert 0x1C in inv_ids and 0x8A in inv_ids and 0x58 in inv_ids, "NES dropped items missing from P3 inventory"
+    # Full-inventory overflow safety: fill remaining P3 slots via cmd 6, then roll Item $22 (not yet in inv)
+    for item_id in range(0xB0, 0xE0):
+        pb.memory[syms["wP3CmdArg0"]] = item_id
+        pb.memory[syms["wP3CmdArg1"]] = 1
+        pb.memory[syms["wP3CmdReq"]] = 6
+        tick(pb, 2)
+    assert pb.memory[syms["wP3CmdRes0"]] == 1, "Expected P3 inventory full (res0=1)"
+    assert run_nes_drop_case(126, 18) == (0, 0x22, 0x22), "NES #126 slot 6 item drop $22 when full failed"
+    assert pb.memory[syms["wP3CmdRes0"]] == 1, "Expected P3InvAddItem to return full (1) with no overflow"
+    # Verify #127 (all $00) always drops 0G / 0 item
+    assert run_nes_drop_case(127, 17) == (0, 0, 0), "NES #127 slot 7 should be 0G / 0 item"
+    print("  [PASS] Bank 5 RNG $AA4F drop/Gil slots verified (Gil: 400/500/10000/0; items: $8A/$1C/$58 added to P3 inv)")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")

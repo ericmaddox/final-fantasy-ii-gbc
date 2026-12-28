@@ -1129,6 +1129,8 @@ P4FinalizeVictoryImpl::
     xor a
     ld [wP4TotalGil], a
     ld [wP4TotalGil + 1], a
+    ld [wP4DroppedItem], a
+    ld [wP4CmdRes1], a
     ld [wP4TmpDropItem], a
     ld [wP4TmpDropRate], a
     ld [wP4TmpIdx], a
@@ -1150,14 +1152,17 @@ P4FinalizeVictoryImpl::
     jr nz, .gilFromNesBoss
     ld a, [hl] ; EN_ID (offset 0)
     cp 6       ; Guard P4DropTable bounds (entries 0..5)
-    jr nc, .gilNext
+    jp nc, .gilNext
     jr .gilFromLegacy
 .gilFromNesBoss:
-    ; Real NES Bank 5 Gil lookup ($A9D3: drop_groups[$B780] -> drop_lists[$B800] -> gil_table[$B9E0])
-    ; Uses slot 0 (primary drop slot) deterministically; item entries (< $F0) grant 0 Gil.
+    ; Real NES Bank 5 drop & Gil lookup ($A9D3):
+    ;   drop_groups[$B780] -> drop_lists[$B800] (8 slots)
+    ;   roll = RNG(0..99), scan Y = 7..0 against thresholds[$AA4F] = [100,80,60,40,30,20,10,5]
+    ;   entry >= $F0 -> add gil_table[$B9E0 + (entry & $0F) * 2] to wP4TotalGil
+    ;   entry <  $F0 -> if nonzero, record wP4DroppedItem/wP4CmdRes1 & call P3InvAddItem
     ld a, [hl] ; EN_ID (NES monster id 0..127)
     cp 128
-    jr nc, .gilNext
+    jp nc, .gilNext
     ld e, a
     ld d, 0
     ld hl, P4NesDropGroups
@@ -1169,9 +1174,37 @@ P4FinalizeVictoryImpl::
     add hl, hl ; * 8
     ld de, P4NesDropLists
     add hl, de
-    ld a, [hl] ; slot 0 entry
+    push hl    ; save drop list base ptr
+
+    ; roll = P4NextRng() % 100 (0..99)
+    call P4NextRng
+.nesMod100:
+    cp 100
+    jr c, .nesModDone
+    sub 100
+    jr .nesMod100
+.nesModDone:
+    ld c, a    ; C = roll (0..99)
+
+    ; Scan Y = 7 down to 0 until thresholds[Y] >= roll
+    ld b, 7
+    ld hl, P4NesDropThresholds + 7
+.nesThLp:
+    ld a, [hl] ; threshold[B]
+    cp c       ; threshold >= roll ? (carry clear)
+    jr nc, .nesThHit
+    dec hl
+    dec b
+    jr nz, .nesThLp
+.nesThHit:
+    pop hl     ; HL = drop list base
+    ld e, b
+    ld d, 0
+    add hl, de
+    ld a, [hl] ; entry = drop_list[B]
     cp $F0
-    jr c, .gilNext ; item drop or empty ($00) -> 0 Gil
+    jr c, .nesItemDrop
+    ; Gil drop (>= $F0)
     and $0F
     add a      ; * 2 (uint16 LE index)
     ld e, a
@@ -1187,6 +1220,18 @@ P4FinalizeVictoryImpl::
     ld a, [wP4TotalGil + 1]
     adc b
     ld [wP4TotalGil + 1], a
+    jr .gilNext
+.nesItemDrop:
+    ; Item drop (< $F0); $00 means no drop (e.g. Emperor 2 #127)
+    or a
+    jr z, .gilNext
+    ld [wP4DroppedItem], a
+    ld [wP4CmdRes1], a
+    ld [wP3CmdArg0], a
+    ld a, 1
+    ld [wP3CmdArg1], a
+    ld a, 6 ; P3InvAddItem (returns 1 safely if inventory full)
+    call P3DispatchCmd
     jr .gilNext
 .gilFromLegacy:
 
@@ -1224,7 +1269,7 @@ P4FinalizeVictoryImpl::
     inc a
     ld [wP4TmpIdx], a
     cp e
-    jr nz, .gilSumLp
+    jp nz, .gilSumLp
 .gilDone:
     ld a, [wP4TotalGil]
     ld [wP4CmdRes0], a
@@ -1245,10 +1290,11 @@ P4FinalizeVictoryImpl::
     adc b
     call WriteWRAM3HL
 
-    ; Roll Drop Table!
-    xor a
-    ld [wP4DroppedItem], a
-    ld [wP4CmdRes1], a
+    ; NES battles already rolled Bank 5 drop/Gil inside .gilFromNesBoss
+    ld a, [wP4UseNesDB]
+    or a
+    jr nz, .noDrop
+    ; Roll legacy Drop Table!
     call P4NextRng
     ld b, a
     ld a, [wP4TmpDropRate]
@@ -1552,6 +1598,7 @@ P4NesMonstersDecoded:: INCBIN "p4_nes_monsters_decoded.bin"
 P4NesDropGroups:: INCBIN "p4_nes_drop_groups.bin"
 P4NesDropLists:: INCBIN "p4_nes_drop_lists.bin"
 P4NesGilTable:: INCBIN "p4_nes_gil_table.bin"
+P4NesDropThresholds:: INCBIN "p4_nes_drop_thresholds.bin"
 
 ; ---------------------------------------------------------------------------
 ; 9. P4InitNesBossImpl (arg0 = nes_mon_id 0..127 -> loads real ROM boss into slot 0)
