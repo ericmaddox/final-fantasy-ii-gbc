@@ -46,6 +46,16 @@ Tracks all defects surfaced during human playtesting, independent audits, and au
 - **D-14 (Inn/Pub NPC Outside Counter):** `verify_shops.py` checked only `npc_oam_sprites >= 4` without verifying that the NPC's `(x, y)` coordinate actually sat behind a `$0F` counter tile in WRAM2. **Now caught by:** `tools/verify_parity.py` (asserts WRAM2 `$D000[(ny+1)*32 + nx] == $0F` for every counter shop/inn/pub).
 - **D-15 (Altair Archway / Poft Wall Exits):** `verify_shops.py` asserted `exit_pos == (91, 117)` and `0` drift without testing that all 4 directions around the exit are open or checking Poft's south tile `(147, 61)` for `$48` wall passability. **Now caught by:** `tools/verify_parity.py` (tests live U/D/L/R movement from `(91, 118)`, live bridge `(92, 111)` crossing, and verifies `15,301/15,301` NES reachable region including `(148, 62)`).
 
+## Phase 6 (Full Progression Parity — `feat/full-progression-parity` PR #3)
+
+| ID | Defect | Reproduction Evidence (on `708f724` `A1F11985`) | Root Cause | Status & Fix | Regression Guard |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **D-16** | Live story progression & vehicle unlocks unreachable by joypad | `grep P7DispatchCmd src/` showed `P7DispatchCmd` was only called from the `src/main.asm` test-harness hook; Canoe required manual `A` cycling and could never be unlocked in normal play | P7 story engine (`src/p7_story.asm`) was never wired to live interior NPCs/bosses/transports, and `src/overworld.asm` lacked authentic NES auto-Canoe boarding on river tiles | **FIXED**: wired all 16 NES beats (`docs/PROGRESSION.md`) to live interior NPCs/bosses/transports (`$5E`, `$0C`, `$07`, `$08`, `$2F`, `$32`, `$40`, `$0A`, `$58`, `$0B`, `$41`, `$E0`) with strict before/after gating + automatic NES Canoe boarding/disembarking on rivers + Paloom Ferry (32G → Poft) & Poft Cid | `tools/verify_progression.py` (tests all 16/16 beats + both sides of every gate + auto-Canoe + 4-stage overworld BFS) |
+
+## Postmortem: Why the 25/25 Gates Missed D-16
+
+- `verify_p7.py` and `verify_gates.py` drove progression via the `wP7Cmd` test-harness dispatch hook in `src/main.asm` rather than pressing `A` on live NPCs/bosses inside each NES interior map, so the missing live wiring went undetected. **Now caught by:** `tools/verify_progression.py`, which triggers every single beat 1–15 by pressing `A` on the live NPC inside its NES map and asserts refusal before the required flag and acceptance after.
+
 ## Open / External Items
 
 | ID | Item | Status | Blocker / Next Action |

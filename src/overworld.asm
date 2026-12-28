@@ -511,8 +511,8 @@ OverworldUpdate::
     pop de
 
     ; Vehicle-aware FF2 collision using authentic NES Bank 0 OwMetaProp0 bits:
-    ;   VEH_FOOT(0)    -> bit 0 ($01)
-    ;   VEH_CANOE(1)   -> bit 1 ($02) (crosses rivers!)
+    ;   VEH_FOOT(0)    -> bit 0 ($01); auto-boards Canoe on river tiles (bit0=1, bit1=0) if Canoe owned!
+    ;   VEH_CANOE(1)   -> bit 1 ($02); auto-disembarks to Foot on land tiles (bit0=0)!
     ;   VEH_SHIP(2)    -> bit 2 ($04) (sails ocean!)
     ;   VEH_AIRSHIP(3) -> flies over all terrain!
     ld b, a ; save OwMetaProp0
@@ -523,11 +523,31 @@ OverworldUpdate::
     jr z, .chkShip
     cp VEH_CANOE
     jr z, .chkCanoe
-    ; Foot: bit 0
+    ; Foot: bit 0 == 0 walkable on foot
     bit 0, b
+    jr z, .walkable
+    ; Blocked on foot: check if river tile (bit 1 == 0) AND player owns Canoe -> auto-board!
+    bit 1, b
     jp nz, .blocked
+    ld a, [wKeyItemsLo]
+    and KEYITEM_CANOE
+    jr nz, .autoBoardCanoe
+    ld hl, P7_FLAGS_LO
+    call ReadWRAM3HL
+    bit 3, a
+    jp z, .blocked
+.autoBoardCanoe:
+    ld a, VEH_CANOE
+    ld [wVehicleMode], a
     jr .walkable
 .chkCanoe:
+    ; On Canoe: if stepping onto open land (bit 0 == 0), auto-disembark to Foot!
+    bit 0, b
+    jr nz, .chkCanoeRiver
+    ld a, VEH_FOOT
+    ld [wVehicleMode], a
+    jr .walkable
+.chkCanoeRiver:
     bit 1, b
     jp nz, .blocked
     jr .walkable
