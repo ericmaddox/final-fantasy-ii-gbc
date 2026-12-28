@@ -144,11 +144,11 @@ P4BackdropPalTable:
 
 ; All 9 distinct NES character OBJ palettes (8 bytes each: 0=trans, 1=outline, 2=primary, 3=skin/highlight)
 P4PartyCharPalTable:
-    ; 0: Firion (crimson bandana/tunic, light hair/skin)
+    ; 0: Firion (FF2 Pixel Remaster: #242034 outline, #C82838 crimson, #F4D6B8 skin/silver)
     RGB555  0,  0,  0
-    RGB555  2,  2,  4
-    RGB555 28,  5,  5
-    RGB555 31, 28, 22
+    RGB555  4,  4,  6
+    RGB555 25,  5,  7
+    RGB555 30, 26, 23
     ; 1: Maria (purple hair & tunic)
     RGB555  0,  0,  0
     RGB555  3,  2,  5

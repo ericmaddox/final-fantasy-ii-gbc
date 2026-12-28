@@ -18,11 +18,11 @@ OwBGPalettes::
     INCBIN "ow_bg_pal.bin"
 
 OwOBJPalettes:
-    ; OBJ Pal 0: Firion (crimson bandana/tunic + skin highlight)
+    ; OBJ Pal 0: Firion (FF2 Pixel Remaster: #242034 outline, #C82838 crimson, #F4D6B8 skin/silver)
     RGB555  0,  0,  0 ; 0: Transparent
-    RGB555  2,  2,  4 ; 1: Dark outline
-    RGB555 28,  5,  5 ; 2: Firion crimson
-    RGB555 31, 26, 20 ; 3: Skin / bright trim
+    RGB555  4,  4,  6 ; 1: Deep navy outline / boots / shadow (#242034)
+    RGB555 25,  5,  7 ; 2: Firion crimson bandana & tunic (#C82838)
+    RGB555 30, 26, 23 ; 3: Warm skin / silver-white hair & trim (#F4D6B8)
 
     ; OBJ Pal 1: Overworld Vehicles (Canoe / Ship / Airship warm wood & gold sails)
     RGB555  0,  0,  0 ; 0: Transparent
@@ -904,20 +904,10 @@ UpdateFirionSprite:
     jp .writeOAM
 
 .onFoot:
-    ; Determine base tile (D) and flip flag (E: 0 or OAMF_XFLIP)
-    ld a, [wStepTimer]
-    or a
-    jr z, .idlePose
-    ; Mid-step: use wWalkAnimStep when wStepTimer in 3..7
-    cp 3
-    jr c, .idlePose
-    ld a, [wWalkAnimStep]
-    ld b, a
-    jr .pickPose
-.idlePose:
-    ld b, 0
-
-.pickPose:
+    ; Unified 4-direction walk cycle (Phase 0):
+    ;   Idle (wStepTimer == 0): clean neutral facing pose (b = 0)
+    ;   Left/Right walking: wStepTimer in 2..6 -> stride frame ($0C..$0F), else idle ($08..$0B)
+    ;   Down/Up walking: first half (wStepTimer >= 4) -> wWalkAnimStep; second half -> wWalkAnimStep ^ 1
     ld a, [wPlayerDir]
     cp DIR_DOWN
     jr z, .dirDown
@@ -927,40 +917,60 @@ UpdateFirionSprite:
     jr z, .dirLeft
 
     ; DIR_RIGHT: Left1/Left2 with XFLIP
-    ld a, b
-    or a
-    ld d, $08
-    jr z, .r1
+    ld a, [wStepTimer]
+    cp 2
+    jr c, .rIdle
+    cp 7
+    jr nc, .rIdle
     ld d, $0C
-.r1:
+    jr .rDone
+.rIdle:
+    ld d, $08
+.rDone:
     ld e, OAMF_BANK1 | OAMF_XFLIP
     jr .writeOAM
 
 .dirLeft:
-    ld a, b
-    or a
-    ld d, $08
-    jr z, .l1
+    ld a, [wStepTimer]
+    cp 2
+    jr c, .lIdle
+    cp 7
+    jr nc, .lIdle
     ld d, $0C
-.l1:
+    jr .lDone
+.lIdle:
+    ld d, $08
+.lDone:
     ld e, OAMF_BANK1
     jr .writeOAM
 
 .dirDown:
     ld d, $00
-    ld a, b
-    or a
-    ld e, OAMF_BANK1
-    jr z, .writeOAM
-    ld e, OAMF_BANK1 | OAMF_XFLIP
-    jr .writeOAM
+    jr .vertAnim
 
 .dirUp:
     ld d, $04
-    ld a, b
+.vertAnim:
+    ld a, [wStepTimer]
     or a
+    jr z, .vertNormal
+    ld b, a
+    ld a, [wWalkAnimStep]
+    ld c, a
+    ld a, b
+    cp 4
+    jr nc, .vertUseC
+    ld a, c
+    xor 1
+    ld c, a
+.vertUseC:
+    ld a, c
+    or a
+    jr nz, .vertFlip
+.vertNormal:
     ld e, OAMF_BANK1
-    jr z, .writeOAM
+    jr .writeOAM
+.vertFlip:
     ld e, OAMF_BANK1 | OAMF_XFLIP
 
 .writeOAM:

@@ -32,11 +32,11 @@ IntFixedPal4:
     RGB555 29, 29, 29
 
 IntOBJPalettes:
-    ; OBJ Pal 0: Firion (crimson)
+    ; OBJ Pal 0: Firion (FF2 Pixel Remaster: #242034 outline, #C82838 crimson, #F4D6B8 skin/silver)
     RGB555  0,  0,  0
-    RGB555  2,  2,  4
-    RGB555 28,  5,  5
-    RGB555 31, 26, 20
+    RGB555  4,  4,  6
+    RGB555 25,  5,  7
+    RGB555 30, 26, 23
     ; OBJ Pal 1: Princess Hilda / Minwu (white & gold)
     RGB555  0,  0,  0
     RGB555  4,  2,  8
@@ -1028,6 +1028,10 @@ InteriorUpdate::
     xor a
     ld [wStepDX], a
     ld [wStepDY], a
+    ; Alternate walk foot parity on every completed town/interior step
+    ld a, [wWalkAnimStep]
+    xor 1
+    ld [wWalkAnimStep], a
 
     call ComputeInteriorCamera
 
@@ -1540,6 +1544,10 @@ UpdateInteriorSprite:
     ld e, a
 
 WriteFirionOAMAtDE:
+    ; Unified 4-direction walk animation in Towns & Buildings (Phase 0):
+    ;   Idle (wStepTimer == 0): clean neutral facing pose
+    ;   Left/Right walking: wStepTimer in 2..6 -> stride ($0C..$0F), else idle ($08..$0B)
+    ;   Down/Up walking: wStepTimer >= 4 -> wWalkAnimStep; wStepTimer < 4 -> wWalkAnimStep ^ 1
     ld a, [wPlayerDir]
     cp DIR_DOWN
     jr z, .dirDown
@@ -1547,20 +1555,67 @@ WriteFirionOAMAtDE:
     jr z, .dirUp
     cp DIR_LEFT
     jr z, .dirLeft
-    ld a, 8
+
+    ; DIR_RIGHT: Left1/Left2 with XFLIP
+    ld a, [wStepTimer]
+    cp 2
+    jr c, .rIdle
+    cp 7
+    jr nc, .rIdle
+    ld a, $0C
+    jr .rDone
+.rIdle:
+    ld a, $08
+.rDone:
     ld c, OAMF_BANK1 | OAMF_XFLIP
     jr .drawOAM
-.dirDown:
-    xor a
-    ld c, OAMF_BANK1
-    jr .drawOAM
-.dirUp:
-    ld a, 4
-    ld c, OAMF_BANK1
-    jr .drawOAM
+
 .dirLeft:
-    ld a, 8
+    ld a, [wStepTimer]
+    cp 2
+    jr c, .lIdle
+    cp 7
+    jr nc, .lIdle
+    ld a, $0C
+    jr .lDone
+.lIdle:
+    ld a, $08
+.lDone:
     ld c, OAMF_BANK1
+    jr .drawOAM
+
+.dirDown:
+    ld b, $00
+    jr .vertAnim
+
+.dirUp:
+    ld b, $04
+.vertAnim:
+    ld a, [wStepTimer]
+    or a
+    jr z, .vertNormal
+    push bc
+    ld b, a
+    ld a, [wWalkAnimStep]
+    ld c, a
+    ld a, b
+    cp 4
+    jr nc, .vertUseC
+    ld a, c
+    xor 1
+    ld c, a
+.vertUseC:
+    ld a, c
+    pop bc
+    or a
+    jr nz, .vertFlip
+.vertNormal:
+    ld a, b
+    ld c, OAMF_BANK1
+    jr .drawOAM
+.vertFlip:
+    ld a, b
+    ld c, OAMF_BANK1 | OAMF_XFLIP
 
 .drawOAM:
     ld b, a

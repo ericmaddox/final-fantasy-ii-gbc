@@ -7,6 +7,9 @@ import os
 import sys
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sprites_pr import build_firion_ow_2bpp, build_firion_battle_2bpp
+
 ROM_NAME = "Final Fantasy II (English v2.2b)[Restored v1.0d].nes"
 EXPECTED_ROM_SIZE = 262160
 ACCEPTED_PRG_CRC32 = {0x42095C30}
@@ -321,7 +324,8 @@ def main():
 
     # --- M2 Overworld Assets (Banks 0, 1, 2) ---
     open(os.path.join(OUT_DIR, "ow_tiles.2bpp"), "wb").write(extract_tiles(prg, 0x08000, 256))
-    open(os.path.join(OUT_DIR, "firion_ow.2bpp"), "wb").write(extract_tiles(prg, 0x09B00, 16))
+    # Phase 0: Original GBC 2bpp Firion in FF2 Pixel Remaster style (16 tiles = 4-dir walk)
+    open(os.path.join(OUT_DIR, "firion_ow.2bpp"), "wb").write(build_firion_ow_2bpp())
     open(os.path.join(OUT_DIR, "ow_meta_tl.bin"), "wb").write(prg[0x0100:0x0180])
     open(os.path.join(OUT_DIR, "ow_meta_tr.bin"), "wb").write(prg[0x0180:0x0200])
     open(os.path.join(OUT_DIR, "ow_meta_bl.bin"), "wb").write(prg[0x0200:0x0280])
@@ -367,16 +371,18 @@ def main():
         veh_spr.extend(extract_tiles(prg, off, 4))
     open(os.path.join(OUT_DIR, "vehicles_ow.2bpp"), "wb").write(veh_spr)
 
-    # 3. 4 Party members left-facing battle sprites (Bank 2 Pose 2) + Cursor (1 tile)
+    # 3. 4 Party members left-facing battle sprites (Phase 0: Firion PR original 2bpp + Maria/Guy/Leon) + Cursor (1 tile)
     party_spr = bytearray()
-    for off in [0x09B80, 0x09D80, 0x09F80, 0x0A380]:
+    party_spr.extend(build_firion_battle_2bpp())
+    for off in [0x09D80, 0x09F80, 0x0A380]:
         party_spr.extend(extract_tiles(prg, off, 4))
     party_spr.extend(make_cursor_tile()) # tile $10
     open(os.path.join(OUT_DIR, "party_battle.2bpp"), "wb").write(party_spr)
 
-    # 3b. All 9 NES party & guest battle sprites (Firion, Maria, Guy, Minwu, Josef, Gordon, Leila, Ricard, Leon) + Cursor ($24)
+    # 3b. All 9 party & guest battle sprites (Phase 0: Firion PR original 2bpp + remaining 8) + Cursor ($24)
     party_all9 = bytearray()
-    for off in [0x09B80, 0x09D80, 0x09F80, 0x0A180, 0x09E80, 0x0A080, 0x09C80, 0x0A280, 0x0A380]:
+    party_all9.extend(build_firion_battle_2bpp())
+    for off in [0x09D80, 0x09F80, 0x0A180, 0x09E80, 0x0A080, 0x09C80, 0x0A280, 0x0A380]:
         party_all9.extend(extract_tiles(prg, off, 4))
     party_all9.extend(make_cursor_tile()) # tile $24
     open(os.path.join(OUT_DIR, "party_all9.2bpp"), "wb").write(party_all9)

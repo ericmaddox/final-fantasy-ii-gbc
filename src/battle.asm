@@ -38,11 +38,11 @@ BattleBGPalettes:
     RGB555 31, 31, 31 ; 3: Blinding light
 
 BattleOBJPalettes:
-    ; OBJ Pal 0: Firion (crimson) + White Cursor
+    ; OBJ Pal 0: Firion (FF2 Pixel Remaster: #242034 outline, #C82838 crimson, #F4D6B8 skin/silver) + Cursor
     RGB555  0,  0,  0
-    RGB555  2,  2,  4
-    RGB555 28,  5,  5
-    RGB555 31, 28, 22
+    RGB555  4,  4,  6
+    RGB555 25,  5,  7
+    RGB555 30, 26, 23
 
     ; OBJ Pal 1: Maria (rose/violet)
     RGB555  0,  0,  0
