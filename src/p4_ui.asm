@@ -380,13 +380,13 @@ P4BattleUIUpdate::
     ; Victory / Fled exit for story boss battles (gates P7 flags on actual BRES_VICTORY!)
     ld a, [wP4StoryPendingNpc]
     or a
-    jr z, .normalCmd
+    jp z, .normalCmd
     ld a, [wP4BattleResult]
     cp BRES_VICTORY
     jr z, .storyVictoryExit
     cp BRES_FLED
     jr z, .storyFledExit
-    jr .normalCmd
+    jp .normalCmd
 .storyVictoryExit:
     ld a, b
     and $09 ; A or START
@@ -400,6 +400,10 @@ P4BattleUIUpdate::
     jr z, .sv33
     cp 34
     jr z, .sv34
+    cp 35
+    jr z, .sv35
+    cp 38
+    jr z, .sv38
     cp 39
     jr z, .sv39
     cp 40
@@ -411,6 +415,14 @@ P4BattleUIUpdate::
     jr .returnToStoryInt
 .sv34:
     ld a, 6 ; EV_SNOW_BELL (Bell + Gordon)
+    call P7DispatchCmd
+    jr .returnToStoryInt
+.sv35:
+    ld a, 7 ; EV_KASHUAN_SUN (Sunfire)
+    call P7DispatchCmd
+    jr .returnToStoryInt
+.sv38:
+    ld a, 11 ; EV_MYSIDIA_ULT (Ultima + Cid's Airship)
     call P7DispatchCmd
     jr .returnToStoryInt
 .sv39:

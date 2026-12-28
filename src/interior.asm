@@ -1927,13 +1927,13 @@ HandleLiveProgressionNPC:
 
 .evFynnScott:
     ld a, 3 ; EV_GUARD_RING (Gated: Wild Rose -> Scott's Ring)
-    jr .runP7
+    jp .runP7
 .evSemittMythril:
     ; Gated by Minwu/Canoe (P7_FLAGS_LO bit 3); real NES boss battle before Mythril/Josef!
     ld hl, P7_FLAGS_LO
     call ReadWRAM3HL
     bit 3, a
-    jr z, .gateRefuseSFX
+    jp z, .gateRefuseSFX
     ; NES Bank 12 #15 ($0F): HP=300, ATK=40, DEF=35, HITS=3, ACC=70%, EVA=1x40%
     ld a, 15
     ld b, 33
@@ -1951,8 +1951,16 @@ HandleLiveProgressionNPC:
     ld c, 2 ; Cave backdrop
     jp LaunchStoryBossBattle
 .evKashuanSunfire:
-    ld a, 7 ; EV_KASHUAN_SUN (Gated: Goddess's Bell -> Sunfire)
-    jr .runP7
+    ; Gated by Goddess's Bell (P7_KEY_LO bit 3); real NES Red Soul (#108) boss battle before Sunfire!
+    ld hl, P7_KEY_LO
+    call ReadWRAM3HL
+    bit 3, a
+    jr z, .gateRefuseSFX
+    ; NES Bank 12 #108 ($6C): HP=540, ATK=40, DEF=35, HITS=1, ACC=70%, AI=$2E, grp=43 (slot 0=1000G)
+    ld a, 108
+    ld b, 35
+    ld c, 1 ; Dungeon/Castle backdrop
+    jp LaunchStoryBossBattle
 .evBafskDreadnought:
     ld a, 8 ; EV_DREAD_SPAWN
     call P7DispatchCmd
@@ -1967,8 +1975,16 @@ HandleLiveProgressionNPC:
     ld a, 10 ; EV_DEIST_WYV (Crystal Rod + Ricard)
     jr .runP7
 .evMysidiaUltima:
-    ld a, 11 ; EV_MYSIDIA_ULT (Gated: Crystal Rod -> Ultima + Cid's Airship!)
-    jr .runP7
+    ; Gated by Crystal Rod (P7_KEY_LO bit 7); real NES Thunder Gigas (#116) boss battle before Ultima/Airship!
+    ld hl, P7_KEY_LO
+    call ReadWRAM3HL
+    bit 7, a
+    jr z, .gateRefuseSFX
+    ; NES Bank 12 #116 ($74): HP=2500, ATK=150, DEF=150, HITS=8, ACC=60%, AI=$33, grp=39 (slot 0=800G)
+    ld a, 116
+    ld b, 38
+    ld c, 1 ; Dungeon/Castle backdrop
+    jp LaunchStoryBossBattle
 .evCycloneEmp1:
     ; Gated by Airship (P7_WORLD_FLAGS bit 2); real NES Emperor 1 battle before Fynn/Leon!
     ld hl, P7_WORLD_FLAGS
