@@ -560,6 +560,20 @@ P4EnemyAttackCharImpl::
     and STAT_SLEEP | STAT_PARALYZE | STAT_STONE
     ret nz
 
+    ; Check NES Enemy AI script ($A370: ai_id < 58 -> roll $A63D -> script[$8D73])
+    xor a
+    ld [wP4LastEnemyAct], a
+    ld [wP4CmdRes2], a
+    ld a, [wP4UseNesDB]
+    or a
+    jr z, .enPhysFallback
+    ld a, [de] ; EN_ID (NES monster id 0..127)
+    push de
+    call P4TryNesEnemyAI
+    pop de
+    ret nz ; AI cast a spell/status action (result already in wP4CmdRes0..2)
+
+.enPhysFallback:
     ld hl, EN_ATK
     add hl, de
     ld a, [hl]
@@ -1599,6 +1613,222 @@ P4NesDropGroups:: INCBIN "p4_nes_drop_groups.bin"
 P4NesDropLists:: INCBIN "p4_nes_drop_lists.bin"
 P4NesGilTable:: INCBIN "p4_nes_gil_table.bin"
 P4NesDropThresholds:: INCBIN "p4_nes_drop_thresholds.bin"
+; Verified NES Bank 12 Enemy AI Scripts & Spell Descriptors ($8D73 / $A63D / $8336 / $85D9)
+P4NesAiScripts:: INCBIN "p4_nes_ai_scripts.bin"
+P4NesAiThresholds:: INCBIN "p4_nes_ai_thresholds.bin"
+P4NesAiSpells:: INCBIN "p4_nes_ai_spells.bin"
+P4NesSpellEffs:: INCBIN "p4_nes_spell_effs.bin"
+
+; ---------------------------------------------------------------------------
+; P4TryNesEnemyAI (A = nes_mon_id 0..127) -> Z=1 physical fallback, Z=0 handled
+; Verified directly from NES Bank 12 $A370..$A405 ($38=Emperor1, $39=Emperor2)
+; ---------------------------------------------------------------------------
+P4TryNesEnemyAI:
+    cp 128
+    jp nc, .aiPhys
+    ; Read ai_id = P4NesMonstersDecoded[mon_id * 16 + 13]
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl ; * 16
+    ld bc, P4NesMonstersDecoded + 13
+    add hl, bc
+    ld a, [hl] ; ai_id
+    cp 58      ; $00..$39 valid scripts; >= $3A / $FF = physical attack only
+    jp nc, .aiPhys
+    ; Compute script base = P4NesAiScripts + ai_id * 8
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld bc, P4NesAiScripts
+    add hl, bc
+    push hl    ; save script ptr
+    ; roll = P4NextRng() % 100 (0..99)
+    call P4NextRng
+.aiMod100:
+    cp 100
+    jr c, .aiModDone
+    sub 100
+    jr .aiMod100
+.aiModDone:
+    ld c, a    ; C = roll
+    ; Scan Y = 7..0 until roll >= threshold[Y] (matches NES $A3A6: CMP $A63D,Y; BCS)
+    ld b, 7
+    ld hl, P4NesAiThresholds + 7
+.aiThLp:
+    ld a, c
+    cp [hl]
+    jr nc, .aiThHit
+    dec hl
+    dec b
+    jr nz, .aiThLp
+.aiThHit:
+    pop hl     ; HL = script ptr
+    ld e, b
+    ld d, 0
+    add hl, de
+    ld a, [hl] ; act byte
+    ld [wP4LastEnemyAct], a
+    ld [wP4CmdRes2], a
+    or a
+    jp z, .aiPhys ; $00 = physical attack
+    cp 134
+    jp nc, .aiPhys ; out of extracted range (1..133)
+    ; desc = P4NesAiSpells[(act - 1) * 5]
+    dec a
+    ld l, a
+    ld h, 0
+    ld b, h
+    ld c, l
+    add hl, hl
+    add hl, hl
+    add hl, bc ; * 5
+    ld bc, P4NesAiSpells
+    add hl, bc
+    ld a, [hl+] ; sp_id (1-based)
+    inc hl      ; skip mp_cost
+    inc hl      ; skip acc
+    ld b, [hl]  ; B = spell level
+    or a
+    jp z, .aiPhys
+    cp 71
+    jp nc, .aiPhys ; out of extracted range (1..70)
+    push bc     ; save B = spell level
+    ; eff = P4NesSpellEffs[(sp_id - 1) * 7]
+    dec a
+    ld l, a
+    ld h, 0
+    ld b, h
+    ld c, l
+    add hl, hl
+    add hl, hl
+    add hl, hl ; * 8
+    ld a, l
+    sub c
+    ld l, a
+    ld a, h
+    sbc b
+    ld h, a    ; * 7
+    ld bc, P4NesSpellEffs
+    add hl, bc
+    ld a, [hl+] ; eff_type
+    ld c, a
+    inc hl      ; skip sp_acc
+    ld d, [hl]  ; D = sp_pow
+    inc hl
+    inc hl      ; skip elem
+    ld e, [hl]  ; E = status_byte
+    ld a, c     ; preserve eff_type across pop bc
+    pop bc      ; B = spell level
+    ld c, a     ; restore C = eff_type
+    ; Target character WRAM3 base -> HL
+    push bc
+    push de
+    ld a, [wP4CmdArg1]
+    call GetP3CharHL
+    pop de
+    pop bc
+    ; Dispatch effect type: $01=dmg, $13=drain, $21=Starfall; $03=status; else utility
+    ld a, c
+    cp $01
+    jr z, .aiDmg
+    cp $13
+    jr z, .aiDmg
+    cp $21
+    jr z, .aiDmg
+    cp $03
+    jr z, .aiStatus
+    ; Utility/debuff spell ($05 Slow, $0D Dispel, etc.): recorded in wP4LastEnemyAct/wP4CmdRes2
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    or 1       ; Z=0 handled
+    ret
+.aiStatus:
+    push de
+    ld bc, P3C_STATUS
+    add hl, bc
+    call ReadWRAM3HL
+    pop de
+    or e
+    call WriteWRAM3HL
+    xor a
+    ld [wP4CmdRes0], a
+    ld [wP4CmdRes1], a
+    or 1       ; Z=0 handled
+    ret
+.aiDmg:
+    ; dmg = max(1, sp_pow * spell_lv), clamped to 255
+    ld a, b
+    or a
+    jr nz, .aiLvOk
+    inc a
+.aiLvOk:
+    ld b, a
+    ld a, d
+    or a
+    jr nz, .aiPowOk
+    ld a, 10
+.aiPowOk:
+    ld d, a
+    xor a
+.aiMul:
+    add d
+    jr nc, .aiMulNc
+    ld a, 255
+    jr .aiMulDone
+.aiMulNc:
+    dec b
+    jr nz, .aiMul
+.aiMulDone:
+    ld b, a    ; B = spell damage
+    ld [wP4CmdRes0], a
+    xor a
+    ld [wP4CmdRes1], a
+    push hl    ; save char base
+    ld de, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    sub b
+    call WriteWRAM3HL
+    jr nc, .aiHpOk
+    inc hl
+    call ReadWRAM3HL
+    sub 1
+    call WriteWRAM3HL
+    jr nc, .aiHpOk
+    xor a
+    call WriteWRAM3HL
+    dec hl
+    call WriteWRAM3HL
+.aiHpOk:
+    pop hl
+    ld de, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    or b
+    jr nz, .aiDone
+    ld a, [wP4CmdArg1]
+    call GetP3CharHL
+    ld de, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    or STAT_KO
+    call WriteWRAM3HL
+.aiDone:
+    ld a, 1
+    or a       ; Z=0 handled
+    ret
+.aiPhys:
+    xor a      ; Z=1 physical fallback
+    ret
 
 ; ---------------------------------------------------------------------------
 ; 9. P4InitNesBossImpl (arg0 = nes_mon_id 0..127 -> loads real ROM boss into slot 0)
@@ -1656,3 +1886,4 @@ wP4TmpDropRate:  db
 wP4TmpAct:       db
 wP4ActWpnSlot::  ds 4   ; Per-char last-used weapon skill slot (0..7)
 wP4ActSpellSlot:: ds 4  ; Per-char last-cast spell slot (0..15)
+wP4LastEnemyAct:: db    ; Last NES Bank 12 AI action byte ($00 = physical)

@@ -681,6 +681,17 @@ def main():
     open(os.path.join(OUT_DIR, "p4_nes_drop_lists.bin"), "wb").write(b5[0x3800 : 0x39E0])
     open(os.path.join(OUT_DIR, "p4_nes_gil_table.bin"), "wb").write(b5[0x39E0 : 0x3A00])
     open(os.path.join(OUT_DIR, "p4_nes_drop_thresholds.bin"), "wb").write(b5[0x2A4F : 0x2A57])
+
+    # --- P4: NES Bank 12 Enemy AI Scripts & Spell Descriptors ---
+    # Verified directly from Bank 12 6502 routine at $A370..$A405:
+    #   ai_scripts    = b12[0x0D73 : 0x0F43] (58 x 8 B,  CPU $8D73; $38=Emperor1, $39=Emperor2)
+    #   ai_thresholds = b12[0x263D : 0x2645] (8 B,       CPU $A63D: [0,20,40,60,70,80,90,95])
+    #   ai_spells     = b12[0x0336 : 0x05CF] (133 x 5 B, CPU $8336: 1-based act -> sp_id,mp,acc,lv,tgt)
+    #   spell_effs    = b12[0x05D9 : 0x07C3] (70 x 7 B,  CPU $85D9: 1-based sp_id -> eff,acc,pow,elem,st,anim)
+    open(os.path.join(OUT_DIR, "p4_nes_ai_scripts.bin"), "wb").write(b12[0x0D73 : 0x0F43])
+    open(os.path.join(OUT_DIR, "p4_nes_ai_thresholds.bin"), "wb").write(b12[0x263D : 0x2645])
+    open(os.path.join(OUT_DIR, "p4_nes_ai_spells.bin"), "wb").write(b12[0x0336 : 0x0336 + 133 * 5])
+    open(os.path.join(OUT_DIR, "p4_nes_spell_effs.bin"), "wb").write(b12[0x05D9 : 0x05D9 + 70 * 7])
     # Extract 80 monster tiles (5 distinct complete 4x4=16-tile enemies from Banks 7 & 8:
     # $80=Leg Eater, $90=Hornet, $A0=Warrior/Dreadnought, $B0=Black Knight ($21000), $C0=Emperor ($20200))
     p4_chr = bytearray()

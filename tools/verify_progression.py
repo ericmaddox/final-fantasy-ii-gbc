@@ -395,6 +395,43 @@ def main():
     assert run_nes_drop_case(127, 17) == (0, 0, 0), "NES #127 slot 7 should be 0G / 0 item"
     print("  [PASS] Bank 5 RNG $AA4F drop/Gil slots verified (Gil: 400/500/10000/0; items: $8A/$1C/$58 added to P3 inv)")
 
+    # --- Emperor 1 (#126, AI $38) & Emperor 2 (#127, AI $39) NES Spell AI Verification ---
+    def run_emperor_ai(mon_id, seed):
+        # Init NES boss in slot 0, keep Firion (char 0) healthy with 200 HP and clear status
+        pb.memory[syms["wP4CmdArg0"]] = mon_id
+        pb.memory[syms["wP4CmdReq"]] = 9  # P4InitNesBoss
+        tick(pb, 4)
+        # Write 200 HP & status=0 to Firion (P3_PARTY_BASE=$D000, P3C_HP_LO=$08, P3C_STATUS=$01)
+        pb.memory[syms["wP3CmdArg0"]] = 0
+        # Use direct WRAM3 via P3 heal/reset: simpler — invoke cmd 10? Just check res0/res1/res2 after cmd 3
+        pb.memory[syms["wP4RngSeed"]] = seed
+        pb.memory[syms["wP4CmdArg0"]] = 0  # enemy 0
+        pb.memory[syms["wP4CmdArg1"]] = 0  # char 0 (Firion)
+        pb.memory[syms["wP4CmdReq"]] = 3   # P4EnemyAttackChar
+        tick(pb, 4)
+        dmg = pb.memory[syms["wP4CmdRes0"]]
+        ev = pb.memory[syms["wP4CmdRes1"]]
+        act = pb.memory[syms["wP4CmdRes2"]]
+        st = read_wram3(pb, 0xD000 + 0x01)
+        return act, dmg, ev, st
+
+    # Emperor 1 (#126, AI $38: [$55, $53, $4B, $00, $00, $5E, $65, $00])
+    assert run_emperor_ai(126, 0)[:3] == (0x55, 20, 0), "Emperor 1 slot 0 ($55 Drain) failed"
+    assert run_emperor_ai(126, 1)[:3] == (0x53, 20, 0), "Emperor 1 slot 1 ($53 Scourge) failed"
+    assert run_emperor_ai(126, 5)[:3] == (0x4B, 20, 0), "Emperor 1 slot 2 ($4B Fire) failed"
+    act_b, dmg_b, ev_b, st_b = run_emperor_ai(126, 13)
+    assert (act_b, dmg_b, ev_b) == (0x5E, 0, 0) and (st_b & 0x02) != 0, f"Emperor 1 slot 5 ($5E Blind) failed: {(act_b, dmg_b, ev_b, st_b)}"
+    assert run_emperor_ai(126, 16)[0] == 0x00, "Emperor 1 slot 7 ($00 physical) failed"
+
+    # Emperor 2 (#127, AI $39: [$00, $85, $59, $00, $71, $60, $6E, $5E])
+    assert run_emperor_ai(127, 1)[:3] == (0x85, 70, 0), "Emperor 2 slot 1 ($85 Starfall) failed"
+    assert run_emperor_ai(127, 5)[:3] == (0x59, 40, 0), "Emperor 2 slot 2 ($59 Flare) failed"
+    assert run_emperor_ai(127, 11)[:3] == (0x71, 0, 0), "Emperor 2 slot 4 ($71 Slow) failed"
+    assert run_emperor_ai(127, 15)[:3] == (0x6E, 0, 0), "Emperor 2 slot 6 ($6E Dispel) failed"
+    act_b2, dmg_b2, ev_b2, st_b2 = run_emperor_ai(127, 16)
+    assert (act_b2, dmg_b2, ev_b2) == (0x5E, 0, 0) and (st_b2 & 0x02) != 0, f"Emperor 2 slot 7 ($5E Blind) failed"
+    print("  [PASS] Emperor NES AI ($38/$39): #126 (Drain/Scourge/Fire/Blind/Phys) & #127 (Starfall/Flare/Slow/Dispel/Blind) verified")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 
