@@ -1,36 +1,49 @@
 # Final Fantasy II GBC — Verification Coverage Map
 
-> Maintained for independent spot-checking by Dorothy and milestone playtesting by Eric. Every count includes its denominator.
+> Maintained for independent spot-checking by Dorothy and milestone playtesting by Eric. Every count includes its denominator and distinguishes **data/hash extraction** from **live 1:1 gameplay parity**.
 
-## Summary by Subsystem
+## 1. Data, Table & Structural Extraction Verified (vs. NES ROM `PRG CRC32 42095c30`)
 
-| Subsystem | Verified / Total | Coverage | Verifier Suite(s) | Notes |
+| Subsystem | Verified / Total | Coverage | Verifier Suite(s) | Scope / Honest Limit |
 | :--- | :---: | :---: | :--- | :--- |
-| **NES Interior Map Headers & RLE Rooms** | 128/128 headers, 160/160 rooms | 100.0% | `verify_coverage.py`, `verify_p1.py` | All 128 Bank 0 headers + 160 Bank 4/5 RLE rooms byte-exact vs NES; live WRAM2 32×32 expansion verified on Altair (`$05`), Bank 5 (`$04`), Semitt Falls (`$2F`) |
-| **Overworld Entrances** | 22 / 22 | 100.0% | `verify_coverage.py`, `verify_play.py` | Byte-exact vs NES Bank 0 `$8000`/`$B400`; 14/14 foot-reachable + 8/8 canoe/ship/airship-gated |
-| **Starting Route + Optional Towns (Walk + Enter/Exit)** | 5 / 5 | 100.0% | `verify_play.py`, `verify_gates.py` | Altair `(91,116)`, Gatrea `(78,86)`, Paloom `(111,97)`, Poft `(147,60)`, optional Fynn `(199,122)` |
-| **Altair Building Doors & Route Inns** | 10 / 10 | 100.0% | `verify_play.py` | All 7/7 Altair buildings + Gatrea/Paloom/Poft Inns; exact return tile facing South + working `STATE_SHOP` |
-| **Shop Counters with Visible NPC Behind `$0F` Counter** | 12 / 12 | 100.0% | `verify_shops.py`, `verify_parity.py` | All 12 shop/inn/sanctuary/pub NPCs verified in OAM (`>=8` sprites w/ player) + WRAM2 `$0F` counter directly in front of NPC + screenshots |
-| **Per-Town Per-Shop NES Inventories, Prices & Zero Garbage Tiles** | 17 / 17 | 100.0% | `verify_shops.py`, `verify_parity.py` | Extracted from NES Bank 14 `$860D/$8000` + Bank 10 `$8200`; Buy, Insufficient Gil, half-price Sell, Rest-only Inns, Sanctuary + strict garbage-tile detector (`0` invalid tiles) |
-| **Overworld Tiles Passability & Reachable Region vs NES** | 65,536 / 65,536 (15,301 BFS) | 100.0% | `verify_shops.py`, `verify_parity.py`, `verify_overworld_exact.py` | `0/65,536` bit-0 mismatches vs NES Bank 0 `$8000`; 32/32 Bank 0 `$8380` BG palette bytes exact; 12/12 Ocean/River tile types 100% blocked on Foot; coastline green+blue & ocean 0-green verified; per-frame legal-terrain invariant enforced |
-| **Town Layouts Audited vs NES** | 8 / 8 (12/12 town+interior VRAM) | 100.0% | `verify_shops.py`, `verify_world_parity.py` | Altair, Gatrea, Paloom, Poft, Bafsk, Salamand, Mysidia, Occupied Fynn + 8 interiors (`0` mismatches; `buildings_contact_sheet.png`) |
-| **NES Bank 0 `$B500` NPC Placement & Animation** | 78/78 slots (2,808/2,808 B; 399 NES NPCs) | 100.0% | `verify_world_parity.py`, `verify_npc_exact.py` | Byte-exact vs NES Bank 0 `$B500–$BFF7`; Rebel HQ 12/12 NES Slot `$01` NPCs; Sanctuary Priest `(9,15)`; distinct per-NPC townsfolk dialogues; Minwu story-state visibility |
-| **Deterministic NES Structural Diff & Per-Tile Collision** | 128/128 maps (131,072/131,072 tiles) | 100.0% | `nes_reference.py`, `verify_nes_diff.py`, `verify_collision_exact.py` | Committed `tests/nes_ref_hashes.json` (128 maps, PRG CRC32 `42095c30`); side-by-side NES vs GBC `nes_vs_gbc_sheet.png`; 0 mismatches |
-| **Per-NPC Dialogue, Per-Map Music & Interior Save/Load** | 3/3 Altair NPCs, 4/4 music, 7/7 bldg types | 100.0% | `verify_dialogue_exact.py`, `verify_flow_exact.py` | Distinct Bank 6/10 per-NPC dialogues; Rebel HQ `BGM_CASTLE`, Town `BGM_TOWN`, Dungeon `BGM_DUNGEON`; SRAM v2 save/load inside Town, Rebel HQ, Shop, Inn, Sanctuary, Pub, Dungeon |
-| **4-Direction Walk Animation (Existing NES Sprites)** | 12 / 12 (4 dirs × 3 contexts) | 100.0% | `verify_world_parity.py` | Overworld, Altair Town (`$05`), Rebel HQ (`$5E`); existing NES Bank 2 sprites (`512/512 B` byte-exact); OAM/scanline budget proven (`walk_anim_frames_sheet.png`) |
-| **Monsters, Weapons, Armors (NES Bank 12)** | 128/128, 62/62, 41/41 | 100.0% | `verify_coverage.py`, `verify_p3.py`, `verify_p4.py` | Exact NES Bank 12 sizes & formulas verified |
-| **Spells (P3 Learn + P4 Battle DB)** | 48 / 48 | 100.0% | `verify_coverage.py`, `verify_p4.py` | All 48 spells learnable in P3 & modeled in `P4SpellDB` |
-| **Keywords & Key Items** | 16/16, 16/16 | 100.0% | `verify_coverage.py`, `verify_p2.py`, `verify_p7.py` | Full 16-bit keyword & key item tables + refusal/gate checks |
-| **Persistent Chests** | 64 / 64 | 100.0% | `verify_coverage.py`, `verify_p7.py` | All 64 chest bits verified (`first open=0`, `revisit=ALREADY_DONE`) |
-| **Text & Dialogue Completeness** | 190 / 190 | 100.0% | `verify_text.py`, `verify_play.py` | 10/10 multi-page town dialogues, 9/9 P2 DTE (Banks 6/10/13), 171/171 UI/story strings + rendered `_SCRN1` tile-compare |
-| **Vehicles, Guests, Battle Backdrops** | 5/5, 6/6, 6/6 | 100.0% | `verify_p5.py`, `verify_p7.py`, `verify_p8.py` | Canoe/Ship/Snowcraft/Chocobo/Airship; Minwu→Leon; 6 full-height NES backdrops |
-| **Music & SFX Parity** | 30/30 tracks, 14/14 SFX | 100.0% | `verify_p6.py`, `verify_gates.py` | 4,556/4,556 notes, 90/90 loops, max `11.02` cents pitch delta (C3..C7), WAV previews in `build/audio/` |
-| **New Game → Emperor Final & Ending Bot** | 15 / 15 segments | 100.0% | `verify_gates.py`, `verify_p7.py` | Full documented route from Title/Naming through Emperor Final & Ending + Fight/Flee & keyword branches |
-| **Live Beat-by-Beat Story Progression & Gating** | 16 / 16 beats | 100.0% | `verify_progression.py` | All 16 NES beats (`docs/PROGRESSION.md`) wired to live interior NPCs/bosses/transports; both sides of every gate tested + auto-Canoe + Paloom Ferry + 4-stage overworld BFS |
-| **Human-Flow Joypad-Only End-to-End & Contact Sheet** | 7 / 7 stages (8-shot sheet) | 100.0% | `verify_human_flow.py` | Cold start START-only naming (`Firion/Maria/Guy/Leon`), 4 Black Knights, Rebel HQ wake (Leon absent), START/B/A menu integrity, Hilda Wild Rose, continuous-hold Altair exit → North Bridge `(92,111)` |
-| **Save Migration (`v1.0.7` & `0b8e98b` SRAM)** | 2 / 2 | 100.0% | `verify_gates.py`, `verify_parity.py` | Loads genuine `tests/fixtures/v1.0.7_save.ram` & `tests/fixtures/0b8e98b_save.ram` intact |
-| **Fuzz Stability (Random Joypad)** | 400,000 / 400,000 frames | 100.0% | `verify_fuzz.py` | 100k × 4 states (`Title/Naming`, `Overworld`, `Town/Interior`, `Battle/Menu`), 0 crashes/softlocks |
-| **Emulator & Hardware Gates** | 3 / 4 | 75.0% | `verify_p8.py`, `verify_gates.py` | **PyBoy 2.4.1**: PASS; **mGBA 0.10.5**: PASS (0 warnings); **SameBoy v1.0.5 headless**: PASS (0 warnings/errors); **Real GBC hardware**: NOT YET TESTED |
+| **NES Interior Map Headers & RLE Rooms** | 128/128 headers, 160/160 rooms | 100.0% | `verify_coverage.py`, `verify_p1.py` | Byte-exact vs NES Bank 0/4/5; live WRAM2 expansion spot-checked on Altair (`$05`), Bank 5 (`$04`), Semitt Falls (`$2F`) |
+| **Deterministic NES Structural Diff & Per-Tile Collision** | 128/128 maps (131,072/131,072 tiles) | 100.0% | `nes_reference.py`, `verify_nes_diff.py`, `verify_collision_exact.py` | Structural hashes committed in `tests/nes_ref_hashes.json`; full 128-map visual CHR/attribute audit still partial |
+| **Overworld Tiles Passability & Bank 0 `$8380` Palettes** | 65,536/65,536 (15,301 Foot BFS) | 100.0% | `verify_overworld_exact.py`, `verify_parity.py` | `0/65,536` bit-0 mismatches; 32/32 palette bytes exact; 12/12 water types blocked on Foot; legal-terrain invariant enforced |
+| **Overworld Entrances** | 22 / 22 | 100.0% | `verify_coverage.py`, `verify_play.py` | Byte-exact vs NES Bank 0 `$8000`/`$B400`; 14/14 foot-reachable + 8/8 gated |
+| **NES Bank 0 `$B500` NPC Placement & Animation** | 78/78 slots (2,808 B; 399 NPCs) | 100.0% | `verify_world_parity.py`, `verify_npc_exact.py` | Byte-exact placement; Rebel HQ 12/12 Slot `$01`; Sanctuary Priest `(9,15)`; Minwu hides after `KEYITEM_CANOE` |
+| **Town Layouts Audited vs NES** | 8 / 8 (12/12 VRAM checks) | 100.0% | `verify_shops.py`, `verify_world_parity.py` | Altair, Gatrea, Paloom, Poft, Bafsk, Salamand, Mysidia, Occupied Fynn + 8 interiors |
+| **Monsters, Weapons, Armors (NES Bank 12 Tables)** | 128/128, 62/62, 41/41 | 100.0% | `verify_coverage.py` | **Extraction/size check only.** Live battle engine (`src/p4_battle.asm`) still uses a hardcoded 6-monster / 5-formation DB rather than `P4NesMonsters` |
+| **Spells (P3 Slot Write + P4 DB Entries)** | 48 / 48 | 100.0% | `verify_coverage.py` | **Slot/DB check only.** Field-casting `P3SpellTable` (`src/p3_core.asm`) only defines IDs `0..8` (now bounds-guarded against reading `P3DefaultNames`, PR #8); live combat formulas are simplified |
+| **Music & SFX Data** | 30/30 tracks (4,556/4,556 notes), 14/14 SFX | 100.0% | `verify_p6.py`, `verify_parity.py`, `verify_gates.py` | `transpile_music.py` cap raised to `max_events=4096` (PR #9, yielding 4,556 notes / 11,568 bytes). 3 GBC music channels (CH1–CH3); CH4 is SFX-only (no NES 2A03 DPCM channel or drum track) |
+| **Text & Dialogue Strings** | 190 / 190 | 100.0% | `verify_text.py`, `verify_play.py` | Rendered `_SCRN1` tile-compare on extracted subset; townsfolk still share a 7-line `HandleTalk` table (`npc_id 3..9`) |
+
+## 2. Live Gameplay & Verification Suites (With Honest Limits)
+
+| Subsystem | Current Live Parity | Verifier Suite(s) | Notes & Known Limits |
+| :--- | :---: | :--- | :--- |
+| **Starting Route, Town Doors & Inns** | 5/5 towns, 10/10 doors/inns | `verify_play.py`, `verify_gates.py` | Altair, Gatrea, Paloom, Poft, optional Fynn |
+| **Shops (Counters, Inventories & Prices)** | 12/12 counters, 17/17 shops | `verify_shops.py`, `verify_parity.py` | Buy, insufficient Gil, half-price sell, rest-only Inns, Sanctuary; `0` garbage padding tiles |
+| **4-Direction Walk Animation (NES Sprites)** | 12/12 (4 dirs × 3 contexts) | `verify_world_parity.py` | Overworld, Altair (`$05`), Rebel HQ (`$5E`); authentic NES Bank 2 sprites (`512/512 B`) |
+| **Human-Flow Joypad-Only End-to-End** | 7/7 stages (opening only) | `verify_human_flow.py` | Naming → Black Knights intro → Rebel HQ wake (Leon absent) → START/B/A menu safety → Hilda Wild Rose → Altair exit → North Bridge `(92,111)` |
+| **Story Progression & Gating (Beats 1–16)** | **Flag-gated only (no live bosses)** | `verify_progression.py` | `verify_progression.py` teleports into interiors via RAM writes (`place_in_interior_facing_up`) and asserts P7 flags/MaxHP. Story NPCs (`npc_id 32..40`) flip flags directly without launching battles or cutscenes |
+| **Keywords & Key Items (Ask / Show Item)** | **16-bit scan + 4-row scroll window** | `verify_p2.py`, `verify_coverage.py` | `OpenAskList`/`OpenItemList` (`src/dialogue.asm`) scan all 16 bits with `ds 16` buffer and 4-row sliding scroll window (PR #11; verified with `>4` entries in `verify_p2.py`). Undefined upper key-item bits stay `Unused`. `HandleAskKeyword`/`HandleShowKeyItem` still only handle Altair Rebel HQ (Hilda/Guard/NPC 3); other NPCs refuse |
+| **Battle Engine & Growth Math** | **Simplified slice (Gil sum + real slots fixed)** | `verify_p4.py` | `verify_p4.py` invokes `wP4CmdReq` RPCs with seeded RNG against the GBC port's own formulas — not differential vs. NES combat math. Victory Gil sums all defeated enemies (PR #8) and XP credits actual equipped weapon type & cast spell slot (PR #13). Still uses 5 formations / 6 monsters, unconditional `+1`/`+5` growth, flat `1/32` crit, and no spell-level/armor-interference scaling |
+| **Persistent Chests** | 64 / 64 bit flags | `verify_coverage.py`, `verify_p7.py` | Verified via `wP7CmdReq` flag toggling (first open vs. revisit); not live-walked inside dungeons |
+| **Per-Map Music & Interior Save/Load** | 5-map BGM list, 7/7 building types | `verify_flow_exact.py` | `InteriorInit` maps 5 specific interiors including `BGM_CASTLE`, `BGM_TOWN`, and `BGM_CAVE` (PR #12; not yet full 128-map NES header music parity); `src/ending.asm` now plays `BGM_ENDING` (PR #9). SRAM v2 persists `(wIntMapId, wIntX, wIntY)` in `$D3FA–$D3FD` |
+| **Save Migration (`v1.0.7` & `0b8e98b` SRAM)** | 2 / 2 fixtures | `verify_gates.py`, `verify_parity.py` | Legacy single-slot `src/save.asm` (v1, Bank 0) also remains alongside 3-slot SRAM v2 |
+| **Fuzz Stability (Random Joypad)** | 400,000 / 400,000 frames | `verify_fuzz.py` | 100k × 4 states; 0 crashes/softlocks/illegal-terrain violations |
+| **Emulator & Hardware Gates** | 3 / 4 | `verify_p8.py`, `verify_gates.py` | **PyBoy 2.4.1** (macOS) / **PyBoy 2.9.1** (Linux; note `walk_overworld_to` checks in `test-play`/`test-shops`/`test-gates` sensitive to PyBoy timing); **mGBA 0.10.5**: PASS; **SameBoy v1.0.5 headless**: PASS; **Real GBC hardware (`O-03`)**: NOT YET TESTED; **Headless `fceux` NES WAV (`O-02`)**: BLOCKED |
+
+## 3. Known 1:1 Parity Backlog (Prioritized)
+
+- **P0 — Real story boss battles & cutscenes:** Wire `HandleLiveProgressionNPC` and `src/p7_story.asm` to real `p4_battle.asm` encounters backed by `P4NesMonsters` (128 monsters) instead of instant flag flips.
+- **P0 — Per-map Ask/Item dialogue handlers & upper key-item names:** Replace Altair-only `HandleTalk`/`HandleAskKeyword`/`HandleShowKeyItem` switches with per-map NES Bank 6/10 dialogue tables and define upper `wKeyItemsHi` bits once WRAM0/WRAM3 stores unify.
+- **P1 — Authentic NES FF2 battle & growth formulas:** Replace unconditional `+1`/`+5` growth in `src/p4_battle.asm` with true use-based probabilistic formulas; wire spell level (`P3_SPLV_BASE`), magic accuracy, armor weight/magic interference, enemy AI scripts, preemptive/ambush/back-attack, and agility-sorted turn order.
+- **P1 — Complete `P3SpellTable` & inventory decision:** Expand `P3SpellTable` (`src/p3_core.asm`) from 9 bounds-guarded entries (`0..8`) to all 48 spells; decide whether `32×99` stacking stays as QoL or reverts to NES's 32 non-stackable slots.
+- **P2 — Full 128-map music headers & multi-part ending:** Replace the 5-map hardcoded BGM list in `src/interior.asm` with per-map NES header music parity for all 128 maps, expand `src/ending.asm` to multi-part ending/credits (Tracks 27–29), and keep the GBC CH4 SFX-only / no-DPCM limitation documented.
+- **P2 — Unify story flag stores & vehicle parity:** Consolidate duplicate WRAM0 (`wLearnedKeywords`, `wKeyItemsLo`, `wStoryFlags`) and WRAM3 (`P7_*`) flags; add Snowcraft snow-terrain rules, Chocobo forest/fee mechanics, and authentic Poft Cid Airship fares.
 
 ## Spot-Check Log
-- Pending Dorothy's independent spot-check of Phase 1 (`98c0f0c`), Phase 2 (`2b6a9cc`), and this coverage/SameBoy/NES-differential expansion.
+- Read-only code-level 1:1 parity audit completed at `f3b41b7` (distinguishing extraction/hash checks from live gameplay parity).
+- Merged parity fixes #8 (Gil sum + spell bounds), #12 (5-map BGM step), #9 (`max_events=4096` / 4,556 notes + `BGM_ENDING`), #11 (16-bit Ask/Item scan + 4-row scroll window), and #13 (actual weapon type & spell slot XP).
+- Pending Eric's real GBC flash-cart test and ear check (`O-03`), plus local macOS `make test-all` confirmation on final `main`.
