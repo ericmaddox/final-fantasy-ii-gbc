@@ -666,6 +666,17 @@ def main():
             weak_n, res_n, imm_n, acc_pct, eva_blk, mdef_blk, ai_id, mp_idx, 0
         ])
     open(os.path.join(OUT_DIR, "p4_nes_monsters_decoded.bin"), "wb").write(dec_mon)
+
+    # --- P4: NES Bank 5 Monster Drop & Gil Reward Tables ---
+    # Verified directly from Bank 5 6502 reward routine at $A9D3 (called by $A4BA,
+    # summing into $7CC0-$7CC1 and paid out via fixed Bank 15 AddGil at $EFCF):
+    #   drop_groups = b5[0x3780 : 0x3800] (128 x uint8, CPU $B780: mon_id -> grp 0..59)
+    #   drop_lists  = b5[0x3800 : 0x39E0] (60 x 8 B,    CPU $B800: <$F0 item, >=$F0 gil idx)
+    #   gil_table   = b5[0x39E0 : 0x3A00] (16 x uint16, CPU $B9E0: 3..10000 Gil LE)
+    #   (Bank 5 thresholds at $AA4F = [100, 80, 60, 40, 30, 20, 10, 5] for RNG 0..99)
+    open(os.path.join(OUT_DIR, "p4_nes_drop_groups.bin"), "wb").write(b5[0x3780 : 0x3800])
+    open(os.path.join(OUT_DIR, "p4_nes_drop_lists.bin"), "wb").write(b5[0x3800 : 0x39E0])
+    open(os.path.join(OUT_DIR, "p4_nes_gil_table.bin"), "wb").write(b5[0x39E0 : 0x3A00])
     # Extract 80 monster tiles (5 distinct complete 4x4=16-tile enemies from Banks 7 & 8:
     # $80=Leg Eater, $90=Hornet, $A0=Warrior/Dreadnought, $B0=Black Knight ($21000), $C0=Emperor ($20200))
     p4_chr = bytearray()

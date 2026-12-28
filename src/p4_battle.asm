@@ -1135,7 +1135,7 @@ P4FinalizeVictoryImpl::
 
     ld a, [wP4EnemyCount]
     or a
-    jr z, .gilDone
+    jp z, .gilDone
     cp 9
     jr c, .gilCntOk
     ld a, 8
@@ -1153,15 +1153,34 @@ P4FinalizeVictoryImpl::
     jr nc, .gilNext
     jr .gilFromLegacy
 .gilFromNesBoss:
-    ; Provisional Gil reward for NES boss encounters (MaxHP >> 1, 16-bit) until Bank 12 Gil table is extracted
-    inc hl
-    inc hl
-    inc hl     ; EN_MAXHP_LO
+    ; Real NES Bank 5 Gil lookup ($A9D3: drop_groups[$B780] -> drop_lists[$B800] -> gil_table[$B9E0])
+    ; Uses slot 0 (primary drop slot) deterministically; item entries (< $F0) grant 0 Gil.
+    ld a, [hl] ; EN_ID (NES monster id 0..127)
+    cp 128
+    jr nc, .gilNext
+    ld e, a
+    ld d, 0
+    ld hl, P4NesDropGroups
+    add hl, de
+    ld l, [hl] ; drop_group_id (0..59)
+    ld h, 0
+    add hl, hl ; * 2
+    add hl, hl ; * 4
+    add hl, hl ; * 8
+    ld de, P4NesDropLists
+    add hl, de
+    ld a, [hl] ; slot 0 entry
+    cp $F0
+    jr c, .gilNext ; item drop or empty ($00) -> 0 Gil
+    and $0F
+    add a      ; * 2 (uint16 LE index)
+    ld e, a
+    ld d, 0
+    ld hl, P4NesGilTable
+    add hl, de
     ld a, [hl+]
     ld c, a
-    ld b, [hl] ; BC = MaxHP
-    srl b
-    rr c       ; BC = MaxHP / 2
+    ld b, [hl] ; BC = exact NES Gil payout
     ld a, [wP4TotalGil]
     add c
     ld [wP4TotalGil], a
@@ -1529,6 +1548,10 @@ P4SpellDB:
 P4NesMonsters:: INCBIN "p4_nes_monsters.bin"
 ; Decoded NES Bank 12 Monster Table (128 x 16 B = 2,048 B, matching P4MonsterDB layout)
 P4NesMonstersDecoded:: INCBIN "p4_nes_monsters_decoded.bin"
+; Verified NES Bank 5 Monster Drop & Gil Reward Tables ($B780 / $B800 / $B9E0)
+P4NesDropGroups:: INCBIN "p4_nes_drop_groups.bin"
+P4NesDropLists:: INCBIN "p4_nes_drop_lists.bin"
+P4NesGilTable:: INCBIN "p4_nes_gil_table.bin"
 
 ; ---------------------------------------------------------------------------
 ; 9. P4InitNesBossImpl (arg0 = nes_mon_id 0..127 -> loads real ROM boss into slot 0)
