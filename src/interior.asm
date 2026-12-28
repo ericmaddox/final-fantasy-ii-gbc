@@ -162,6 +162,14 @@ InteriorInit::
 
     ; Play Town BGM (tflags bit 0 == 0) or Dungeon BGM (tflags bit 0 == 1)
     ld a, [wIntTFlags]
+    ; Play authentic per-map NES music (Rebel HQ $5E = Castle/Rebel Army, Towns/Shops = Town, Dungeons = Dungeon)
+    ld a, [wIntMapId]
+    cp $5E
+    jr nz, .notRebelMusic
+    ld a, BGM_CASTLE
+    jr .playM
+.notRebelMusic:
+    ld a, [wIntTFlags]
     bit 0, a
     ld a, BGM_TOWN
     jr z, .playM
@@ -2146,7 +2154,17 @@ DrawInteriorNPCs:
     jp nc, .skip3
 .npcVisOk:
 
-    inc hl ; skip npc_id
+    ld a, [hl+] ; npc_id
+    ; Story-state NPC visibility: Minwu (npc_id == 2) leaves Rebel HQ after joining (KEYITEM_CANOE set)
+    cp 2
+    jr nz, .visNpcOk
+    ld a, [wKeyItemsLo]
+    and KEYITEM_CANOE
+    jr z, .visNpcOk
+    inc hl
+    inc hl
+    jp .lp
+.visNpcOk:
     ld a, [hl+] ; tile_base
     ld b, a
     ld a, [hl+] ; obj_pal

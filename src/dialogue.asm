@@ -614,9 +614,32 @@ HandleTalk:
     jr z, .talkGuard
     cp 2
     jr z, .talkMinwu
-    ; NPC 3 = Altair Townsperson (multi-page Bank 10 Dreadnought speech!)
-    ld hl, NesDlg_B10_DreadLong
+    ; Distinct per-NPC NES Bank 6/10 dialogues (npc_id 3..9)
+    sub 3
+    cp 7
+    jr c, .tblOk
+    xor a
+.tblOk:
+    add a
+    ld hl, .townTalkPtrs
+    add l
+    ld l, a
+    jr nc, .tblNc
+    inc h
+.tblNc:
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
     jp StartNESTextDialogue
+
+.townTalkPtrs:
+    dw NesDlg_B10_DreadLong  ; 3: Altair Dreadnought speech
+    dw NesDlg_B10_Mythril    ; 4: Mythril hint
+    dw NesDlg_B10_Emperor    ; 5: Overthrow the Emperor
+    dw NesDlg_B6_Guard       ; 6: Rebel guard
+    dw NesDlg_B6_Minwu       ; 7: Minwu lore
+    dw NesDlg_B6_Locked      ; 8: Locked door / caution
+    dw NesDlg_B6_HildaWR     ; 9: Wild Rose rumor
 
 .talkHilda:
     ; Hilda teaches 'Wild Rose' (Bank 6 #1) and sets KWF_WILD_ROSE!

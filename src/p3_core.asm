@@ -1453,6 +1453,19 @@ P3SaveSlotImpl::
     inc hl
     ld a, c ; chk_hi
     call WriteWRAM3HL
+    ; Persist interior location in reserved header bytes $D3FA-$D3FD (backward-compatible w/ v1.0.7!)
+    inc hl
+    ld a, $A5 ; interior location marker
+    call WriteWRAM3HL
+    inc hl
+    ld a, [wIntMapId]
+    call WriteWRAM3HL
+    inc hl
+    ld a, [wIntX]
+    call WriteWRAM3HL
+    inc hl
+    ld a, [wIntY]
+    call WriteWRAM3HL
 
     ; Enable MBC3 SRAM & select SRAM Bank (slot + 1)
     ld a, $0A
@@ -1479,6 +1492,21 @@ P3SaveSlotImpl::
     xor a
     ld [$4000], a
     ld [$0000], a
+    ; Restore interior location if marker $A5 is present at WRAM3 $D3FA
+    ld hl, P3_HDR_BASE + 10
+    call ReadWRAM3HL
+    cp $A5
+    jr nz, .noIntLoc
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntMapId], a
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntX], a
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntY], a
+.noIntLoc:
     xor a ; SRAMV2_OK
     ret
 
@@ -1542,6 +1570,21 @@ P3CheckSlotStatusImpl::
     xor a
     ld [$4000], a
     ld [$0000], a
+    ; Restore interior location if marker $A5 is present at WRAM3 $D3FA
+    ld hl, P3_HDR_BASE + 10
+    call ReadWRAM3HL
+    cp $A5
+    jr nz, .noIntLoc
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntMapId], a
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntX], a
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntY], a
+.noIntLoc:
     xor a ; SRAMV2_OK
     ret
 
@@ -1589,6 +1632,21 @@ P3LoadSlotImpl::
     xor a
     ld [$4000], a
     ld [$0000], a
+    ; Restore interior location if marker $A5 is present at WRAM3 $D3FA
+    ld hl, P3_HDR_BASE + 10
+    call ReadWRAM3HL
+    cp $A5
+    jr nz, .noIntLoc
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntMapId], a
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntX], a
+    inc hl
+    call ReadWRAM3HL
+    ld [wIntY], a
+.noIntLoc:
     xor a ; SRAMV2_OK
     ret
 

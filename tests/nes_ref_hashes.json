@@ -1,0 +1,5806 @@
+{
+  "source_rom": "Final Fantasy II (English v2.2b)[Restored v1.0d].nes",
+  "source_prg_crc32": "42095c30",
+  "map_count": 128,
+  "maps": {
+    "0x00": {
+      "room_byte": 0,
+      "spawn": [
+        9,
+        20
+      ],
+      "tflags": 67,
+      "npc_slot": 0,
+      "pal_id": 44,
+      "pal_nes": [
+        12,
+        28,
+        48
+      ],
+      "music_id": 17,
+      "header_hex": "00102c110e7000010000000000000018",
+      "grid_sha256": "4c71083b5369b8e690d0c7958e5424d01142bacd99ba30099a31103a92289db1",
+      "coll_sha256": "57553b07f65d0a0e0d245fc7f966ec0e374bd17bdd8115c0ee43510f5ca1e513",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 4,
+      "npcs": [
+        {
+          "nes_id": 223,
+          "x": 9,
+          "y": 14,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 224,
+          "x": 7,
+          "y": 14,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 225,
+          "x": 11,
+          "y": 14,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 255,
+          "x": 9,
+          "y": 6,
+          "stationary": true,
+          "facing": 3
+        }
+      ]
+    },
+    "0x01": {
+      "room_byte": 1,
+      "spawn": [
+        3,
+        4
+      ],
+      "tflags": 67,
+      "npc_slot": 1,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "011041110e7000000402100305000011",
+      "grid_sha256": "c90be24d07d480eed63a61d3282690d54c14b2adda18eae90f631bf52739c282",
+      "coll_sha256": "ba497128b6769e072f8d509c7b13d04e5d865085dea71d1506b5f7e0ee76a0b9",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 12,
+      "npcs": [
+        {
+          "nes_id": 226,
+          "x": 8,
+          "y": 6,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 227,
+          "x": 8,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 22,
+          "x": 2,
+          "y": 23,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 100,
+          "x": 12,
+          "y": 12,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 101,
+          "x": 9,
+          "y": 17,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 102,
+          "x": 15,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 103,
+          "x": 17,
+          "y": 15,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 104,
+          "x": 15,
+          "y": 15,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 105,
+          "x": 8,
+          "y": 13,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 106,
+          "x": 18,
+          "y": 18,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 107,
+          "x": 11,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 108,
+          "x": 9,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        }
+      ]
+    },
+    "0x02": {
+      "room_byte": 2,
+      "spawn": [
+        7,
+        12
+      ],
+      "tflags": 67,
+      "npc_slot": 2,
+      "pal_id": 35,
+      "pal_nes": [
+        7,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "021023100e7000000000000000000011",
+      "grid_sha256": "ccc25263e3b0a902ad357d8c19a061ce4d0c7e54df001efe6d9b9370b1ac57f3",
+      "coll_sha256": "4fff95b9d07cf1b798173872727f34c9a220c579eba4fcdf6209d9f789968da4",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 5,
+      "npcs": [
+        {
+          "nes_id": 32,
+          "x": 6,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 9,
+          "x": 7,
+          "y": 6,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 233,
+          "x": 5,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 96,
+          "x": 6,
+          "y": 12,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 96,
+          "x": 8,
+          "y": 12,
+          "stationary": true,
+          "facing": 0
+        }
+      ]
+    },
+    "0x03": {
+      "room_byte": 3,
+      "spawn": [
+        3,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 3,
+      "pal_id": 32,
+      "pal_nes": [
+        5,
+        39,
+        55
+      ],
+      "music_id": 21,
+      "header_hex": "031020150e7000000000000000000011",
+      "grid_sha256": "e1de29f795c56ee1461926b403d74cfca87477111794a9cb30d85d6995db663d",
+      "coll_sha256": "5d05f56f63a2f469bd441dd55de6cd3ecbb9ca532ab627cebdba86db889bafa7",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 3,
+          "x": 3,
+          "y": 9,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 235,
+          "x": 3,
+          "y": 11,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 236,
+          "x": 3,
+          "y": 11,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 226,
+          "x": 3,
+          "y": 6,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 227,
+          "x": 3,
+          "y": 6,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 21,
+          "x": 3,
+          "y": 6,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x04": {
+      "room_byte": 169,
+      "spawn": [
+        9,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 4,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 17,
+      "header_hex": "041024110e7000000000000000000011",
+      "grid_sha256": "eae4ab9c34208a7588429faacb05619f279f5610125fccfb7d86158dd4b5fc4d",
+      "coll_sha256": "16ddd08ee93912bc7df930ac6fcaa5fc2a78a3cac3837df58cf7f5ed19e229df",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 7,
+      "npcs": [
+        {
+          "nes_id": 1,
+          "x": 7,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 8,
+          "x": 5,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 13,
+          "x": 11,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 97,
+          "x": 8,
+          "y": 28,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 97,
+          "x": 10,
+          "y": 28,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 99,
+          "x": 14,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 98,
+          "x": 4,
+          "y": 25,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x05": {
+      "room_byte": 4,
+      "spawn": [
+        13,
+        13
+      ],
+      "tflags": 0,
+      "npc_slot": 5,
+      "pal_id": 68,
+      "pal_nes": [
+        25,
+        23,
+        39
+      ],
+      "music_id": 81,
+      "header_hex": "051044510e0f002c272b5e110f100010",
+      "grid_sha256": "ba30d9822292394fd8b245517c0618fe95f4a963a14b6ecba45e4e0ec97d222a",
+      "coll_sha256": "7ce9d2c4a882a0e3ab52d1daf085bffcc1b7ea623ccbc7175b00aeb4ff428b09",
+      "warp_count": 0,
+      "counter_count": 1,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 11,
+          "x": 13,
+          "y": 9,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 16,
+          "x": 13,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 109,
+          "x": 8,
+          "y": 19,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 110,
+          "x": 16,
+          "y": 20,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 111,
+          "x": 22,
+          "y": 9,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 173,
+          "x": 4,
+          "y": 18,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x06": {
+      "room_byte": 5,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 0,
+      "npc_slot": 6,
+      "pal_id": 68,
+      "pal_nes": [
+        25,
+        23,
+        39
+      ],
+      "music_id": 81,
+      "header_hex": "064344510e72002c1312272b00000010",
+      "grid_sha256": "0920674ed381e6be14b67ab628f7bdff1d2fb31f11b7c857d6f038eb197bf0fe",
+      "coll_sha256": "cc71de30861d04079dd16f7f2567da47671a4a85fefdfc2ecb12df4672132e7f",
+      "warp_count": 172,
+      "counter_count": 1,
+      "npc_count": 4,
+      "npcs": [
+        {
+          "nes_id": 115,
+          "x": 19,
+          "y": 23,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 113,
+          "x": 20,
+          "y": 7,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 114,
+          "x": 4,
+          "y": 6,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 112,
+          "x": 9,
+          "y": 13,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x07": {
+      "room_byte": 6,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 0,
+      "npc_slot": 7,
+      "pal_id": 72,
+      "pal_nes": [
+        26,
+        23,
+        39
+      ],
+      "music_id": 81,
+      "header_hex": "071048517374001514162b2700000010",
+      "grid_sha256": "7f6904fce60191ed1757e3a2b8ffc1f98acaf7c06b9bec8b8ed9f2d4c225ae1d",
+      "coll_sha256": "2212f5c7f15e3b005367608b4d5f5c9023d4f00aee06df947aa38fe3b5e867b0",
+      "warp_count": 168,
+      "counter_count": 4,
+      "npc_count": 8,
+      "npcs": [
+        {
+          "nes_id": 220,
+          "x": 7,
+          "y": 21,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 20,
+          "x": 5,
+          "y": 22,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 116,
+          "x": 23,
+          "y": 26,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 117,
+          "x": 21,
+          "y": 4,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 118,
+          "x": 16,
+          "y": 13,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 119,
+          "x": 17,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 120,
+          "x": 8,
+          "y": 11,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 121,
+          "x": 26,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x08": {
+      "room_byte": 7,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 0,
+      "npc_slot": 8,
+      "pal_id": 68,
+      "pal_nes": [
+        25,
+        23,
+        39
+      ],
+      "music_id": 81,
+      "header_hex": "081044517576001615142b2718000010",
+      "grid_sha256": "b853d5b69a99f57a6f78c3fb126ec8e66c956e9776aa77152292e0aacfdb579a",
+      "coll_sha256": "a5fde6cffb5c528cdd28993d59bd1bd33f639e0efb131638e2f90be59d754cbc",
+      "warp_count": 176,
+      "counter_count": 4,
+      "npc_count": 5,
+      "npcs": [
+        {
+          "nes_id": 124,
+          "x": 24,
+          "y": 25,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 125,
+          "x": 14,
+          "y": 17,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 126,
+          "x": 18,
+          "y": 9,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 15,
+          "y": 4,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 220,
+          "x": 20,
+          "y": 26,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x09": {
+      "room_byte": 8,
+      "spawn": [
+        3,
+        28
+      ],
+      "tflags": 0,
+      "npc_slot": 9,
+      "pal_id": 66,
+      "pal_nes": [
+        24,
+        40,
+        55
+      ],
+      "music_id": 81,
+      "header_hex": "091042510e0b01271d2c1c2b1e2d0010",
+      "grid_sha256": "6879303e8024d34b9c494481b2196590fa8bc06e1c9032774b77730584f77fc0",
+      "coll_sha256": "d31df9c215020a699703ba84656d16bd3207066501b0005a1880a7744db160de",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 12,
+      "npcs": [
+        {
+          "nes_id": 26,
+          "x": 18,
+          "y": 16,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 35,
+          "x": 18,
+          "y": 16,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 53,
+          "x": 11,
+          "y": 25,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 81,
+          "x": 11,
+          "y": 29,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 136,
+          "x": 8,
+          "y": 4,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 137,
+          "x": 17,
+          "y": 11,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 138,
+          "x": 15,
+          "y": 14,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 139,
+          "x": 23,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 140,
+          "x": 19,
+          "y": 7,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 141,
+          "x": 14,
+          "y": 17,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 142,
+          "x": 18,
+          "y": 12,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 143,
+          "x": 18,
+          "y": 5,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x0A": {
+      "room_byte": 9,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 0,
+      "npc_slot": 10,
+      "pal_id": 90,
+      "pal_nes": [
+        48,
+        16,
+        49
+      ],
+      "music_id": 81,
+      "header_hex": "0a105a51047700172b1a192c1b270010",
+      "grid_sha256": "508b2b5c5f67e9a5eeb2e4eaff2b615da44006a95e632f4d0e62147659de3ecb",
+      "coll_sha256": "3851334945d6bf66930b84bf968ebb1fa02a884b92ca6f850a5ab08a503db871",
+      "warp_count": 184,
+      "counter_count": 0,
+      "npc_count": 7,
+      "npcs": [
+        {
+          "nes_id": 83,
+          "x": 25,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 130,
+          "x": 18,
+          "y": 8,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 131,
+          "x": 17,
+          "y": 14,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 132,
+          "x": 18,
+          "y": 10,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 133,
+          "x": 7,
+          "y": 26,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 134,
+          "x": 17,
+          "y": 10,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 135,
+          "x": 8,
+          "y": 6,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x0B": {
+      "room_byte": 10,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 0,
+      "npc_slot": 11,
+      "pal_id": 87,
+      "pal_nes": [
+        41,
+        39,
+        55
+      ],
+      "music_id": 81,
+      "header_hex": "0b1057510e7800262b2524272c2a8610",
+      "grid_sha256": "2ec499b89afbabc73ebe466404eb456382e9480390c615cfdd99c099edbfdc1a",
+      "coll_sha256": "1cdd80ebea92e395a2415900c30c0533705ce5d8b62a76499bb18eeee5dc592f",
+      "warp_count": 184,
+      "counter_count": 0,
+      "npc_count": 8,
+      "npcs": [
+        {
+          "nes_id": 184,
+          "x": 15,
+          "y": 5,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 185,
+          "x": 15,
+          "y": 13,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 186,
+          "x": 22,
+          "y": 10,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 187,
+          "x": 22,
+          "y": 15,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 188,
+          "x": 27,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 189,
+          "x": 28,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 190,
+          "x": 6,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 191,
+          "x": 7,
+          "y": 26,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x0C": {
+      "room_byte": 11,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 0,
+      "npc_slot": 12,
+      "pal_id": 68,
+      "pal_nes": [
+        25,
+        23,
+        39
+      ],
+      "music_id": 81,
+      "header_hex": "0c1044510c0c00000000000000000010",
+      "grid_sha256": "8512f22d7dea25f05954baa4130a044b94d02ba50f73547882945499bea74f34",
+      "coll_sha256": "041d1d4c923fb3a7b6f0711d2692f67643170cb651e25105693eea3deb81ea3e",
+      "warp_count": 240,
+      "counter_count": 0,
+      "npc_count": 1,
+      "npcs": [
+        {
+          "nes_id": 77,
+          "x": 20,
+          "y": 13,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x0D": {
+      "room_byte": 12,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 35,
+      "npc_slot": 13,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "0d1024470e7000000000000000000011",
+      "grid_sha256": "9fe43ec1058ab9334f64ad6953b9a5daaccae40dee5b8b900e1d4a0d002afbb8",
+      "coll_sha256": "0bb43f40ec6bf50a985676bbe0935a7d010d057f6b8e53046733650f62080488",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 10,
+      "npcs": [
+        {
+          "nes_id": 4,
+          "x": 9,
+          "y": 19,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 14,
+          "x": 13,
+          "y": 19,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 144,
+          "x": 7,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 144,
+          "x": 10,
+          "y": 24,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 144,
+          "x": 15,
+          "y": 25,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 144,
+          "x": 18,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 145,
+          "x": 8,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 145,
+          "x": 11,
+          "y": 24,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 145,
+          "x": 12,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 145,
+          "x": 12,
+          "y": 24,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x0E": {
+      "room_byte": 13,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 101,
+      "npc_slot": 14,
+      "pal_id": 37,
+      "pal_nes": [
+        8,
+        24,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "0e10253473740000000000000000000f",
+      "grid_sha256": "d15f9f9a705695c6d3f538bf538999abd7948f554c23c7b0cd0ed770be2344cf",
+      "coll_sha256": "988010792d5c0ccdf8168ec5089dcac0b17f6ef84e7e75910101e431b06f4b99",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 9,
+      "npcs": [
+        {
+          "nes_id": 21,
+          "x": 8,
+          "y": 7,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 7,
+          "y": 7,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 9,
+          "y": 7,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 6,
+          "y": 8,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 10,
+          "y": 8,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 5,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 11,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 6,
+          "y": 10,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 82,
+          "x": 10,
+          "y": 10,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x0F": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 35,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "231041100e0600000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 11,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 192,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 7,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 195,
+          "x": 7,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 193,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 28,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 196,
+          "x": 28,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 194,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 52,
+          "x": 2,
+          "y": 8,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x10": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 35,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "23103f110e7e00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 11,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 192,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 7,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 195,
+          "x": 7,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 193,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 28,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 196,
+          "x": 28,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 194,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 52,
+          "x": 2,
+          "y": 8,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x11": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 35,
+      "pal_id": 38,
+      "pal_nes": [
+        8,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "231026110e0f00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 11,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 192,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 7,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 195,
+          "x": 7,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 193,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 28,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 196,
+          "x": 28,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 194,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 52,
+          "x": 2,
+          "y": 8,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x12": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 36,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "241041100e0600000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 10,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 197,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 198,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 22,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 217,
+          "x": 22,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 216,
+          "x": 25,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 28,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 218,
+          "x": 28,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x13": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 36,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "24103f110e7e00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 10,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 197,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 198,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 22,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 217,
+          "x": 22,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 216,
+          "x": 25,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 28,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 218,
+          "x": 28,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x14": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 37,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "251041100e0600000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 8,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 199,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 7,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 202,
+          "x": 7,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 200,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 201,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x15": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 37,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "25103f110e7e00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 8,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 199,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 7,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 202,
+          "x": 7,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 200,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 201,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x16": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 37,
+      "pal_id": 38,
+      "pal_nes": [
+        8,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "251026110e0f00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 8,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 199,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 103,
+          "x": 7,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 202,
+          "x": 7,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 200,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 201,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x17": {
+      "room_byte": 155,
+      "spawn": [
+        3,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 18,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "12103f110e0b00000000000000000010",
+      "grid_sha256": "9b0b668ef998d20001c16496359d327011147f9cf1854e55b4c75c0fb8b0b505",
+      "coll_sha256": "f1ecce4d3ad1157f1c1affe14aa8662d91d769f991da085fd7265a10dbad3af9",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 3,
+      "npcs": [
+        {
+          "nes_id": 19,
+          "x": 5,
+          "y": 21,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 34,
+          "x": 11,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 55,
+          "x": 5,
+          "y": 27,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x18": {
+      "room_byte": 156,
+      "spawn": [
+        9,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 19,
+      "pal_id": 35,
+      "pal_nes": [
+        7,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "13102311757600000000000000000010",
+      "grid_sha256": "2de1a93d2a2348b992fd241c0740c6b5b6a18e8243b280ba4c9fa37c4fd96298",
+      "coll_sha256": "ad1e576fb8d684944e1ca1a164e058eab96654adcc678665d6e3129d41f85dfc",
+      "warp_count": 0,
+      "counter_count": 8,
+      "npc_count": 10,
+      "npcs": [
+        {
+          "nes_id": 7,
+          "x": 14,
+          "y": 24,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 221,
+          "x": 15,
+          "y": 23,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 3,
+          "y": 25,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 4,
+          "y": 26,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 5,
+          "y": 25,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 8,
+          "y": 22,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 15,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 2,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 4,
+          "y": 19,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 127,
+          "x": 15,
+          "y": 28,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x19": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 38,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "261041100e0600000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 203,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 204,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 205,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x1A": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 38,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "26103f110e7e00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 203,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 204,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 205,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x1B": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 38,
+      "pal_id": 38,
+      "pal_nes": [
+        8,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "261026110e0f00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 203,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 204,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 205,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x1C": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 39,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "271041100e0600000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 206,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 207,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 208,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x1D": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 39,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "27103f110e7e00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 206,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 207,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 208,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x1E": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 39,
+      "pal_id": 38,
+      "pal_nes": [
+        8,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "271026110e0f00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 206,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 207,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 208,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x1F": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 40,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "281041100e0600000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 153,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 209,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 153,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 210,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 153,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 211,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x20": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 40,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "28103f110e7e00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 153,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 209,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 153,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 210,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 153,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 211,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x21": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 40,
+      "pal_id": 38,
+      "pal_nes": [
+        8,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "281026110e0f00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 153,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 209,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 153,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 210,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 153,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 211,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x22": {
+      "room_byte": 157,
+      "spawn": [
+        13,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 20,
+      "pal_id": 35,
+      "pal_nes": [
+        7,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "141023110e0b00230000000000000010",
+      "grid_sha256": "e54bde6756a5cebb4e8148ecba4b81583b82089779e8d2c5aa22ba61cb0df4c3",
+      "coll_sha256": "50f84c75391d0f4acd7a779d7f4ab854a3811b99a7adc1c03df70a31b24b1e6a",
+      "warp_count": 0,
+      "counter_count": 8,
+      "npc_count": 9,
+      "npcs": [
+        {
+          "nes_id": 48,
+          "x": 15,
+          "y": 18,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 3,
+          "y": 21,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 4,
+          "y": 22,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 4,
+          "y": 26,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 5,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 7,
+          "y": 25,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 9,
+          "y": 24,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 12,
+          "y": 26,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 15,
+          "y": 22,
+          "stationary": true,
+          "facing": 0
+        }
+      ]
+    },
+    "0x23": {
+      "room_byte": 158,
+      "spawn": [
+        3,
+        4
+      ],
+      "tflags": 67,
+      "npc_slot": 78,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 17,
+      "header_hex": "4e1024110e7000115e26000000000010",
+      "grid_sha256": "d70c259a00d73a26d94eafaf4972dae3522cd0c94f7683ce851183611ef8f0ba",
+      "coll_sha256": "d6b3b7fecadbe2299bcc90ec360bc2736305d6954c31761182b24904be820f5e",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x24": {
+      "room_byte": 14,
+      "spawn": [
+        5,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 41,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 16,
+      "header_hex": "291041100e0600000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 212,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 213,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 214,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x25": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        10
+      ],
+      "tflags": 67,
+      "npc_slot": 41,
+      "pal_id": 63,
+      "pal_nes": [
+        23,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "29103f110e7e00000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 6,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 212,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 213,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 5,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 214,
+          "x": 5,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x26": {
+      "room_byte": 15,
+      "spawn": [
+        11,
+        14
+      ],
+      "tflags": 67,
+      "npc_slot": 15,
+      "pal_id": 38,
+      "pal_nes": [
+        8,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "0f1026110e0f00000000000000000010",
+      "grid_sha256": "eab3adcbbf8eeb59c8bcb20019452d6572833e6a8087fe2e97bc3cd5ca95fd61",
+      "coll_sha256": "9220957396d48d133e7665cab213d674f0c5c5f5239a496da99a0618aec08685",
+      "warp_count": 0,
+      "counter_count": 10,
+      "npc_count": 10,
+      "npcs": [
+        {
+          "nes_id": 191,
+          "x": 11,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 214,
+          "x": 11,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 7,
+          "y": 7,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 201,
+          "x": 7,
+          "y": 8,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 14,
+          "y": 7,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 205,
+          "x": 14,
+          "y": 8,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 3,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 194,
+          "x": 3,
+          "y": 10,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 191,
+          "x": 18,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 208,
+          "x": 18,
+          "y": 10,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x27": {
+      "room_byte": 14,
+      "spawn": [
+        25,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 36,
+      "pal_id": 35,
+      "pal_nes": [
+        7,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "241023110e0400000000000000000010",
+      "grid_sha256": "3d209f41f9e82c699d05876912e9213b07009b72dc9cafb5a18e4026af465ce3",
+      "coll_sha256": "408492843ccccaeee34ab2438f95bf4cf04e11d487388acb90b95cb393b0f33a",
+      "warp_count": 0,
+      "counter_count": 26,
+      "npc_count": 10,
+      "npcs": [
+        {
+          "nes_id": 234,
+          "x": 5,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 197,
+          "x": 5,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 198,
+          "x": 25,
+          "y": 6,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 22,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 217,
+          "x": 22,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 25,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 216,
+          "x": 25,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 234,
+          "x": 28,
+          "y": 23,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 218,
+          "x": 28,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x28": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f0012131400000000000c",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x29": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 103,
+      "npc_slot": 127,
+      "pal_id": 73,
+      "pal_nes": [
+        26,
+        24,
+        40
+      ],
+      "music_id": 54,
+      "header_hex": "7f3349360e0f0015161700000000000f",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x2A": {
+      "room_byte": 16,
+      "spawn": [
+        27,
+        2
+      ],
+      "tflags": 103,
+      "npc_slot": 65,
+      "pal_id": 66,
+      "pal_nes": [
+        24,
+        40,
+        55
+      ],
+      "music_id": 102,
+      "header_hex": "412542660e0f0000000000000000000f",
+      "grid_sha256": "f8d88639718cb5254ea080c450e84f9e6f091659105774da3d1acd5d04ece23f",
+      "coll_sha256": "beb72fcf03e287a0c1a95e9fcb1619df99d908106f3a95e1fe603f5bd085c137",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 1,
+      "npcs": [
+        {
+          "nes_id": 49,
+          "x": 26,
+          "y": 27,
+          "stationary": true,
+          "facing": 0
+        }
+      ]
+    },
+    "0x2B": {
+      "room_byte": 18,
+      "spawn": [
+        15,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 16,
+      "pal_id": 34,
+      "pal_nes": [
+        6,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "101022110e7900000000000000000010",
+      "grid_sha256": "3039a338c79d37b5248148d91928d63e61ed348fb07dfab46444dab7d4e89cc0",
+      "coll_sha256": "26a42a824e37d821bb310ead952936de0d1ab9954eac47b4ec731c8dd1232e0e",
+      "warp_count": 0,
+      "counter_count": 2,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 183,
+          "x": 16,
+          "y": 21,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 222,
+          "x": 16,
+          "y": 22,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x2C": {
+      "room_byte": 19,
+      "spawn": [
+        9,
+        26
+      ],
+      "tflags": 99,
+      "npc_slot": 17,
+      "pal_id": 78,
+      "pal_nes": [
+        28,
+        60,
+        48
+      ],
+      "music_id": 16,
+      "header_hex": "11104e10037000000000000000000001",
+      "grid_sha256": "5dc25f6c60f0c236a34f7a6195b749fbd40b0462531ef04d8899c474b47c9c1d",
+      "coll_sha256": "e4a18c1b99b45424c4eda151f38b345988394e1567dca21a4ac016999a667824",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 223,
+          "x": 9,
+          "y": 15,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 255,
+          "x": 9,
+          "y": 7,
+          "stationary": true,
+          "facing": 3
+        }
+      ]
+    },
+    "0x2D": {
+      "room_byte": 20,
+      "spawn": [
+        29,
+        22
+      ],
+      "tflags": 43,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0f001809192f000000000e",
+      "grid_sha256": "20148dd56da629a83bf91f9278a5f4d21d895b828c6545fbbd51a36d67b9ad13",
+      "coll_sha256": "0b1f7b13d5290dec90e6b34adf27f3b3f63886e9cc8e29736739d17b14372618",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x2E": {
+      "room_byte": 20,
+      "spawn": [
+        13,
+        26
+      ],
+      "tflags": 43,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0f001809192f000000000e",
+      "grid_sha256": "20148dd56da629a83bf91f9278a5f4d21d895b828c6545fbbd51a36d67b9ad13",
+      "coll_sha256": "0b1f7b13d5290dec90e6b34adf27f3b3f63886e9cc8e29736739d17b14372618",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x2F": {
+      "room_byte": 21,
+      "spawn": [
+        13,
+        28
+      ],
+      "tflags": 107,
+      "npc_slot": 21,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "152514550e0b02302e0000000000000e",
+      "grid_sha256": "74a4bac399a4fb0fd0936d0ecee9a6698e9f62cd51b493f66a92d22284d50e04",
+      "coll_sha256": "07806bae608dd23a3f35f74774904f2cec0f578fb402a003cd5628a9f8946e5d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 27,
+          "x": 3,
+          "y": 6,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 228,
+          "x": 12,
+          "y": 6,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x30": {
+      "room_byte": 178,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 75,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 103,
+      "header_hex": "7f2514670e0f0103000000000000000e",
+      "grid_sha256": "bf473bbad69a7fbc8e94db2701a0b82be9ff7bb97ce12981080696b3b2f21070",
+      "coll_sha256": "566540a2cfed338fd879502ca43a9bc151cbe2708ae8f5db7ccad7501f3e3480",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x31": {
+      "room_byte": 171,
+      "spawn": [
+        3,
+        20
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f004a000000000000000c",
+      "grid_sha256": "d77d4f5a521bb66016e6eef82c4d9e33e719eb1ce8c4c7b5067feda896f41de7",
+      "coll_sha256": "73a9d94818465eac17254e0ef45ff33fa85c8985c27dd3975933b5712d980f36",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x32": {
+      "room_byte": 23,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 105,
+      "npc_slot": 127,
+      "pal_id": 69,
+      "pal_nes": [
+        25,
+        24,
+        41
+      ],
+      "music_id": 57,
+      "header_hex": "7f4645390e0f031a1b331c1d1e00000f",
+      "grid_sha256": "d5294b72a19eebaa68b1e8dbca0a0e82155502f4b79ce32174174dc568b22c40",
+      "coll_sha256": "75c7a9d3df92e1250963ad97b5503c89d8bfd2e40862d2d3face1e0b2305d3bf",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x33": {
+      "room_byte": 24,
+      "spawn": [
+        1,
+        20
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 69,
+      "pal_nes": [
+        25,
+        24,
+        41
+      ],
+      "music_id": 57,
+      "header_hex": "7f4645390e0f001f203435212223000f",
+      "grid_sha256": "70c9ee2fd012a2a3c704365b48138abe761198ea971121edd986f80e1f39ecf2",
+      "coll_sha256": "df6a99e7ff1a91c01ecfc6794fcf3556ae755754356ae7ce17b9f26366b2456b",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x34": {
+      "room_byte": 25,
+      "spawn": [
+        1,
+        10
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 69,
+      "pal_nes": [
+        25,
+        24,
+        41
+      ],
+      "music_id": 57,
+      "header_hex": "7f4645390e0f003a39e724382500000f",
+      "grid_sha256": "9a45314ef007dbb78285108d6430646811722b6f3676ea8b88e0b274cd03406e",
+      "coll_sha256": "d154b20fda650abd898e5bd44b42dfa2d4c7cfe13371301700cbb2e82d8833fe",
+      "warp_count": 4,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x35": {
+      "room_byte": 25,
+      "spawn": [
+        11,
+        18
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 69,
+      "pal_nes": [
+        25,
+        24,
+        41
+      ],
+      "music_id": 57,
+      "header_hex": "7f4645390e0f003a39e724382500000f",
+      "grid_sha256": "9a45314ef007dbb78285108d6430646811722b6f3676ea8b88e0b274cd03406e",
+      "coll_sha256": "d154b20fda650abd898e5bd44b42dfa2d4c7cfe13371301700cbb2e82d8833fe",
+      "warp_count": 4,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x36": {
+      "room_byte": 25,
+      "spawn": [
+        15,
+        28
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 69,
+      "pal_nes": [
+        25,
+        24,
+        41
+      ],
+      "music_id": 57,
+      "header_hex": "7f4645390e0f003a39e724382500000f",
+      "grid_sha256": "9a45314ef007dbb78285108d6430646811722b6f3676ea8b88e0b274cd03406e",
+      "coll_sha256": "d154b20fda650abd898e5bd44b42dfa2d4c7cfe13371301700cbb2e82d8833fe",
+      "warp_count": 4,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x37": {
+      "room_byte": 25,
+      "spawn": [
+        31,
+        28
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 69,
+      "pal_nes": [
+        25,
+        24,
+        41
+      ],
+      "music_id": 57,
+      "header_hex": "7f4645390e0f003a39e724382500000f",
+      "grid_sha256": "9a45314ef007dbb78285108d6430646811722b6f3676ea8b88e0b274cd03406e",
+      "coll_sha256": "d154b20fda650abd898e5bd44b42dfa2d4c7cfe13371301700cbb2e82d8833fe",
+      "warp_count": 4,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x38": {
+      "room_byte": 26,
+      "spawn": [
+        1,
+        28
+      ],
+      "tflags": 137,
+      "npc_slot": 255,
+      "pal_id": 40,
+      "pal_nes": [
+        9,
+        24,
+        25
+      ],
+      "music_id": 23,
+      "header_hex": "ff2a28170e0f00d03b3c5f3d3637000f",
+      "grid_sha256": "aa16fced081f20dda0c91b669e382e12dcb691aa520c2fe93facabe093eba8d4",
+      "coll_sha256": "3b44ad2a1d7fc041d5230a0b14a2b5881cfb400e3101c992d1c848d6a61629b8",
+      "warp_count": 3,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x39": {
+      "room_byte": 26,
+      "spawn": [
+        13,
+        16
+      ],
+      "tflags": 137,
+      "npc_slot": 255,
+      "pal_id": 40,
+      "pal_nes": [
+        9,
+        24,
+        25
+      ],
+      "music_id": 23,
+      "header_hex": "ff2a28170e0f00d03b3c5f3d3637000f",
+      "grid_sha256": "aa16fced081f20dda0c91b669e382e12dcb691aa520c2fe93facabe093eba8d4",
+      "coll_sha256": "3b44ad2a1d7fc041d5230a0b14a2b5881cfb400e3101c992d1c848d6a61629b8",
+      "warp_count": 3,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x3A": {
+      "room_byte": 26,
+      "spawn": [
+        31,
+        4
+      ],
+      "tflags": 137,
+      "npc_slot": 255,
+      "pal_id": 40,
+      "pal_nes": [
+        9,
+        24,
+        25
+      ],
+      "music_id": 23,
+      "header_hex": "ff2a28170e0f00d03b3c5f3d3637000f",
+      "grid_sha256": "aa16fced081f20dda0c91b669e382e12dcb691aa520c2fe93facabe093eba8d4",
+      "coll_sha256": "3b44ad2a1d7fc041d5230a0b14a2b5881cfb400e3101c992d1c848d6a61629b8",
+      "warp_count": 3,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x3B": {
+      "room_byte": 27,
+      "spawn": [
+        1,
+        4
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 40,
+      "pal_nes": [
+        9,
+        24,
+        25
+      ],
+      "music_id": 23,
+      "header_hex": "7f2a28170e0f0027283ee8292a00000f",
+      "grid_sha256": "1f63ac06aaadd5ae5e1638f3e845e46f91eef99a47ea19c33c4e24209e8d94e5",
+      "coll_sha256": "c07c6f86a7aff1eab81b2828e4914e9080a154d421335e3af40e78e602547eab",
+      "warp_count": 3,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x3C": {
+      "room_byte": 27,
+      "spawn": [
+        25,
+        4
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 40,
+      "pal_nes": [
+        9,
+        24,
+        25
+      ],
+      "music_id": 23,
+      "header_hex": "7f2a28170e0f0027283ee8292a00000f",
+      "grid_sha256": "1f63ac06aaadd5ae5e1638f3e845e46f91eef99a47ea19c33c4e24209e8d94e5",
+      "coll_sha256": "c07c6f86a7aff1eab81b2828e4914e9080a154d421335e3af40e78e602547eab",
+      "warp_count": 3,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x3D": {
+      "room_byte": 27,
+      "spawn": [
+        29,
+        18
+      ],
+      "tflags": 137,
+      "npc_slot": 127,
+      "pal_id": 40,
+      "pal_nes": [
+        9,
+        24,
+        25
+      ],
+      "music_id": 23,
+      "header_hex": "7f2a28170e0f0027283ee8292a00000f",
+      "grid_sha256": "1f63ac06aaadd5ae5e1638f3e845e46f91eef99a47ea19c33c4e24209e8d94e5",
+      "coll_sha256": "c07c6f86a7aff1eab81b2828e4914e9080a154d421335e3af40e78e602547eab",
+      "warp_count": 3,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x3E": {
+      "room_byte": 28,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 73,
+      "npc_slot": 89,
+      "pal_id": 40,
+      "pal_nes": [
+        9,
+        24,
+        25
+      ],
+      "music_id": 23,
+      "header_hex": "592a28170d0d030c000000000000000f",
+      "grid_sha256": "7bd948176c48e0f737a81d7dec7cef697b0b689b39e380066a24f7be6189a049",
+      "coll_sha256": "15619cd0cc4c1fd951b882d700925b96a21fc7a4709fc92c576f36414dffa992",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x3F": {
+      "room_byte": 179,
+      "spawn": [
+        15,
+        15
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 69,
+      "pal_nes": [
+        25,
+        24,
+        41
+      ],
+      "music_id": 57,
+      "header_hex": "7f4645390e0f00000000000000000014",
+      "grid_sha256": "2be5d9d612a6ba72f42c59dbe8b4a9b39c1608e8b3b6e7f8092e8b3217c62009",
+      "coll_sha256": "5a648d8015900d89664e00e125df179636301a2d8fa191c1aa2bd9358ea53a69",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x40": {
+      "room_byte": 30,
+      "spawn": [
+        0,
+        0
+      ],
+      "tflags": 0,
+      "npc_slot": 22,
+      "pal_id": 68,
+      "pal_nes": [
+        25,
+        23,
+        39
+      ],
+      "music_id": 81,
+      "header_hex": "161044510e0b002c201f272b80222110",
+      "grid_sha256": "bb0c7811f3c532abfc4d115b8f2c767be5778661c2c2cf8b3d65585b2448df8f",
+      "coll_sha256": "d7876365d4324b03c3bb76e2937869c4039c053f7247446c36900852219b4951",
+      "warp_count": 184,
+      "counter_count": 0,
+      "npc_count": 12,
+      "npcs": [
+        {
+          "nes_id": 95,
+          "x": 23,
+          "y": 13,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 95,
+          "x": 14,
+          "y": 27,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 95,
+          "x": 3,
+          "y": 10,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 95,
+          "x": 13,
+          "y": 20,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 146,
+          "x": 15,
+          "y": 20,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 147,
+          "x": 17,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 148,
+          "x": 11,
+          "y": 15,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 149,
+          "x": 13,
+          "y": 12,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 150,
+          "x": 3,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 151,
+          "x": 22,
+          "y": 12,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 152,
+          "x": 16,
+          "y": 20,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 153,
+          "x": 25,
+          "y": 20,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x41": {
+      "room_byte": 31,
+      "spawn": [
+        15,
+        14
+      ],
+      "tflags": 35,
+      "npc_slot": 151,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "971024470e7004d1d2d343504d45000c",
+      "grid_sha256": "4adbe4d35c861e00040c29e423cb28f8cbfeb07667e9826c874c1454388ff932",
+      "coll_sha256": "fee8d24447a95c845509d4d889290c755adc51addedea87683f586bc7ca8cc86",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x42": {
+      "room_byte": 31,
+      "spawn": [
+        5,
+        26
+      ],
+      "tflags": 35,
+      "npc_slot": 151,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "971024470e7004d1d2d343504d45000c",
+      "grid_sha256": "4adbe4d35c861e00040c29e423cb28f8cbfeb07667e9826c874c1454388ff932",
+      "coll_sha256": "fee8d24447a95c845509d4d889290c755adc51addedea87683f586bc7ca8cc86",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x43": {
+      "room_byte": 32,
+      "spawn": [
+        15,
+        22
+      ],
+      "tflags": 35,
+      "npc_slot": 24,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "181024550e70002e46eced41482f000c",
+      "grid_sha256": "7c91fc60bda3abe922eb941c8cc945415c20b045b56ed5ec382d3f01450e4ec2",
+      "coll_sha256": "6809db5574f077717729b033de90bbb15f53d02ed6c5c65c7e9eb6482dda4c25",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 162,
+          "x": 13,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 163,
+          "x": 17,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x44": {
+      "room_byte": 32,
+      "spawn": [
+        15,
+        12
+      ],
+      "tflags": 35,
+      "npc_slot": 24,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "181024550e70002e46eced41482f000c",
+      "grid_sha256": "7c91fc60bda3abe922eb941c8cc945415c20b045b56ed5ec382d3f01450e4ec2",
+      "coll_sha256": "6809db5574f077717729b033de90bbb15f53d02ed6c5c65c7e9eb6482dda4c25",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 162,
+          "x": 13,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 163,
+          "x": 17,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x45": {
+      "room_byte": 32,
+      "spawn": [
+        1,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 24,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "181024550e70002e46eced41482f000c",
+      "grid_sha256": "7c91fc60bda3abe922eb941c8cc945415c20b045b56ed5ec382d3f01450e4ec2",
+      "coll_sha256": "6809db5574f077717729b033de90bbb15f53d02ed6c5c65c7e9eb6482dda4c25",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 162,
+          "x": 13,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 163,
+          "x": 17,
+          "y": 16,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x46": {
+      "room_byte": 33,
+      "spawn": [
+        15,
+        18
+      ],
+      "tflags": 35,
+      "npc_slot": 30,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "1e1024550e7000574e4944000000000c",
+      "grid_sha256": "17b087fbe78d78cddb89bd0aeed8f593da4997806264e700fbf95a29894e82d9",
+      "coll_sha256": "4612f7f109cd915194b0b83118ff3ed87e1b60ee16fad09192320ea5c3687979",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 164,
+          "x": 14,
+          "y": 14,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 165,
+          "x": 16,
+          "y": 14,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x47": {
+      "room_byte": 33,
+      "spawn": [
+        15,
+        13
+      ],
+      "tflags": 35,
+      "npc_slot": 30,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "1e1024550e7000574e4944000000000c",
+      "grid_sha256": "17b087fbe78d78cddb89bd0aeed8f593da4997806264e700fbf95a29894e82d9",
+      "coll_sha256": "4612f7f109cd915194b0b83118ff3ed87e1b60ee16fad09192320ea5c3687979",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 164,
+          "x": 14,
+          "y": 14,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 165,
+          "x": 16,
+          "y": 14,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x48": {
+      "room_byte": 33,
+      "spawn": [
+        5,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 30,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "1e1024550e7000574e4944000000000c",
+      "grid_sha256": "17b087fbe78d78cddb89bd0aeed8f593da4997806264e700fbf95a29894e82d9",
+      "coll_sha256": "4612f7f109cd915194b0b83118ff3ed87e1b60ee16fad09192320ea5c3687979",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 164,
+          "x": 14,
+          "y": 14,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 165,
+          "x": 16,
+          "y": 14,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x49": {
+      "room_byte": 34,
+      "spawn": [
+        15,
+        26
+      ],
+      "tflags": 35,
+      "npc_slot": 26,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "1a1024550e700031470000000000000c",
+      "grid_sha256": "9c9bfa8e03ac25fef4e28b198ad90cae21fa25475938804b32d89d5f5e6a61bb",
+      "coll_sha256": "7dfa3153beac3024f7f9233d38cc5b008df5e28e89ef48cbf97555a286e47caf",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 12,
+      "npcs": [
+        {
+          "nes_id": 5,
+          "x": 13,
+          "y": 7,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 15,
+          "x": 17,
+          "y": 7,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 247,
+          "x": 11,
+          "y": 11,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 248,
+          "x": 12,
+          "y": 11,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 247,
+          "x": 17,
+          "y": 14,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 248,
+          "x": 18,
+          "y": 14,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 247,
+          "x": 12,
+          "y": 16,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 248,
+          "x": 13,
+          "y": 16,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 46,
+          "x": 30,
+          "y": 4,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 63,
+          "x": 17,
+          "y": 7,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 249,
+          "x": 15,
+          "y": 24,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 24,
+          "x": 11,
+          "y": 7,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x4A": {
+      "room_byte": 180,
+      "spawn": [
+        3,
+        2
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e70004b000000000000000c",
+      "grid_sha256": "a236355c234d9dcb44af0fd6a91117833b74115d5d490e4accc013301c76dd1e",
+      "coll_sha256": "27bd83f5c4a709f0d25a6419965f544db521353b8aeb17967fd45b6c90f2469c",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x4B": {
+      "room_byte": 180,
+      "spawn": [
+        3,
+        2
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e70004c000000000000000c",
+      "grid_sha256": "a236355c234d9dcb44af0fd6a91117833b74115d5d490e4accc013301c76dd1e",
+      "coll_sha256": "27bd83f5c4a709f0d25a6419965f544db521353b8aeb17967fd45b6c90f2469c",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x4C": {
+      "room_byte": 31,
+      "spawn": [
+        27,
+        8
+      ],
+      "tflags": 35,
+      "npc_slot": 151,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "971024470e7004d1d2d343504d45000c",
+      "grid_sha256": "4adbe4d35c861e00040c29e423cb28f8cbfeb07667e9826c874c1454388ff932",
+      "coll_sha256": "fee8d24447a95c845509d4d889290c755adc51addedea87683f586bc7ca8cc86",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x4D": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e700030313200000000000c",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x4E": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e700033343500000000000c",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x4F": {
+      "room_byte": 37,
+      "spawn": [
+        7,
+        27
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e700000000000000000000c",
+      "grid_sha256": "d73ecb20f58865b38e59b22aca815b38a046a5a37414e6c0287f9c31277db8bb",
+      "coll_sha256": "093e635028ed60a1bb136116c7a2cc8b182c76f8573eb90749b2f3d3e7d6aa7d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x50": {
+      "room_byte": 38,
+      "spawn": [
+        13,
+        14
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "7f3114340e700036513756380000000c",
+      "grid_sha256": "e76bd71e5881d3c03841b3cd019de210d97b27898d8cfe31cca358291fed51cc",
+      "coll_sha256": "28b7c9be9346f6b0290fbe05367f475cb7f2f354d1b48e6095d30b6ff816d810",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x51": {
+      "room_byte": 39,
+      "spawn": [
+        21,
+        24
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "7f1714340e7000563952563a3b00000c",
+      "grid_sha256": "8152df0484ff3fac44df10597ef00453dd22db4e2dfbf6ddb12d02bf874c3eda",
+      "coll_sha256": "264ec5e06819e87fe13265ffedda5d3e30af1787f1353a00a0f6bdd1624ff98e",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x52": {
+      "room_byte": 40,
+      "spawn": [
+        19,
+        4
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "7f2e14340e7000563c5356563d3e000c",
+      "grid_sha256": "1ae117bf8f92c156e44d24583ef88e5aa8182bec16d5017c16bd5c678f1963c5",
+      "coll_sha256": "d7a5f8a238562d52246d5fe266335eddb1ba7c46ce64d92f7664aec6ce80c76c",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x53": {
+      "room_byte": 41,
+      "spawn": [
+        9,
+        20
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "7f2b14340e700056ee3f56405400000c",
+      "grid_sha256": "62ea0f3e12d62b8300ebc7c97f01f314e73a6dd4a7fb48dcd0a80dcdc79a5a9d",
+      "coll_sha256": "aee50edb357ff4b5e0df8d0fd6705ad565d0ed3359787032946e5cba67e021f3",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x54": {
+      "room_byte": 42,
+      "spawn": [
+        3,
+        24
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 48,
+      "header_hex": "7f2914300e7000565656565556ef000c",
+      "grid_sha256": "90bfd5cdda65ce71adf8ea46b90f45de8e2c79168d041d024438b0ff07af651d",
+      "coll_sha256": "5292e3b4f381bfda4a517ae49191f5195258291ef93bee3d4f565cff36b76b9f",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x55": {
+      "room_byte": 28,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 48,
+      "header_hex": "7f2914300e70040b000000000000000c",
+      "grid_sha256": "7bd948176c48e0f737a81d7dec7cef697b0b689b39e380066a24f7be6189a049",
+      "coll_sha256": "15619cd0cc4c1fd951b882d700925b96a21fc7a4709fc92c576f36414dffa992",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x56": {
+      "room_byte": 37,
+      "spawn": [
+        7,
+        27
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 48,
+      "header_hex": "7f3114300e700000000000000000000c",
+      "grid_sha256": "d73ecb20f58865b38e59b22aca815b38a046a5a37414e6c0287f9c31277db8bb",
+      "coll_sha256": "093e635028ed60a1bb136116c7a2cc8b182c76f8573eb90749b2f3d3e7d6aa7d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x57": {
+      "room_byte": 177,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 25,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "191024550e700500000000000000000c",
+      "grid_sha256": "a3aea1d4d454064febca3d775cf96ed33c0f7680052e8e82dc91142e254a4b24",
+      "coll_sha256": "657fdb83cad35b37da71714204d01e68be2a9ea6ea263f970462ebb5c2a8320d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 3,
+      "npcs": [
+        {
+          "nes_id": 70,
+          "x": 7,
+          "y": 5,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 254,
+          "x": 7,
+          "y": 4,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 254,
+          "x": 3,
+          "y": 2,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x58": {
+      "room_byte": 43,
+      "spawn": [
+        5,
+        26
+      ],
+      "tflags": 35,
+      "npc_slot": 27,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "1b1024477906005c5a285d414200000c",
+      "grid_sha256": "00f5db47fb3e1ffbbe8cb2f8103738f1a9eea006167251f0a25ed3cc3f0e0efe",
+      "coll_sha256": "f9b656696f1aa8e47096210f468522567d8433b4f645c9cc23b29de4f38c3e68",
+      "warp_count": 10,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 85,
+          "x": 9,
+          "y": 22,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 86,
+          "x": 9,
+          "y": 12,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x59": {
+      "room_byte": 43,
+      "spawn": [
+        29,
+        4
+      ],
+      "tflags": 35,
+      "npc_slot": 27,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "1b1024477906005c5a285d414200000c",
+      "grid_sha256": "00f5db47fb3e1ffbbe8cb2f8103738f1a9eea006167251f0a25ed3cc3f0e0efe",
+      "coll_sha256": "f9b656696f1aa8e47096210f468522567d8433b4f645c9cc23b29de4f38c3e68",
+      "warp_count": 10,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 85,
+          "x": 9,
+          "y": 22,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 86,
+          "x": 9,
+          "y": 12,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x5A": {
+      "room_byte": 44,
+      "spawn": [
+        9,
+        10
+      ],
+      "tflags": 35,
+      "npc_slot": 28,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "1c10245579060043595b5d580000000c",
+      "grid_sha256": "3df1393e33f453d9e322b7be50d9d281abdf64238209151a61f0948f7952fb3f",
+      "coll_sha256": "104fc0d7c9180a10b56bedb5d404e5361f916543d56c24287a45a0ea9d3f2a50",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 87,
+          "x": 13,
+          "y": 16,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 88,
+          "x": 14,
+          "y": 16,
+          "stationary": true,
+          "facing": 0
+        }
+      ]
+    },
+    "0x5B": {
+      "room_byte": 45,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 90,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "5a1024550e700000000000000000000c",
+      "grid_sha256": "7b0996dc87cc56ebe9025fe4ea57a601ff1178524156e2baa4506eda458ce9af",
+      "coll_sha256": "df80e130107ff5d85420732fa25464849a421bd605288879f93de3594e2445e3",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x5C": {
+      "room_byte": 46,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f00444546ccc3be605f0c",
+      "grid_sha256": "ae83fb07027172c4cbe035668ba7597dad704aa535e24151a1dfa1eb8dadf56f",
+      "coll_sha256": "f2c7e1dbc20147573c1f41302bcb88ddef2c4ecf6128607733d821f47a2e88f6",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x5D": {
+      "room_byte": 37,
+      "spawn": [
+        7,
+        27
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f0000000000000000000c",
+      "grid_sha256": "d73ecb20f58865b38e59b22aca815b38a046a5a37414e6c0287f9c31277db8bb",
+      "coll_sha256": "093e635028ed60a1bb136116c7a2cc8b182c76f8573eb90749b2f3d3e7d6aa7d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x5E": {
+      "room_byte": 1,
+      "spawn": [
+        13,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 1,
+      "pal_id": 65,
+      "pal_nes": [
+        24,
+        39,
+        55
+      ],
+      "music_id": 17,
+      "header_hex": "011041110e7000000402100305000011",
+      "grid_sha256": "c90be24d07d480eed63a61d3282690d54c14b2adda18eae90f631bf52739c282",
+      "coll_sha256": "ba497128b6769e072f8d509c7b13d04e5d865085dea71d1506b5f7e0ee76a0b9",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 12,
+      "npcs": [
+        {
+          "nes_id": 226,
+          "x": 8,
+          "y": 6,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 227,
+          "x": 8,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 22,
+          "x": 2,
+          "y": 23,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 100,
+          "x": 12,
+          "y": 12,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 101,
+          "x": 9,
+          "y": 17,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 102,
+          "x": 15,
+          "y": 21,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 103,
+          "x": 17,
+          "y": 15,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 104,
+          "x": 15,
+          "y": 15,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 105,
+          "x": 8,
+          "y": 13,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 106,
+          "x": 18,
+          "y": 18,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 107,
+          "x": 11,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 108,
+          "x": 9,
+          "y": 19,
+          "stationary": true,
+          "facing": 0
+        }
+      ]
+    },
+    "0x5F": {
+      "room_byte": 172,
+      "spawn": [
+        11,
+        28
+      ],
+      "tflags": 0,
+      "npc_slot": 29,
+      "pal_id": 43,
+      "pal_nes": [
+        26,
+        42,
+        58
+      ],
+      "music_id": 52,
+      "header_hex": "1d102b340d0d0000000000000000000c",
+      "grid_sha256": "cb086c84bd5012cf3d0c3affafaabecefab53941220126806c424882ac767d7c",
+      "coll_sha256": "fb0e4ccf6f20cebcec95a705b3262dabcec4ed431b027aff630c326f189adf0a",
+      "warp_count": 185,
+      "counter_count": 0,
+      "npc_count": 12,
+      "npcs": [
+        {
+          "nes_id": 170,
+          "x": 9,
+          "y": 25,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 170,
+          "x": 15,
+          "y": 22,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 171,
+          "x": 18,
+          "y": 23,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 171,
+          "x": 19,
+          "y": 23,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 171,
+          "x": 18,
+          "y": 24,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 171,
+          "x": 19,
+          "y": 24,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 172,
+          "x": 18,
+          "y": 10,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 172,
+          "x": 19,
+          "y": 10,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 172,
+          "x": 18,
+          "y": 11,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 172,
+          "x": 19,
+          "y": 11,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 171,
+          "x": 11,
+          "y": 6,
+          "stationary": false,
+          "facing": 0
+        },
+        {
+          "nes_id": 215,
+          "x": 29,
+          "y": 10,
+          "stationary": false,
+          "facing": 0
+        }
+      ]
+    },
+    "0x60": {
+      "room_byte": 48,
+      "spawn": [
+        25,
+        4
+      ],
+      "tflags": 35,
+      "npc_slot": 47,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "2f1024470000006a616247000000000c",
+      "grid_sha256": "882a772b0faffbb8c8af69c3ee5b5b0e8569cc123267a6cb2abd2e31a1398b04",
+      "coll_sha256": "6110d8cb09a1235db7741281885e9fe1ad232c1b9673d8480cafbc7b82e0762b",
+      "warp_count": 13,
+      "counter_count": 0,
+      "npc_count": 2,
+      "npcs": [
+        {
+          "nes_id": 56,
+          "x": 15,
+          "y": 15,
+          "stationary": true,
+          "facing": 3
+        },
+        {
+          "nes_id": 84,
+          "x": 15,
+          "y": 11,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x61": {
+      "room_byte": 49,
+      "spawn": [
+        13,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 88,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "581024550e710060000000000000000c",
+      "grid_sha256": "0cda45c2115dc73386ab32bbcde4e111d238bd0e5a68decdd2f1e9352cae7d36",
+      "coll_sha256": "44cfcfc16e047ff0308658f1bb19a0302d983691bd3678d02851fed95eb1e1c7",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x62": {
+      "room_byte": 50,
+      "spawn": [
+        7,
+        20
+      ],
+      "tflags": 35,
+      "npc_slot": 255,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "ff1024550e0f00d4630000000000000c",
+      "grid_sha256": "99bc44dfb14d6d54c927f15e495f7dd79b898a86ba23648fd7fe1613380d5930",
+      "coll_sha256": "728ca1d6f0dd6fc24f80bf06951b85fbd6e5eb54ce7b25afa5194d445eac41e7",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x63": {
+      "room_byte": 51,
+      "spawn": [
+        21,
+        8
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f0064e30000000000000c",
+      "grid_sha256": "c5b03ce5efe876c43a5370d36d49d21c78c0c6b3d2059f76c8f7d029ed653794",
+      "coll_sha256": "6b346aed9197abe42f0171321045911031ec60ddddab0f1358f42d4c4f4251cf",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x64": {
+      "room_byte": 52,
+      "spawn": [
+        29,
+        6
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f006a67666a6a6900000c",
+      "grid_sha256": "125d1ec984d6b22c9fcfac11d4b7aa8f4a1744e7e7b9a3e4b31a937ebd4f02f6",
+      "coll_sha256": "263f30399b04d2f3dec2d0d3fce2f1f2e615b203d931be392e45aab04dfdcf51",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x65": {
+      "room_byte": 52,
+      "spawn": [
+        5,
+        26
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f006a67666a6a6900000c",
+      "grid_sha256": "125d1ec984d6b22c9fcfac11d4b7aa8f4a1744e7e7b9a3e4b31a937ebd4f02f6",
+      "coll_sha256": "263f30399b04d2f3dec2d0d3fce2f1f2e615b203d931be392e45aab04dfdcf51",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x66": {
+      "room_byte": 53,
+      "spawn": [
+        5,
+        16
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f006a68e46a650000000c",
+      "grid_sha256": "0ca3d9c1cdc9e1c6057e136f265e6e557bf2f156a671619fbc731293a85534ba",
+      "coll_sha256": "575b51a8e19d92d23a4f37c089112707adee82d26776ddfa3ee57aafc295a70a",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x67": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f00494a4b00000000000c",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x68": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f004c4d4e00000000000c",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x69": {
+      "room_byte": 181,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 131,
+      "npc_slot": 91,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "5b10245508080007000000000000000c",
+      "grid_sha256": "2cbd1bb9c0ad468127742c915c1b3a049522b89722f2b86426397cee77d21c62",
+      "coll_sha256": "eda15fdb64a584ca41fee8ec52721a74eeb6a2606f0ecd8f8c7572061d242397",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x6A": {
+      "room_byte": 37,
+      "spawn": [
+        7,
+        27
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 36,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f1024550e0f0000000000000000000c",
+      "grid_sha256": "d73ecb20f58865b38e59b22aca815b38a046a5a37414e6c0287f9c31277db8bb",
+      "coll_sha256": "093e635028ed60a1bb136116c7a2cc8b182c76f8573eb90749b2f3d3e7d6aa7d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x6B": {
+      "room_byte": 54,
+      "spawn": [
+        3,
+        20
+      ],
+      "tflags": 35,
+      "npc_slot": 31,
+      "pal_id": 18,
+      "pal_nes": [
+        8,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "1f1012470e0b06fc000000000000000e",
+      "grid_sha256": "560b1d342d6845cb6585472164092d2123bba14b2935489fd79500d268b4c890",
+      "coll_sha256": "4e2d2d32027aff5143107ece556e5ac5da888a2e28bb8f86165196330bc2063a",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 9,
+      "npcs": [
+        {
+          "nes_id": 40,
+          "x": 15,
+          "y": 7,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 237,
+          "x": 15,
+          "y": 11,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 237,
+          "x": 15,
+          "y": 24,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 237,
+          "x": 15,
+          "y": 25,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 238,
+          "x": 23,
+          "y": 17,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 239,
+          "x": 15,
+          "y": 5,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 240,
+          "x": 11,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 240,
+          "x": 19,
+          "y": 9,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 240,
+          "x": 15,
+          "y": 13,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x6C": {
+      "room_byte": 55,
+      "spawn": [
+        1,
+        14
+      ],
+      "tflags": 35,
+      "npc_slot": 32,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "202514340e7000fe6b0000000000000e",
+      "grid_sha256": "41209350d9ce520e43a877752cca6851327e12cd142ef349222998edf22b2ef1",
+      "coll_sha256": "114376b820a0ea17f34375ec9d633341560d1a1691325f5390139e331912c370",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 8,
+      "npcs": [
+        {
+          "nes_id": 62,
+          "x": 23,
+          "y": 15,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 62,
+          "x": 23,
+          "y": 14,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 245,
+          "x": 25,
+          "y": 10,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 246,
+          "x": 23,
+          "y": 15,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 175,
+          "x": 15,
+          "y": 15,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 175,
+          "x": 15,
+          "y": 14,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 175,
+          "x": 7,
+          "y": 15,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 175,
+          "x": 7,
+          "y": 14,
+          "stationary": true,
+          "facing": 1
+        }
+      ]
+    },
+    "0x6D": {
+      "room_byte": 56,
+      "spawn": [
+        3,
+        22
+      ],
+      "tflags": 35,
+      "npc_slot": 33,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "212514340e70006e7070eb6f7070000e",
+      "grid_sha256": "1c760fd6576d6ddc1c5a039d895485d43c5640ed90020171c040b33456259f30",
+      "coll_sha256": "daf66c7f0e5a221f3671335d78b128bc73116e07f59ac45ce23e06e77e8ee46e",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 4,
+      "npcs": [
+        {
+          "nes_id": 61,
+          "x": 3,
+          "y": 27,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 61,
+          "x": 3,
+          "y": 26,
+          "stationary": true,
+          "facing": 1
+        },
+        {
+          "nes_id": 244,
+          "x": 4,
+          "y": 28,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 243,
+          "x": 7,
+          "y": 18,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x6E": {
+      "room_byte": 175,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 67,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "7f2514340e70006cfd0000000000000e",
+      "grid_sha256": "95ed461f8197493368de04f8d0d8f8d0eeda2de9b41c430d12be3abbfad6903c",
+      "coll_sha256": "9e1bdac38a69bf76c68c01e95ce09140d8f2e339df89e6c55752c6e8fd0ef134",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x6F": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "7f2514340e70004f505100000000000e",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x70": {
+      "room_byte": 37,
+      "spawn": [
+        7,
+        27
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 52,
+      "header_hex": "7f2514340e700000000000000000000e",
+      "grid_sha256": "d73ecb20f58865b38e59b22aca815b38a046a5a37414e6c0287f9c31277db8bb",
+      "coll_sha256": "093e635028ed60a1bb136116c7a2cc8b182c76f8573eb90749b2f3d3e7d6aa7d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x71": {
+      "room_byte": 57,
+      "spawn": [
+        29,
+        6
+      ],
+      "tflags": 35,
+      "npc_slot": 92,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "5c2514550e0b00727c7e00000000000e",
+      "grid_sha256": "9489fd25df9cad87abfb1aab693555ff0f4e3a411344b72c47fc0008a4e237a8",
+      "coll_sha256": "5afb527e83fc81f11123197a3b4e0962b82fadc78937938de46a51980209f087",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x72": {
+      "room_byte": 58,
+      "spawn": [
+        9,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0073000000000000000e",
+      "grid_sha256": "eb143ddf122cf48308bf6a0e455693db2209f24d3686020f58514e1d2c7a3a42",
+      "coll_sha256": "fc79548d6cad4721231f1581c4a3e07a897bde3675ea3c0d2c5a1c89faa996d6",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x73": {
+      "room_byte": 59,
+      "spawn": [
+        2,
+        4
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 71,
+      "header_hex": "7f2514470e0b007552747f530000000e",
+      "grid_sha256": "e7a71bba39fc76f38de5a5fca90e25f1670788ed1f0854924413a7d65fc714fc",
+      "coll_sha256": "8b40a555902416d60c24a0732812781c81197927dcac85a98cd6979d1f41a52b",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x74": {
+      "room_byte": 60,
+      "spawn": [
+        17,
+        18
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0054557656000000000e",
+      "grid_sha256": "e235996e346dd31058be0877cd37ede5aa1aefb3b771909a72957f53aa4c5fe9",
+      "coll_sha256": "73531c71ce73a729138a4e9f60c5f11ab5745c4ea06381a86eeb5d445a306111",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x75": {
+      "room_byte": 60,
+      "spawn": [
+        21,
+        12
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0054557656000000000e",
+      "grid_sha256": "e235996e346dd31058be0877cd37ede5aa1aefb3b771909a72957f53aa4c5fe9",
+      "coll_sha256": "73531c71ce73a729138a4e9f60c5f11ab5745c4ea06381a86eeb5d445a306111",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x76": {
+      "room_byte": 61,
+      "spawn": [
+        15,
+        26
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b00f7770000000000000e",
+      "grid_sha256": "c1265009d004bbc0ac959dcc5a71c4303fd78996f4bed65d2fc069f370d46b2e",
+      "coll_sha256": "d5c9c427b3466bdaeb2af54f590dd4f3a80aa54bcf3ed3409827b0016d8ed19d",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x77": {
+      "room_byte": 62,
+      "spawn": [
+        29,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0078577d58000000000e",
+      "grid_sha256": "ee0daeb583daed76bd72ca3c60ca1ea8d21710491fe66526c8e9738884182f47",
+      "coll_sha256": "7ef4fd27e856feb0afee9f167940e6ae3c2b1b712a9db790ab7fefd4cc21a18a",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x78": {
+      "room_byte": 63,
+      "spawn": [
+        29,
+        6
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b00797a0000000000000e",
+      "grid_sha256": "a201a0aaa4c3accbb396f9eee5e1cb84d3e17a2eef10760741e6e75ca3db5c34",
+      "coll_sha256": "d7e6ecaeeda33777c7e6b1ee663726deaa7a92960fc320a40a79a82ebd9c9c9a",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x79": {
+      "room_byte": 64,
+      "spawn": [
+        3,
+        10
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0071f87b00000000000e",
+      "grid_sha256": "64aec2864b4dd63fd73676b3d05a73883e3fc3a0e4084d2bac7eefa3bba4dba8",
+      "coll_sha256": "5ff5933e4a4e769bf8e1a78e720e07690b7c98a29dff129dfbe6da005e4014a4",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x7A": {
+      "room_byte": 64,
+      "spawn": [
+        15,
+        12
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0071f87b00000000000e",
+      "grid_sha256": "64aec2864b4dd63fd73676b3d05a73883e3fc3a0e4084d2bac7eefa3bba4dba8",
+      "coll_sha256": "5ff5933e4a4e769bf8e1a78e720e07690b7c98a29dff129dfbe6da005e4014a4",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x7B": {
+      "room_byte": 57,
+      "spawn": [
+        29,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 92,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "5c2514550e0b00727c7e00000000000e",
+      "grid_sha256": "9489fd25df9cad87abfb1aab693555ff0f4e3a411344b72c47fc0008a4e237a8",
+      "coll_sha256": "5afb527e83fc81f11123197a3b4e0962b82fadc78937938de46a51980209f087",
+      "warp_count": 2,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x7C": {
+      "room_byte": 65,
+      "spawn": [
+        27,
+        10
+      ],
+      "tflags": 35,
+      "npc_slot": 42,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "2a2514550e0b07595a0000000000000e",
+      "grid_sha256": "fd8cf14ef4e8948457c415bd7b9e64b9851fd798d3b054bc753b6654a69c08bf",
+      "coll_sha256": "04cf98688d03fab34cc72bb84c7996a249d401015d8fa8febc908566379245f8",
+      "warp_count": 1,
+      "counter_count": 0,
+      "npc_count": 11,
+      "npcs": [
+        {
+          "nes_id": 29,
+          "x": 15,
+          "y": 5,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 250,
+          "x": 15,
+          "y": 5,
+          "stationary": true,
+          "facing": 0
+        },
+        {
+          "nes_id": 251,
+          "x": 15,
+          "y": 7,
+          "stationary": true,
+          "facing": 3
+        },
+        {
+          "nes_id": 251,
+          "x": 13,
+          "y": 7,
+          "stationary": true,
+          "facing": 3
+        },
+        {
+          "nes_id": 251,
+          "x": 13,
+          "y": 13,
+          "stationary": true,
+          "facing": 3
+        },
+        {
+          "nes_id": 251,
+          "x": 15,
+          "y": 13,
+          "stationary": true,
+          "facing": 3
+        },
+        {
+          "nes_id": 251,
+          "x": 17,
+          "y": 13,
+          "stationary": true,
+          "facing": 3
+        },
+        {
+          "nes_id": 251,
+          "x": 17,
+          "y": 7,
+          "stationary": true,
+          "facing": 3
+        },
+        {
+          "nes_id": 253,
+          "x": 14,
+          "y": 11,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 252,
+          "x": 16,
+          "y": 11,
+          "stationary": true,
+          "facing": 2
+        },
+        {
+          "nes_id": 226,
+          "x": 15,
+          "y": 10,
+          "stationary": true,
+          "facing": 2
+        }
+      ]
+    },
+    "0x7D": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b005b5c5d00000000000e",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x7E": {
+      "room_byte": 22,
+      "spawn": [
+        7,
+        28
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0008090a00000000000e",
+      "grid_sha256": "f348e3038759e31f099019361db293794a2db7cbdb553806ed217a0f3a004117",
+      "coll_sha256": "c3219e8c9c1127c4c8f81822087bde42cafcf8902db61fd596f084eb9c3a5ffc",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    },
+    "0x7F": {
+      "room_byte": 37,
+      "spawn": [
+        7,
+        27
+      ],
+      "tflags": 35,
+      "npc_slot": 127,
+      "pal_id": 20,
+      "pal_nes": [
+        0,
+        22,
+        40
+      ],
+      "music_id": 85,
+      "header_hex": "7f2514550e0b0000000000000000000e",
+      "grid_sha256": "d73ecb20f58865b38e59b22aca815b38a046a5a37414e6c0287f9c31277db8bb",
+      "coll_sha256": "093e635028ed60a1bb136116c7a2cc8b182c76f8573eb90749b2f3d3e7d6aa7d",
+      "warp_count": 0,
+      "counter_count": 0,
+      "npc_count": 0,
+      "npcs": []
+    }
+  }
+}
