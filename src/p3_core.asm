@@ -1233,6 +1233,8 @@ P3CastFieldSpellImpl::
     call ReadWRAM3HL
     or a
     jp z, .notField
+    cp 9 ; Guard P3SpellTable bounds (entries 0..8) against reading into P3DefaultNames
+    jp nc, .notField
     ld [wP3TmpSpId], a
 
     ; Look up P3SpellTable[spell_id] (3 bytes: base_mp, field_ok, base_power)
