@@ -337,15 +337,32 @@ def main():
     place_in_interior_facing_up(pb, syms, 0x41, 15, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x08) == 0, "Cyclone cleared before Airship!"
+    P7_GIGAS_STAGE = 0xD202
     place_in_interior_facing_up(pb, syms, 0x0B, 15, 25)
+    # 1) Fire Gigas (#114: 1800HP/100ATK/100DEF, grp=37 slot 0=600G)
+    assert read_wram3(pb, P7_GIGAS_STAGE) == 0
     tap(pb, "a", 3, 15)
-    assert (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0, "Beat 11 flag flipped BEFORE winning boss battle!"
-    assert_story_boss_battle(pb, syms, "Beat 11 Flee", 116, 2500, 150, 150, test_flee=True)
-    assert (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0, "Beat 11 flag flipped after FLEEING boss battle!"
+    assert_story_boss_battle(pb, syms, "Beat 11 Fire Flee", 114, 1800, 100, 100, test_flee=True)
+    assert read_wram3(pb, P7_GIGAS_STAGE) == 0 and (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0
     tap(pb, "a", 3, 15)
-    assert_story_boss_battle(pb, syms, "Beat 11 Win", 116, 2500, 150, 150, exp_gil=800)
+    assert_story_boss_battle(pb, syms, "Beat 11 Fire Win", 114, 1800, 100, 100, exp_gil=600)
+    assert read_wram3(pb, P7_GIGAS_STAGE) == 1 and (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0
+    # 2) Ice Gigas (#115: 2000HP/120ATK/120DEF, grp=38 slot 0=600G)
+    tap(pb, "a", 3, 15)
+    assert_story_boss_battle(pb, syms, "Beat 11 Ice Flee", 115, 2000, 120, 120, test_flee=True)
+    assert read_wram3(pb, P7_GIGAS_STAGE) == 1 and (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0
+    tap(pb, "a", 3, 15)
+    assert_story_boss_battle(pb, syms, "Beat 11 Ice Win", 115, 2000, 120, 120, exp_gil=600)
+    assert read_wram3(pb, P7_GIGAS_STAGE) == 2 and (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0
+    # 3) Thunder Gigas (#116: 2500HP/150ATK/150DEF, grp=39 slot 0=800G)
+    tap(pb, "a", 3, 15)
+    assert_story_boss_battle(pb, syms, "Beat 11 Thunder Flee", 116, 2500, 150, 150, test_flee=True)
+    assert read_wram3(pb, P7_GIGAS_STAGE) == 2 and (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0
+    tap(pb, "a", 3, 15)
+    assert_story_boss_battle(pb, syms, "Beat 11 Thunder Win", 116, 2500, 150, 150, exp_gil=800)
+    assert read_wram3(pb, P7_GIGAS_STAGE) == 3
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x04) != 0 and (read_wram3(pb, P7_WORLD_FLAGS) & 0x04) != 0
-    print("  [PASS] Beat 11 (Mysidia NES #116 2500HP/800G Thunder Gigas -> flee blocked, win -> Ultima + Airship)")
+    print("  [PASS] Beat 11 (Mysidia Gigas trio: #114 Fire 600G -> #115 Ice 600G -> #116 Thunder 800G -> Ultima + Airship)")
 
     # Beats 12-13: Fynn Castle / Cyclone ($41) -> Emperor 1 + Leon (1098 HP)!
     place_in_interior_facing_up(pb, syms, 0xE0, 15, 25)
