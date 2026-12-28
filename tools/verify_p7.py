@@ -286,8 +286,8 @@ def main():
     checkpoints_passed += 1
     print(f"[5/10] Mid-quest SRAM v2 save/mutate/load: {matched_bytes}/1008 bytes identical: PASS")
 
-    # Verify P7_GIGAS_STAGE ($D202) load clamp: 0/1/2 preserved, 3/$FF reset to 0
-    for raw_val, expected in ((0, 0), (1, 1), (2, 2), (3, 0), (0xFF, 0)):
+    # Verify P7_GIGAS_STAGE ($D202) load clamp: 0/1/2/3 preserved (3=cleared), 4/$FF reset to 0
+    for raw_val, expected in ((0, 0), (1, 1), (2, 2), (3, 3), (4, 0), (0xFF, 0)):
         write_wram3(pyboy, P7_GIGAS_STAGE, raw_val)
         r0, _, _, _ = p3_cmd(pyboy, syms, 11, 0)
         assert r0 == 0, f"SRAM v2 save Slot 0 failed for gigas_stage={raw_val:#x}: {r0}"
@@ -296,7 +296,7 @@ def main():
         assert r0 == 0, f"SRAM v2 load Slot 0 failed for gigas_stage={raw_val:#x}: {r0}"
         got = read_wram3(pyboy, P7_GIGAS_STAGE)
         assert got == expected, f"P7_GIGAS_STAGE load clamp failed for {raw_val:#x}: got {got:#x}, expected {expected:#x}"
-    print("  [5b] P7_GIGAS_STAGE load clamp (0/1/2 intact, 3/$FF -> 0): PASS")
+    print("  [5b] P7_GIGAS_STAGE load clamp (0/1/2/3 intact, 4/$FF -> 0): PASS")
 
     # --- Checkpoint 6: Persistent Chests (No Duplicate Key Items) ---
     res0, _ = p7_cmd(pyboy, syms, EV_OPEN_CHEST, a0=12, a1=0x10)  # Chest 12 -> Torch bit
