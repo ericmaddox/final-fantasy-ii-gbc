@@ -1732,7 +1732,7 @@ P4TryNesEnemyAI:
     call GetP3CharHL
     pop de
     pop bc
-    ; Dispatch effect type: $01=dmg, $13=drain, $21=Starfall; $03=status; else utility
+    ; Dispatch effect type: $01=dmg, $13=drain, $21=Starfall; $03/$04=status; else utility
     ld a, c
     cp $01
     jr z, .aiDmg
@@ -1741,6 +1741,8 @@ P4TryNesEnemyAI:
     cp $21
     jr z, .aiDmg
     cp $03
+    jr z, .aiStatus
+    cp $04
     jr z, .aiStatus
     ; Utility/debuff spell ($05 Slow, $0D Dispel, etc.): recorded in wP4LastEnemyAct/wP4CmdRes2
     xor a

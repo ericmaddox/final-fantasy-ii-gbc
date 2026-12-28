@@ -62,6 +62,13 @@ def read_wram3(pb, addr):
     return val
 
 
+
+def write_wram3(pb, addr, val):
+    prev = pb.memory[0xFF70]
+    pb.memory[0xFF70] = 3
+    pb.memory[addr] = val
+    pb.memory[0xFF70] = prev
+
 def read_slot3_maxhp(pb):
     base = P3_PARTY_BASE + 3 * P3C_SIZE
     return read_wram3(pb, base + P3C_MAXHP_LO) | (read_wram3(pb, base + P3C_MAXHP_HI) << 8)
@@ -458,6 +465,53 @@ def main():
     act_b2, dmg_b2, ev_b2, st_b2 = run_emperor_ai(127, 16)
     assert (act_b2, dmg_b2, ev_b2) == (0x5E, 0, 0) and (st_b2 & 0x02) != 0, f"Emperor 2 slot 7 ($5E Blind) failed"
     print("  [PASS] Emperor NES AI ($38/$39): #126 (Drain/Scourge/Fire/Blind/Phys) & #127 (Starfall/Flare/Slow/Dispel/Blind) verified")
+
+    # --- Expanded NES AI Verification (all-enemy dispatch + eff_type $04 + OOB safety) ---
+    def run_ai_clean_status(mon_id, seed):
+        # Clear Firion status (WRAM3 $D001) and top up HP (WRAM3 $D008-$D009 = 200) before each roll
+        write_wram3(pb, 0xD000 + 0x01, 0x00)
+        write_wram3(pb, 0xD000 + 0x08, 200)
+        write_wram3(pb, 0xD000 + 0x09, 0)
+        return run_emperor_ai(mon_id, seed)
+
+    # #108 Red Soul (AI $2E): slot 0 ($54 drain, dmg=10), slot 4 ($19 eff=$04 stat=$40), slot 5 ($61 eff=$03 stat=$20)
+    assert run_ai_clean_status(108, 0)[:3] == (0x54, 10, 0), "Red Soul #108 slot 0 ($54 Drain) failed"
+    act_rs4, dmg_rs4, ev_rs4, st_rs4 = run_ai_clean_status(108, 11)
+    assert (act_rs4, dmg_rs4, ev_rs4) == (0x19, 0, 0) and (st_rs4 & 0x40) != 0, (
+        f"Red Soul #108 slot 4 ($19 eff_type $04 status $40) failed: {(act_rs4, dmg_rs4, ev_rs4, st_rs4)}"
+    )
+    act_rs5, dmg_rs5, ev_rs5, st_rs5 = run_ai_clean_status(108, 13)
+    assert (act_rs5, dmg_rs5, ev_rs5) == (0x61, 0, 0) and (st_rs5 & 0x20) != 0, (
+        f"Red Soul #108 slot 5 ($61 eff_type $03 status $20) failed: {(act_rs5, dmg_rs5, ev_rs5, st_rs5)}"
+    )
+
+    # Gigas trio: #114 Fire ($2B), #115 Ice ($32), #116 Thunder ($33)
+    assert run_ai_clean_status(114, 0)[:3] == (0x79, 30, 0), "Fire Gigas #114 slot 0 ($79) failed"
+    assert run_ai_clean_status(114, 1)[:3] == (0x4B, 20, 0), "Fire Gigas #114 slot 1 ($4B) failed"
+    assert run_ai_clean_status(114, 5)[0] == 0x00, "Fire Gigas #114 slot 2 ($00 phys) failed"
+
+    assert run_ai_clean_status(115, 0)[:3] == (0x50, 10, 0), "Ice Gigas #115 slot 0 ($50) failed"
+    assert run_ai_clean_status(115, 9)[:3] == (0x79, 30, 0), "Ice Gigas #115 slot 3 ($79) failed"
+    assert run_ai_clean_status(115, 5)[0] == 0x00, "Ice Gigas #115 slot 2 ($00 phys) failed"
+
+    assert run_ai_clean_status(116, 0)[:3] == (0x7E, 40, 0), "Thunder Gigas #116 slot 0 ($7E) failed"
+    assert run_ai_clean_status(116, 9)[:3] == (0x79, 30, 0), "Thunder Gigas #116 slot 3 ($79) failed"
+    assert run_ai_clean_status(116, 5)[0] == 0x00, "Thunder Gigas #116 slot 2 ($00 phys) failed"
+
+    # Regular non-boss enemies: #14 (AI $00) & #96 (AI $24)
+    assert run_ai_clean_status(14, 0)[:3] == (0x4E, 10, 0), "Enemy #14 slot 0 ($4E) failed"
+    act_14_5, dmg_14_5, ev_14_5, st_14_5 = run_ai_clean_status(14, 13)
+    assert (act_14_5, dmg_14_5, ev_14_5) == (0x5A, 0, 0) and (st_14_5 & 0x08) != 0, (
+        f"Enemy #14 slot 5 ($5A eff_type $04 status $08) failed: {(act_14_5, dmg_14_5, ev_14_5, st_14_5)}"
+    )
+    assert run_ai_clean_status(96, 0)[:3] == (0x78, 14, 0), "Enemy #96 slot 0 ($78) failed"
+    assert run_ai_clean_status(96, 1)[0] == 0x00, "Enemy #96 slot 1 ($00 phys) failed"
+
+    # Out-of-range AI ID ($FF >= 58) & act >= 134 ($86/$87) safe physical fallback
+    assert run_ai_clean_status(0, 0)[0] == 0x00, "OOB ai_id ($FF) enemy #0 should fall back to physical"
+    assert run_ai_clean_status(97, 0)[0] == 0x87, "Enemy #97 (AI $25) slot 0 should record act $87 and fall back safely"
+    assert run_ai_clean_status(110, 1)[0] == 0x86, "Enemy #110 (AI $2F) slot 1 should record act $86 and fall back safely"
+    print("  [PASS] All-enemy NES AI: #108 ($2E/eff$04), Gigas #114-#116 ($2B/$32/$33), #14 ($00/eff$04), #96 ($24) & OOB $FF/$86/$87 fallbacks verified")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
