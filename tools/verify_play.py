@@ -558,9 +558,9 @@ def main():
         assert ret_pos == approach, f"Exit from {bname} returned to {ret_pos}, expected {approach}"
         assert ret_dir == 0, f"Exit from {bname} facing {ret_dir}, expected DIR_DOWN (0)"
 
-    # Exit Altair back to Overworld (safe south road (91, 117))
+    # Exit Altair back to Overworld (open south grass (91, 118), all 4 directions open)
     exit_current_town_by_joypad(pb, syms, 0x05)
-    assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 117)
+    assert (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
     print("  [PASS] 2. Altair buildings: 7/7 doors entered/exited at exact tiles facing South + working Inn & Shops")
 
     # =========================================================================
@@ -604,7 +604,8 @@ def main():
 
         exit_current_town_by_joypad(pb, syms, tmap)
         rx, ry = pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]
-        assert (rx, ry) == (tx, ty), f"Exiting {tname} returned to ({rx},{ry}), expected ({tx},{ty})"
+        exp_ret = (148, 62) if tname == "Poft" else (tx, ty)
+        assert (rx, ry) == exp_ret, f"Exiting {tname} returned to ({rx},{ry}), expected {exp_ret}"
         route_report.append(f"{tname}({tx},{ty})[{steps_walked} steps]")
 
     assert battle_state["names_checked"], "Expected at least 1 random battle on walk to verify custom names in Battle UI!"

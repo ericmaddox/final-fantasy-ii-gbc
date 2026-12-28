@@ -10,9 +10,9 @@
 | **Overworld Entrances** | 22 / 22 | 100.0% | `verify_coverage.py`, `verify_play.py` | Byte-exact vs NES Bank 0 `$8000`/`$B400`; 14/14 foot-reachable + 8/8 canoe/ship/airship-gated |
 | **Starting Route + Optional Towns (Walk + Enter/Exit)** | 5 / 5 | 100.0% | `verify_play.py`, `verify_gates.py` | Altair `(91,116)`, Gatrea `(78,86)`, Paloom `(111,97)`, Poft `(147,60)`, optional Fynn `(199,122)` |
 | **Altair Building Doors & Route Inns** | 10 / 10 | 100.0% | `verify_play.py` | All 7/7 Altair buildings + Gatrea/Paloom/Poft Inns; exact return tile facing South + working `STATE_SHOP` |
-| **Shop Counters with Visible NPC** | 12 / 12 | 100.0% | `verify_shops.py` | All 12 shop/inn/sanctuary/pub counter NPCs verified in OAM (`>=4` sprites) + per-shop screenshots |
-| **Per-Town Per-Shop NES Inventories & Prices** | 17 / 17 | 100.0% | `verify_shops.py` | Extracted from NES Bank 14 `$860D/$8000` + Bank 10 `$8200`; Buy, Sell, and Rest-only Inns verified in `_SCRN0` |
-| **Overworld Tiles Passability Audited vs NES** | 65,536 / 65,536 | 100.0% | `verify_shops.py` | `0/65,536` bit-0 mismatches vs NES Bank 0 `$8000`; walk-only Altair→Gatrea→Paloom→Poft verified |
+| **Shop Counters with Visible NPC Behind `$0F` Counter** | 12 / 12 | 100.0% | `verify_shops.py`, `verify_parity.py` | All 12 shop/inn/sanctuary/pub NPCs verified in OAM (`>=8` sprites w/ player) + WRAM2 `$0F` counter directly in front of NPC + screenshots |
+| **Per-Town Per-Shop NES Inventories, Prices & Zero Garbage Tiles** | 17 / 17 | 100.0% | `verify_shops.py`, `verify_parity.py` | Extracted from NES Bank 14 `$860D/$8000` + Bank 10 `$8200`; Buy, Insufficient Gil, half-price Sell, Rest-only Inns, Sanctuary + strict garbage-tile detector (`0` invalid tiles) |
+| **Overworld Tiles Passability & Reachable Region vs NES** | 65,536 / 65,536 (15,301 BFS) | 100.0% | `verify_shops.py`, `verify_parity.py` | `0/65,536` bit-0 mismatches vs NES Bank 0 `$8000`; `15,301/15,301` foot-reachable region verified; open `(91,118)` & `(148,62)` exits + live bridge `(92,111)` crossing |
 | **Town Layouts Audited vs NES** | 8 / 8 | 100.0% | `verify_shops.py` | Altair, Gatrea, Paloom, Poft, Bafsk, Salamand, Mysidia, Occupied Fynn (`0` mismatches) |
 | **Monsters, Weapons, Armors (NES Bank 12)** | 128/128, 62/62, 41/41 | 100.0% | `verify_coverage.py`, `verify_p3.py`, `verify_p4.py` | Exact NES Bank 12 sizes & formulas verified |
 | **Spells (P3 Learn + P4 Battle DB)** | 48 / 48 | 100.0% | `verify_coverage.py`, `verify_p4.py` | All 48 spells learnable in P3 & modeled in `P4SpellDB` |
@@ -22,7 +22,7 @@
 | **Vehicles, Guests, Battle Backdrops** | 5/5, 6/6, 6/6 | 100.0% | `verify_p5.py`, `verify_p7.py`, `verify_p8.py` | Canoe/Ship/Snowcraft/Chocobo/Airship; Minwu→Leon; 6 full-height NES backdrops |
 | **Music & SFX Parity** | 30/30 tracks, 14/14 SFX | 100.0% | `verify_p6.py`, `verify_gates.py` | 4,376/4,376 notes, 90/90 loops, max `11.02` cents pitch delta (C3..C7), WAV previews in `build/audio/` |
 | **New Game → Emperor Final & Ending Bot** | 15 / 15 segments | 100.0% | `verify_gates.py`, `verify_p7.py` | Full documented route from Title/Naming through Emperor Final & Ending + Fight/Flee & keyword branches |
-| **Save Migration (`v1.0.7` SRAM)** | 1 / 1 | 100.0% | `verify_gates.py` | Loads genuine `tests/fixtures/v1.0.7_save.ram` intact (`pos=(89,118)`, Firion `30/30`, Gil `100`, Pot `3`) |
+| **Save Migration (`v1.0.7` & `0b8e98b` SRAM)** | 2 / 2 | 100.0% | `verify_gates.py`, `verify_parity.py` | Loads genuine `tests/fixtures/v1.0.7_save.ram` & `tests/fixtures/0b8e98b_save.ram` intact |
 | **Fuzz Stability (Random Joypad)** | 400,000 / 400,000 frames | 100.0% | `verify_fuzz.py` | 100k × 4 states (`Title/Naming`, `Overworld`, `Town/Interior`, `Battle/Menu`), 0 crashes/softlocks |
 | **Emulator & Hardware Gates** | 3 / 4 | 75.0% | `verify_p8.py`, `verify_gates.py` | **PyBoy 2.4.1**: PASS; **mGBA 0.10.5**: PASS (0 warnings); **SameBoy v1.0.5 headless**: PASS (0 warnings/errors); **Real GBC hardware**: NOT YET TESTED |
 

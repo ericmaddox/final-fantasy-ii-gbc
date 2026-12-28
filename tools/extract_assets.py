@@ -679,7 +679,7 @@ def main():
             elif ch == "?":
                 res.append(0x55)
             else:
-                res.append(0x09)  # TILE_BLUE
+                res.append(0x01)  # TILE_BLUE (solid blue window fill, NOT $09 corner!)
         return res
 
     # Exact NES Bank 14 $860D shop offsets (8 bytes each: 4 x [item_id, price_idx])

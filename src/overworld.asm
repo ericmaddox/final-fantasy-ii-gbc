@@ -621,13 +621,22 @@ OverworldUpdate::
     ld [wP5CmdArg0], a
     ld a, 9 ; P5EnterFromOverworld
     call P5DispatchCmd
-    ; For Altair (prop1=1), return to open south road (91, 117) clear of $7C entrance tiles
+    ; For Altair (prop1=1), return to open south grass (91, 118) with all 4 directions open
     ld a, [wEnteredTown]
     cp 1
-    jp nz, .doneFrame
+    jr nz, .chkPoftRet
     ld a, 91
     ld [wP5OwRetX], a
-    ld a, 117
+    ld a, 118
+    ld [wP5OwRetY], a
+    jp .doneFrame
+.chkPoftRet:
+    ; For Poft (prop1=4), return to open south grass (148, 62) clear of wall tile (147, 61)
+    cp 4
+    jp nz, .doneFrame
+    ld a, 148
+    ld [wP5OwRetX], a
+    ld a, 62
     ld [wP5OwRetY], a
     jp .doneFrame
 

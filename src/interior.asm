@@ -1650,14 +1650,14 @@ InteriorNPCTable:
     db $10, 25,  5, 11, $14, 2 ; Altair Armor Shopkeeper  (behind counter y=6)
     db $11,  5, 23, 12, $18, 1 ; Altair Magic Shopkeeper  (behind counter y=24)
     db $27, 25, 23, 13, $14, 2 ; Item Shopkeeper          (behind counter y=24)
-    db $2B, 15, 24, 14, $10, 1 ; Innkeeper                (at Inn counter)
-    db $2C,  9, 22, 15, $18, 1 ; Sanctuary Priest         (at Sanctuary altar)
+    db $2B, 16, 21, 14, $10, 1 ; Innkeeper                (behind Inn counter $0F at y=22)
+    db $2C,  9, 20, 15, $18, 1 ; Sanctuary Priest         (at Sanctuary altar y=19)
     db $12,  5,  5, 16, $14, 2 ; Gatrea Weapon Shopkeeper (behind counter y=6)
     db $13, 25,  5, 17, $14, 2 ; Gatrea Armor Shopkeeper  (behind counter y=6)
     db $14,  5,  5, 18, $14, 2 ; Paloom/Poft Weapon Shopkeeper (behind counter y=6)
     db $15, 25,  5, 19, $14, 2 ; Paloom/Poft Armor Shopkeeper  (behind counter y=6)
     db $16,  5, 23, 20, $18, 1 ; Paloom/Poft Magic Shopkeeper  (behind counter y=24)
-    db $18,  9, 24, 21, $14, 2 ; Poft Pub Barkeep              (behind bar)
+    db $18,  6, 19, 21, $14, 2 ; Poft Pub Barkeep              (behind Pub bar $0F at y=20)
     db $FF
 
 ; FindNPCAtDE - checks if any NPC on wIntMapId is at (D, E)
