@@ -307,8 +307,13 @@ def main():
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x01) == 0, "Dreadnought destroyed before Sunfire!"
     place_in_interior_facing_up(pb, syms, 0x40, 15, 25)
     tap(pb, "a", 3, 15)
+    assert (read_wram3(pb, P7_KEY_LO) & 0x20) == 0, "Beat 7 flag flipped BEFORE winning boss battle!"
+    assert_story_boss_battle(pb, syms, "Beat 7 Flee", 108, 540, 40, 35, test_flee=True)
+    assert (read_wram3(pb, P7_KEY_LO) & 0x20) == 0, "Beat 7 flag flipped after FLEEING boss battle!"
+    tap(pb, "a", 3, 15)
+    assert_story_boss_battle(pb, syms, "Beat 7 Win", 108, 540, 40, 35, exp_gil=1000)
     assert (read_wram3(pb, P7_KEY_LO) & 0x20) != 0
-    print("  [PASS] Beat 7 (Kashuan Keep -> Sunfire)")
+    print("  [PASS] Beat 7 (Kashuan Keep NES #108 540HP/1000G Red Soul -> flee blocked, win -> Sunfire)")
 
     # Beats 8-9: Bafsk / Dreadnought ($0A) -> Dreadnought destroyed + Leila (150 HP) + Ship!
     place_in_interior_facing_up(pb, syms, 0x58, 15, 25)
@@ -334,8 +339,13 @@ def main():
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x08) == 0, "Cyclone cleared before Airship!"
     place_in_interior_facing_up(pb, syms, 0x0B, 15, 25)
     tap(pb, "a", 3, 15)
+    assert (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0, "Beat 11 flag flipped BEFORE winning boss battle!"
+    assert_story_boss_battle(pb, syms, "Beat 11 Flee", 116, 2500, 150, 150, test_flee=True)
+    assert (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0, "Beat 11 flag flipped after FLEEING boss battle!"
+    tap(pb, "a", 3, 15)
+    assert_story_boss_battle(pb, syms, "Beat 11 Win", 116, 2500, 150, 150, exp_gil=800)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x04) != 0 and (read_wram3(pb, P7_WORLD_FLAGS) & 0x04) != 0
-    print("  [PASS] Beat 11 (Mysidia Ultima -> Cid's Airship Unlocked)")
+    print("  [PASS] Beat 11 (Mysidia NES #116 2500HP/800G Thunder Gigas -> flee blocked, win -> Ultima + Airship)")
 
     # Beats 12-13: Fynn Castle / Cyclone ($41) -> Emperor 1 + Leon (1098 HP)!
     place_in_interior_facing_up(pb, syms, 0xE0, 15, 25)
