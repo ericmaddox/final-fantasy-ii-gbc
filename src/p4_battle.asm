@@ -1250,23 +1250,24 @@ P4CastBattleSpellImpl::
     ld [wP4CmdRes0], a
     ret
 
-; Shared helper for NES Bank 12 $B77F/$B789/$B64E additive stat buffs:
+; Shared helper for NES Bank 12 $B77F/$B789/$B64E/$B80A additive stat buffs:
 ;   HL = base array (wP4CharDefMod / MdefMod / EvaMod / AtkMod), C = per-success power
-;   NES Bank 12 $85D9 power bytes verified from ROM:
-;     - Blink   (GBC 15, NES idx $25, eff $07 @ $B64E): b2 (pow) = 20 (was placeholder 10)
-;     - Berserk (GBC 17, NES idx $12, eff $15 @ $B789): b2 (pow) =  5 (was placeholder  8)
-;     - Protect (GBC 13, NES idx $1B, eff $0A @ $B77F): b2 (pow) =  0 in $85D9; keeps 8 fallback
-;     - Shell   (GBC 14): no distinct eff handler in NES $BE1E; keeps 8 fallback
+;   NES Bank 12 $85D9 (0-based indices) & $BE1E handlers verified from ROM:
+;     - Blink   (GBC 15, NES idx $24, eff $07 @ $B64E): b2 (pow) = 20
+;     - Berserk (GBC 17, NES idx $11, eff $15 @ $B789): b2 (pow) =  5
+;     - Protect (GBC 13, NES idx $19, eff $0E @ $B80A): adds +1 * successes to target[$00] (DEF)
+;       (note: idx $1A, eff $0A @ $B77F has pow=0 in $85D9; $B80A handles eff $0E/$0F)
+;     - Shell   (GBC 14, NES idx $1B, eff $0F @ $B80A): adds +1 * successes to target[$03] (MDEF)
 ;   1) successes = P4RollAiSuccesses(spell_lv, wP4SpAcc) ($BD7F)
 ;   2) If successes == 0: miss (returns 0 in wP4CmdRes0)
 ;   3) target_mod = min(255, target_mod + C * successes)
 .doPartyProtectBuff:
     ld hl, wP4CharDefMod
-    ld c, 8             ; fallback (NES $85D9 idx $1B has pow=0)
+    ld c, 1             ; exact NES Bank 12 $B80A eff $0E (idx $19): target[$00] += successes
     jr .doPartyStatBuffCommon
 .doPartyShellBuff:
     ld hl, wP4CharMdefMod
-    ld c, 8             ; fallback (no distinct NES $BE1E handler)
+    ld c, 1             ; exact NES Bank 12 $B80A eff $0F (idx $1B): target[$03] += successes
     jr .doPartyStatBuffCommon
 .doPartyBlinkBuff:
     ld hl, wP4CharEvaMod
