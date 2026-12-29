@@ -607,8 +607,8 @@ def main():
         return rng_tbl[(s + 1) & 0xFF]
     def find_seed_double_hit():
         for s in range(256):
-            r1 = sim_rng(s); r2 = sim_rng(s + 1); r3 = sim_rng(s + 2); r4 = sim_rng(s + 3)
-            if (r1 & 0x7F) >= 20 and (r2 & 0x1F) != 0 and (r3 & 0x7F) >= 20 and (r4 & 0x1F) != 0:
+            r2 = sim_rng(s + 1); r4 = sim_rng(s + 3)
+            if (r2 % 100) >= 5 and (r4 % 100) >= 5:
                 return s
         raise RuntimeError("No double-hit non-crit seed found")
 
@@ -623,14 +623,14 @@ def main():
     p3_run(4, 0, 0, 0x55)
     p3_run(4, 0, 1, 0x54)
     # 1) Default wP4CharHitMod=20 => 2 hits, full damage
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     assert pb.memory[hit_mod_addr] == 20
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_20, crit_20, hits_20, _ = p4_run(2, 0, 0)
     assert hits_20 == 2 and crit_20 == 0 and dmg_20 > 0, f"Dual-wield baseline failed: {(dmg_20, crit_20, hits_20)}"
     # 2) Exact NES $AF89..$AFAF: sum = raw_hits + hit_mod; if sum < 20 -> 1 else sum - 20
     # Dual-wield (raw_hits=2): hit_mod=19 -> sum=21 -> 1 hit (strictly lower dmg than 2 hits!)
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     pb.memory[hit_mod_addr] = 19
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_19, _, hits_19, _ = p4_run(2, 0, 0)
@@ -639,18 +639,18 @@ def main():
     pb.memory[hit_mod_addr] = 20
     assert exec_enemy_ai_preserve_mods(127, 11) == (0x71, 0, 0)
     assert pb.memory[hit_mod_addr] == 18
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     pb.memory[hit_mod_addr] = 18
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_18, _, hits_18, _ = p4_run(2, 0, 0)
     assert (dmg_18, hits_18) == (0, 0), f"Slow dual-wield hit_mod=18 (sum=20->0) failed: {(dmg_18, hits_18)}"
     # Dual-wield underflow boundary: hit_mod=1 (sum=3<20) -> 1, hit_mod=0 (sum=2<20) -> 1 (authentic NES $AFA9 floor!)
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     pb.memory[hit_mod_addr] = 1
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_1, _, hits_1, _ = p4_run(2, 0, 0)
     assert hits_1 == 1 and dmg_1 == dmg_19, f"NES $AFA9 floor hit_mod=1 failed: {(dmg_1, hits_1)}"
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     pb.memory[hit_mod_addr] = 0
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_0, _, hits_0, _ = p4_run(2, 0, 0)
@@ -658,17 +658,17 @@ def main():
     # Single-wield (raw_hits=1): hit_mod=20 -> 1, hit_mod=19 -> 0 (sum=20->0), hit_mod=18 -> 1 (sum=19<20->$AFA9 floor)
     p3_run(4, 0, 0, 0x53)
     p3_run(4, 0, 1, 0x31)
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     pb.memory[hit_mod_addr] = 20
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_s20, _, hits_s20, _ = p4_run(2, 0, 0)
     assert hits_s20 == 1
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     pb.memory[hit_mod_addr] = 19
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_s19, _, hits_s19, _ = p4_run(2, 0, 0)
     assert (dmg_s19, hits_s19) == (0, 0), f"Single-wield hit_mod=19 (sum=20->0) failed: {(dmg_s19, hits_s19)}"
-    p4_run(1, 4)
+    p4_run(1, 0); pb.memory[syms["wP4Enemies"] + 1] = 200
     pb.memory[hit_mod_addr] = 18
     pb.memory[syms["wP4RngSeed"]] = s_dh
     dmg_s18, _, hits_s18, _ = p4_run(2, 0, 0)
@@ -911,7 +911,7 @@ def main():
     print(f"  [PASS] Remaining EFF_BUFF spells: Protect=+{res_prot} DEF, Shell=+{res_shell} MDEF, Blink=+{res_blink} EVA%, Berserk=+{res_berk} ATK ({d_base}->{d_berk} dmg), Aura=$03, Dispel cleared EN_BUFF")
 
     # Verify Holy (11, NES $85D9 idx $25 pow=15), Ultima (12, idx $27 pow=25), & exact NES Bank 12 $BD11/$BC0F spell_lv scaling
-    def nes_player_spell_dmg(seed, sp_pow, spell_lv, sp_acc=100, mdef_cnt=2):
+    def nes_player_spell_dmg(seed, sp_pow, spell_lv, sp_acc=100, mdef_cnt=1):
         s = seed
         def step():
             nonlocal s
@@ -927,7 +927,7 @@ def main():
             dmg = min(255, dmg + min(255, sp_pow + var))
         return dmg
 
-    p4_run(1, 0, 0, 0, 0)  # Formation 0: Leg Eater (MDEF=2)
+    p4_run(1, 0, 0, 0, 0)  # Formation 0: NES #0 LegEater (MDEF=1x50%)
     write_wram3(pb, maria_base + 0x0C, 99)
     write_wram3(pb, maria_base + 0x13, 15)
     write_wram3(pb, maria_base + 0x30 + 14, 11)  # Holy (pow=15)

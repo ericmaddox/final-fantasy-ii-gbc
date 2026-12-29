@@ -129,9 +129,12 @@ P4InitFormationImpl::
     ld a, [wP4CmdArg0]
     ld [wP4FormationId], a
 
+    ; Unified NES DB path (always P4NesMonstersDecoded[0..127])
+    ld a, 1
+    ld [wP4UseNesDB], a
+
     ; Clear battle scratch
     xor a
-    ld [wP4UseNesDB], a
     ld [wP4BattleResult], a
     ld [wP4DroppedItem], a
     ld [wP4TotalGil], a
@@ -187,7 +190,7 @@ P4InitFormationImpl::
 ; Load monster ID A into wP4Enemies[wP4TmpIdx]
 LoadMonsterIntoSlot:
     ld c, a ; C = mon_id
-    ; Monster DB entry = P4MonsterDB + mon_id * 16
+    ; Monster DB entry = P4NesMonstersDecoded + mon_id * 16 (NES Bank 12 $87C3)
     swap a
     ld d, a
     and $0F
@@ -195,17 +198,10 @@ LoadMonsterIntoSlot:
     ld a, d
     and $F0
     ld l, a
-    ld a, [wP4UseNesDB]
-    or a
-    jr z, .useLegacyDB
     ld de, P4NesMonstersDecoded
-    jr .haveDB
-.useLegacyDB:
-    ld de, P4MonsterDB
-.haveDB:
     add hl, de
     ld d, h
-    ld e, l ; DE = &P4MonsterDB[mon_id]
+    ld e, l ; DE = &P4NesMonstersDecoded[mon_id]
 
     ld a, [wP4TmpIdx]
     call GetEnemyHL ; HL = &wP4Enemies[idx]
@@ -241,19 +237,11 @@ LoadMonsterIntoSlot:
     ld [hl], a ; EN_BUFF
     ; Populate battle-only wP4EnEvaCnt[slot] (byte 11: eva_blk) & wP4EnMdefCnt[slot] (byte 12: mdef_blk)
     ; DE currently points to db_entry + 10 (acc_pct)
-    ld a, [wP4UseNesDB]
-    or a
-    jr z, .evaCntZero
     inc de
     ld a, [de] ; byte 11: eva_blk
     ld b, a
     inc de
     ld a, [de] ; byte 12: mdef_blk
-    ld c, a
-    jr .storeEvaCnt
-.evaCntZero:
-    xor a
-    ld b, a
     ld c, a
 .storeEvaCnt:
     ld a, [wP4TmpIdx]
@@ -432,13 +420,8 @@ P4ResolvePhysAttackImpl::
     or [hl]
     ret z
 
-    ; 1) Evasion check:
-    ;    - NES DB (wP4UseNesDB != 0): exact NES Bank 12 $BBBE split eva_cnt / eva_pct roll
-    ;      (eva_blocks = P4RollAiSuccesses(wP4EnEvaCnt[slot], EN_EVA); >=1 block -> MISS)
-    ;    - Legacy DB (wP4UseNesDB == 0): preserve (P4NextRng() & $7F) < EN_EVA
-    ld a, [wP4UseNesDB]
-    or a
-    jr z, .legacyEva
+    ; 1) Evasion check: exact NES Bank 12 $BBBE split eva_cnt / eva_pct roll
+    ;    (eva_blocks = P4RollAiSuccesses(wP4EnEvaCnt[slot], EN_EVA); >=1 block -> MISS)
     push de
     ld hl, EN_EVA
     add hl, de
@@ -457,15 +440,6 @@ P4ResolvePhysAttackImpl::
     pop de
     or a
     ret nz              ; eva_blocks > 0 -> MISS!
-    jr .evaDone
-.legacyEva:
-    call P4NextRng
-    and $7F
-    ld hl, EN_EVA
-    add hl, de
-    cp [hl]
-    ret c ; rng < eva -> MISS!
-.evaDone:
 
     ; Compute weapon attack from lookup
     ld a, [wP4TmpWpn]
@@ -1416,13 +1390,8 @@ P4CastBattleSpellImpl::
 .dsGotAtk:
     ld [wP4TmpAiHits], a
 
-    ; mdef_blocks ($BD9C):
-    ;   - NES DB (wP4UseNesDB != 0): exact split P4RollAiSuccesses(wP4EnMdefCnt[slot], EN_MDEF)
-    ;   - Legacy DB (wP4UseNesDB == 0): preserve P4RollAiSuccesses(EN_MDEF, 50) proxy
+    ; mdef_blocks ($BD9C): exact split P4RollAiSuccesses(wP4EnMdefCnt[slot], EN_MDEF)
     push de
-    ld a, [wP4UseNesDB]
-    or a
-    jr z, .legacyMdef
     ld hl, EN_MDEF
     add hl, de
     ld a, [hl]          ; A = mdef_pct (0..100)
@@ -1444,14 +1413,6 @@ P4CastBattleSpellImpl::
     inc h
 .mdIdxNc:
     ld b, [hl]          ; B = mdef_blk (roll count)
-    jr .rollMdef
-.legacyMdef:
-    ld hl, EN_MDEF
-    add hl, de
-    ld b, [hl]
-    ld a, 50
-    ld [wP4TmpAiAcc], a
-.rollMdef:
     call P4RollAiSuccesses
     ld c, a
     pop de
@@ -2050,8 +2011,6 @@ P4FinalizeVictoryImpl::
     ld [wP4TotalGil + 1], a
     ld [wP4DroppedItem], a
     ld [wP4CmdRes1], a
-    ld [wP4TmpDropItem], a
-    ld [wP4TmpDropRate], a
     ld [wP4TmpIdx], a
 
     ld a, [wP4EnemyCount]
@@ -2066,14 +2025,7 @@ P4FinalizeVictoryImpl::
     push de
     ld a, [wP4TmpIdx]
     call GetEnemyHL
-    ld a, [wP4UseNesDB]
-    or a
-    jr nz, .gilFromNesBoss
-    ld a, [hl] ; EN_ID (offset 0)
-    cp 6       ; Guard P4DropTable bounds (entries 0..5)
-    jp nc, .gilNext
-    jr .gilFromLegacy
-.gilFromNesBoss:
+    ; Unified NES Bank 5 drop & Gil lookup ($A9D3) for all enemies
     ; Real NES Bank 5 drop & Gil lookup ($A9D3):
     ;   drop_groups[$B780] -> drop_lists[$B800] (8 slots)
     ;   roll = RNG(0..99), scan Y = 7..0 against thresholds[$AA4F] = [100,80,60,40,30,20,10,5]
@@ -2152,36 +2104,6 @@ P4FinalizeVictoryImpl::
     ld a, 6 ; P3InvAddItem (returns 1 safely if inventory full)
     call P3DispatchCmd
     jr .gilNext
-.gilFromLegacy:
-
-    ; Drop table: P4DropTable[mon_id * 4] = gil_lo, gil_hi, drop_item, drop_rate
-    ld l, a
-    ld h, 0
-    add hl, hl
-    add hl, hl
-    ld de, P4DropTable
-    add hl, de
-
-    ; Add 16-bit enemy Gil into wP4TotalGil
-    ld c, [hl]
-    inc hl
-    ld b, [hl]
-    inc hl
-    ld a, [wP4TotalGil]
-    add c
-    ld [wP4TotalGil], a
-    ld a, [wP4TotalGil + 1]
-    adc b
-    ld [wP4TotalGil + 1], a
-
-    ; Keep Enemy 0 drop item & drop rate for post-battle drop roll
-    ld a, [wP4TmpIdx]
-    or a
-    jr nz, .gilNext
-    ld a, [hl+]
-    ld [wP4TmpDropItem], a
-    ld a, [hl]
-    ld [wP4TmpDropRate], a
 .gilNext:
     pop de
     ld a, [wP4TmpIdx]
@@ -2209,27 +2131,7 @@ P4FinalizeVictoryImpl::
     adc b
     call WriteWRAM3HL
 
-    ; NES battles already rolled Bank 5 drop/Gil inside .gilFromNesBoss
-    ld a, [wP4UseNesDB]
-    or a
-    jr nz, .noDrop
-    ; Roll legacy Drop Table!
-    call P4NextRng
-    ld b, a
-    ld a, [wP4TmpDropRate]
-    cp b
-    jr c, .noDrop ; rng > drop_rate
-    jr z, .noDrop
-    ; Drop HIT! Add to P3 inventory via P3DispatchCmd cmd 6!
-    ld a, [wP4TmpDropItem]
-    ld [wP4DroppedItem], a
-    ld [wP4CmdRes1], a
-    ld [wP3CmdArg0], a
-    ld a, 1
-    ld [wP3CmdArg1], a
-    ld a, 6 ; P3InvAddItem
-    call P3DispatchCmd
-.noDrop:
+    ; Bank 5 drop/Gil already rolled per enemy inside .gilSumLp
 
     ; Apply Restored v1.0d Use-Based Stat Growth for all 4 party members!
     xor a
@@ -2428,35 +2330,11 @@ P4CheckPartyWipeImpl::
 ; ---------------------------------------------------------------------------
 ; Formations (9 bytes each: count, mon_id[0..7])
 P4FormationTable:
-    db 2, 0, 0, 0, 0, 0, 0, 0, 0 ; 0: 2 x Leg Eater
-    db 8, 2, 2, 2, 2, 1, 1, 1, 1 ; 1: 8-Enemy Swarm (4 Goblins + 4 Hornets)
-    db 1, 3, 0, 0, 0, 0, 0, 0, 0 ; 2: Zombie (Fire-weak)
-    db 1, 4, 0, 0, 0, 0, 0, 0, 0 ; 3: Ice Flan (Ice-resist, Fire-weak)
-    db 1, 5, 0, 0, 0, 0, 0, 0, 0 ; 4: Imperial Sergeant
-
-; Monster DB (16 bytes each: hp_lo, hp_hi, atk, def, eva, mdef, agi, weak, resist, immune, pad[6])
-P4MonsterDB:
-    ; 0: Leg Eater
-    db 30, 0, 10, 4,  5, 2,  8, 0, 0, 0, 0,0,0,0,0,0
-    ; 1: Hornet
-    db 24, 0,  9, 3, 12, 2, 14, 0, 0, 0, 0,0,0,0,0,0
-    ; 2: Goblin
-    db 20, 0,  8, 2,  4, 1,  7, 0, 0, 0, 0,0,0,0,0,0
-    ; 3: Zombie (Fire weak, Poison resist)
-    db 60, 0, 14, 4,  5, 4,  6, ELEM_FIRE, ELEM_POISON, 0, 0,0,0,0,0,0
-    ; 4: Ice Flan (Fire weak, Ice resist)
-    db 70, 0, 12, 16, 5, 4,  5, ELEM_FIRE, ELEM_ICE, 0, 0,0,0,0,0,0
-    ; 5: Imperial Sergeant
-    db 120,0, 24, 12,10, 8, 14, 0, 0, ELEM_DEATH, 0,0,0,0,0,0
-
-; Monster Gil & Drop Table (4 bytes each: gil_lo, gil_hi, drop_item, drop_rate / 256)
-P4DropTable:
-    db  35, 0, ITEM_POTION,      64 ; 0: Leg Eater
-    db  28, 0, ITEM_ANTIDOTE,    64 ; 1: Hornet
-    db  20, 0, ITEM_POTION,      80 ; 2: Goblin
-    db  50, 0, ITEM_ANTIDOTE,   128 ; 3: Zombie
-    db  60, 0, ITEM_ETHER,      128 ; 4: Ice Flan
-    db 200, 0, ITEM_MYTHRIL_SWD,128 ; 5: Imperial Sergeant
+    db 2,  0,  0,  0,  0,  0,  0,  0,  0 ; 0: 2 x LegEater (NES #0)
+    db 8, 95, 95, 95, 95,  2,  2,  2,  2 ; 1: 8-Enemy Swarm (4 x Goblin #95 + 4 x Hornet #2)
+    db 1, 22,  0,  0,  0,  0,  0,  0,  0 ; 2: Zombie (NES #22)
+    db 1, 78,  0,  0,  0,  0,  0,  0,  0 ; 3: BlkFlan (NES #78)
+    db 1,103,  0,  0,  0,  0,  0,  0,  0 ; 4: Sergeant (NES #103)
 
 ; All 48 FF2 NES Spells (6 bytes each: base_mp, power, acc, elem_or_stat, flags, effect_type)
 P4SpellDB:
@@ -3090,8 +2968,6 @@ wP4SpEff:        db
 wP4SpInt:        db
 wP4SpSpi:        db
 wP4SpRaw:        db
-wP4TmpDropItem:  db
-wP4TmpDropRate:  db
 wP4TmpAct:       db
 wP4ActWpnSlot::  ds 4   ; Per-char last-used weapon skill slot (0..7)
 wP4ActSpellSlot:: ds 4  ; Per-char last-cast spell slot (0..15)
