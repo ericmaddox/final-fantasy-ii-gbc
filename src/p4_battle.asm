@@ -727,6 +727,99 @@ P4NesArmorMagicPen:
     db  24,  40,  60,  80, 100, 100,   0,   2 ; $90..$97
     db   0 ; $98..$98
 
+; Return NES Bank 12 armor MDEF bonus for ID A ($70..$98 -> byte 1 of $8004, else 0).
+GetArmorMdefFromID:
+    cp $70
+    jr c, .zero
+    cp $99
+    jr nc, .zero
+    sub $70
+    push hl
+    ld hl, P4NesArmorMdef
+    add l
+    ld l, a
+    jr nc, .amdNc
+    inc h
+.amdNc:
+    ld a, [hl]
+    pop hl
+    ret
+.zero:
+    xor a
+    ret
+
+; Exact NES Bank 12 armor MDEF values (b12[$0004 + (id-$70)*6 + 1]) for IDs $70..$98 (41 bytes).
+; Verified against PRG CRC32 42095c30. E.g. Leather Cap $70=5, Ribbon $79=15, White/Black Robe $8B/$8C=26.
+P4NesArmorMdef:
+    db   5,   5,   5,  10,  10,  10,  10,  15 ; $70..$77
+    db  10,  15,  26,   5,   5,   5,  10,  10 ; $78..$7F
+    db  10,  10,  10,  10,  10,  15,  10,  10 ; $80..$87
+    db  10,  10,  10,  26,  26,  10,  10,   5 ; $88..$8F
+    db   5,  10,  10,  10,  10,  10,  15,  26 ; $90..$97
+    db  10 ; $98..$98
+
+; Compute party member's NES MDEF% from WRAM3 char ptr HL.
+; Formula: min(99, floor((STA + MAG) / 2) + 15 + sum(P4NesArmorMdef[HEAD, BODY, ARMS]))
+; Matches NES Bank 0 $8F80+$2D base for starting characters (Firion 22, Maria 20, Guy 25, Josef 37)
+; plus NES Bank 12 $8004 byte 1 equipped armor MDEF. Preserves HL; returns A = 0..99.
+P4CalcCharMdefPct:
+    push hl
+    ld d, h
+    ld e, l                ; DE = char base WRAM3 ptr
+    ld hl, P3C_STA
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a
+    ld b, 0
+    ld hl, P3C_MAG
+    add hl, de
+    call ReadWRAM3HL
+    add c
+    ld c, a
+    jr nc, .staMagNc
+    inc b
+.staMagNc:
+    srl b
+    rr c                   ; C = floor((STA + MAG) / 2)
+    ld a, c
+    add 15
+    jr nc, .baseNc
+    ld a, 99
+.baseNc:
+    ld c, a                ; C = floor((STA + MAG) / 2) + 15 (clamped)
+    ld hl, P3C_EQ_HEAD
+    add hl, de
+    call ReadWRAM3HL
+    call GetArmorMdefFromID
+    add c
+    jr nc, .armH
+    ld a, 99
+.armH:
+    ld c, a
+    ld hl, P3C_EQ_BODY
+    add hl, de
+    call ReadWRAM3HL
+    call GetArmorMdefFromID
+    add c
+    jr nc, .armB
+    ld a, 99
+.armB:
+    ld c, a
+    ld hl, P3C_EQ_ARMS
+    add hl, de
+    call ReadWRAM3HL
+    call GetArmorMdefFromID
+    add c
+    jr nc, .armA
+    ld a, 99
+.armA:
+    cp 100
+    jr c, .clampOk
+    ld a, 99
+.clampOk:
+    pop hl
+    ret
+
 ; Return NES Bank 12 weapon/shield magic interference penalty for ID A ($31..$6E -> 0..100, else 0).
 GetWeaponMagicPenFromID:
     cp $31
@@ -2666,8 +2759,8 @@ P4TryNesEnemyAI:
     ; Exact NES Bank 12 $BD11..$BD5B + $BC0F..$BC78 enemy spell-damage formula:
     ;   1) atk_hits = 0 if (elem & wP4CharBuffs[slot]) != 0 ($BDBC),
     ;      else P4RollAiSuccesses(spell_lv, wP4TmpAiAcc) ($BD7F -> $BBB3)
-    ;   2) mdef_blocks = P4RollAiSuccesses(target.P3C_EVA_CNT, target.P3C_SPI) ($BD9C -> $BBB3)
-    ;      (P3C_EVA_CNT/P3C_SPI used since separate MDEF fields are absent from 64B struct)
+    ;   2) mdef_blocks = P4RollAiSuccesses(wP4CharMdefCnt[slot], mdef_pct + ShellMod) ($BD9C -> $BBB3)
+    ;      (mdef_pct = min(99, floor((STA+MAG)/2)+15+armor_mdef(HEAD+BODY+ARMS)) from Bank 12 $8004[1])
     ;   3) net_hits = max(0, atk_hits - mdef_blocks) ($B5A1)
     ;      total_hits = spell_lv + net_hits ($BD1F..$BD2C)
     ;   4) For each hit: dmg += sp_pow + ((rng * (sp_pow + 1)) >> 8) ($BC0F..$BC78, clamped 255)
@@ -2699,19 +2792,24 @@ P4TryNesEnemyAI:
 .aiDmgGotAtk:
     ld [wP4TmpAiHits], a
 
-    ; 2) Magic-defense block rolls ($BD9C -> $BBB3)
+    ; 2) Magic-defense block rolls ($BD9C -> $BBB3):
+    ;    B = wP4CharMdefCnt[slot] (NES ($A1),$03; default 1 matching Bank 0 $8F80+$2C)
+    ;    C = min(99, floor((STA + MAG) / 2) + 15 + armor_mdef(HEAD+BODY+ARMS)) + wP4CharMdefMod[slot]
     pop hl
     push hl
-    ld de, P3C_EVA_CNT
-    add hl, de
-    call ReadWRAM3HL
-    ld b, a                ; B = target EVA_CNT (mdef roll count)
-    pop hl
+    call P4CalcCharMdefPct ; A = base MDEF% (0..99); preserves HL
+    ld c, a
+    ld a, [wP4CmdArg1]
+    and 3
     push hl
-    ld de, P3C_SPI
-    add hl, de
-    call ReadWRAM3HL
-    ld c, a                ; C = target SPI (mdef % per roll)
+    ld hl, wP4CharMdefCnt
+    add l
+    ld l, a
+    jr nc, .mdCntNc
+    inc h
+.mdCntNc:
+    ld b, [hl]             ; B = target MDEF block count
+    pop hl
     ld a, [wP4CmdArg1]
     and 3
     push hl
@@ -2929,6 +3027,13 @@ P4ResetPartyBattleMods:
     ld [hl+], a
     dec b
     jr nz, .rcbLp
+    ld hl, wP4CharMdefCnt
+    ld a, 1             ; default MDEF block count = 1 (NES Bank 0 $8F80+$2C starting value)
+    ld b, 4
+.rmcLp:
+    ld [hl+], a
+    dec b
+    jr nz, .rmcLp
     ret
 
 ; ---------------------------------------------------------------------------
@@ -2997,6 +3102,7 @@ wP4CharAtkMod::  ds 4   ; Per-char Berserk ($B789) ATK bonus (default 0, battle-
 wP4CharDefMod::  ds 4   ; Per-char Protect ($B77F) DEF bonus (default 0, battle-only)
 wP4CharEvaMod::  ds 4   ; Per-char Blink ($B64E) EVA% bonus (default 0, battle-only)
 wP4CharMdefMod:: ds 4   ; Per-char Shell MDEF bonus (default 0, battle-only)
+wP4CharMdefCnt:: ds 4   ; Per-char NES ($A1),$03 MDEF block count (default 1, battle-only)
 wP4TmpAiAcc:     db     ; Current NES AI spell accuracy (0..100)
 wP4TmpAiElem:    db     ; Current NES AI spell element mask (($9F),$28)
 wP4TmpAiLv:      db     ; Current NES AI spell level
