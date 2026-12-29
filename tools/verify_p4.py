@@ -187,26 +187,71 @@ def main():
 
     # ------------------------------------------------------------------
     # 2. Elemental Weakness (Fire 2x) & Resistance (Blizzard 0.5x)
+    #    Exact NES Bank 12 $B54C / $BD11..$BD5B / $BC0F..$BC77 differential check
     # ------------------------------------------------------------------
-    # Maria INT=15, Fire NES pow=10 ($85D9 idx $01) -> raw = 10+8+15 = 33. Zombie (Weak=Fire, MDEF=4) => 33*2 - 4 = 62!
-    p4_cmd(pyboy, syms, 1, 2)  # Formation 2: Zombie
-    dmg, _, _, _ = p4_cmd(pyboy, syms, 4, 1, 6, 0, 0)  # Maria casts Fire (spell 6) single
-    assert dmg == 62, f"Fire weakness mismatch: got {dmg}, expected 62"
+    def nes_spell_dmg(seed, sp_pow, spell_lv, sp_acc, mdef_cnt, weak=False, resist=False):
+        s = seed
+        def roll(cnt, acc):
+            nonlocal s
+            hits = 0
+            for _ in range(cnt):
+                s = next_rng(s)
+                if (s % 100) < acc:
+                    hits += 1
+            return hits
+        if resist:
+            atk_hits = 0
+        elif weak:
+            atk_hits = spell_lv
+        else:
+            atk_hits = roll(spell_lv, sp_acc)
+        mdef_blocks = roll(mdef_cnt, 50)
+        total_hits = min(255, spell_lv + max(0, atk_hits - mdef_blocks))
+        dmg = 0
+        for _ in range(total_hits):
+            s = next_rng(s)
+            var = s if sp_pow == 255 else ((s * (sp_pow + 1)) >> 8)
+            one = min(255, sp_pow + var)
+            dmg = min(255, dmg + one)
+        if weak:
+            dmg = min(255, dmg << 1)
+        elif resist:
+            dmg >>= 1
+        return dmg, s
 
-    # Maria INT=15, Blizzard NES pow=10 ($85D9 idx $02) -> raw=33. Ice Flan (Resist=Ice, MDEF=4) => (33>>1) - 4 = 12!
+    # Fire (NES $85D9 idx $00 pow=10, acc=100, lv=1) vs Zombie (Weak=Fire, MDEF=4)
+    p4_cmd(pyboy, syms, 1, 2)  # Formation 2: Zombie
+    pyboy.memory[syms["wP4RngSeed"]] = 0x55
+    exp_fire, _ = nes_spell_dmg(0x55, 10, 1, 100, 4, weak=True)
+    dmg, _, _, _ = p4_cmd(pyboy, syms, 4, 1, 6, 0, 0)  # Maria casts Fire (spell 6) single
+    assert dmg == exp_fire, f"Fire weakness mismatch: got {dmg}, expected {exp_fire}"
+
+    # Blizzard (NES $85D9 idx $01 pow=10, acc=100, lv=1) vs Ice Flan (Resist=Ice, MDEF=4)
     p4_cmd(pyboy, syms, 1, 3)  # Formation 3: Ice Flan
+    pyboy.memory[syms["wP4RngSeed"]] = 0x55
+    exp_bliz, _ = nes_spell_dmg(0x55, 10, 1, 100, 4, resist=True)
     dmg, _, _, _ = p4_cmd(pyboy, syms, 4, 1, 7, 0, 0)  # Maria casts Blizzard (spell 7) single
-    assert dmg == 12, f"Blizzard resist mismatch: got {dmg}, expected 12"
-    print("  [PASS] Elemental magic exact (NES $85D9 pow=10): Fire vs Zombie (2x weak)=62, Blizzard vs Ice Flan (0.5x resist)=12")
+    assert dmg == exp_bliz, f"Blizzard resist mismatch: got {dmg}, expected {exp_bliz}"
+    print(f"  [PASS] Elemental magic exact (NES Bank 12 $BD11/$BC0F, fixed seed): Fire vs Zombie (2x weak)={exp_fire}, Blizzard vs Ice Flan (0.5x resist)={exp_bliz}")
 
     # ------------------------------------------------------------------
     # 3. AoE Spell with NES Multi-Target 0.5x Penalty across 8-Enemy Swarm
     # ------------------------------------------------------------------
-    # 4 Goblins (MDEF=1) + 4 Hornets (MDEF=2). Fire AoE: raw = 33>>1 = 16 -> 4*15 + 4*14 = 116!
+    # 4 Goblins (MDEF=1) + 4 Hornets (MDEF=2). Fire AoE: per-hit pow = 10>>1 = 5
     p4_cmd(pyboy, syms, 1, 1)  # Formation 1: 8-Enemy Swarm
+    pyboy.memory[syms["wP4RngSeed"]] = 0x55
+    s_aoe = 0x55
+    exp_first = 0
+    exp_total = 0
+    for ei in range(8):
+        md = 1 if ei < 4 else 2
+        ed, s_aoe = nes_spell_dmg(s_aoe, 5, 1, 100, md)
+        if ei == 0:
+            exp_first = ed
+        exp_total = min(255, exp_total + ed)
     first_dmg, total_dmg, _, _ = p4_cmd(pyboy, syms, 4, 1, 6, 0, 1)  # AoE=1!
-    assert (first_dmg, total_dmg) == (15, 116), f"AoE Fire mismatch: {(first_dmg, total_dmg)}"
-    print("  [PASS] AoE Fire vs 8-Enemy Swarm: exact 0.5x split (first=15, total=116 across 8 enemies)")
+    assert (first_dmg, total_dmg) == (exp_first, exp_total), f"AoE Fire mismatch: {(first_dmg, total_dmg)} != {(exp_first, exp_total)}"
+    print(f"  [PASS] AoE Fire vs 8-Enemy Swarm: exact 0.5x NES split (first={exp_first}, total={exp_total} across 8 enemies)")
 
     # ------------------------------------------------------------------
     # 4. Status Infliction (Poison & Sleep), Poison Tick & Sleep Expiry
