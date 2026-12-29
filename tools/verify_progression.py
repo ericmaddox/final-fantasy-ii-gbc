@@ -904,6 +904,43 @@ def main():
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     print(f"  [PASS] Holy/Ultima NES Bank 12 $BD11/$BC0F differential: Holy lv1={d_holy_lv1}/lv3={d_holy_lv3}, Ultima lv1={d_ult_lv1}")
 
+    # Verify NES boss split EN_MDEF (wP4EnMdefCnt[0] = mdef_blk byte 12, EN_MDEF = mdef_pct byte 5)
+    dec_mon = open("build/assets/p4_nes_monsters_decoded.bin", "rb").read()
+    emp_id = 127
+    exp_mdef_pct = dec_mon[emp_id * 16 + 5]
+    exp_mdef_blk = dec_mon[emp_id * 16 + 12]
+    p4_run(9, emp_id, 0, 0, 0)  # P4InitNesBossImpl(#127 Emperor 2)
+    got_mdef_pct = pb.memory[syms["wP4Enemies"] + 10]
+    got_mdef_blk = pb.memory[syms["wP4EnMdefCnt"]]
+    assert (got_mdef_pct, got_mdef_blk) == (exp_mdef_pct, exp_mdef_blk), (
+        f"Emperor 2 MDEF split mismatch: got ({got_mdef_pct}, {got_mdef_blk}), expected ({exp_mdef_pct}, {exp_mdef_blk})"
+    )
+    def nes_boss_spell_dmg(seed, sp_pow, spell_lv, sp_acc, mdef_cnt, mdef_pct):
+        s = seed
+        def step():
+            nonlocal s
+            s = (s * 5 + 17) & 0xFF
+            return s
+        atk_hits = sum(1 for _ in range(spell_lv) if (step() % 100) < sp_acc)
+        mdef_blocks = sum(1 for _ in range(mdef_cnt) if (step() % 100) < mdef_pct)
+        total_hits = min(255, spell_lv + max(0, atk_hits - mdef_blocks))
+        dmg = 0
+        for _ in range(total_hits):
+            r = step()
+            var = r if sp_pow == 255 else ((r * (sp_pow + 1)) >> 8)
+            dmg = min(255, dmg + min(255, sp_pow + var))
+        return dmg
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + 0x30 + 14, 12)  # Ultima (pow=25, acc=100)
+    write_wram3(pb, p3_splv_base + 16 + 14, 2)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    exp_emp_dmg = nes_boss_spell_dmg(0x42, 25, 2, 100, exp_mdef_blk, exp_mdef_pct)
+    got_emp_dmg, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert got_emp_dmg == exp_emp_dmg, f"Emperor 2 Ultima split-MDEF mismatch: got {got_emp_dmg}, expected {exp_emp_dmg}"
+    write_wram3(pb, maria_base + 0x30 + 14, 0)
+    write_wram3(pb, p3_splv_base + 16 + 14, 0)
+    print(f"  [PASS] NES split EN_MDEF (#127 Emperor 2): mdef_blk={got_mdef_blk}, mdef_pct={got_mdef_pct}%, Ultima lv2={got_emp_dmg}")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 
