@@ -526,6 +526,7 @@ def main():
         for _ in range(30):
             pb.tick()
             if pb.memory[syms["wP4CmdReq"]] == 0:
+                pb.tick(); pb.tick()
                 break
         for i in range(4):
             pb.memory[hit_mod_addr + i] = saved_hm[i]
