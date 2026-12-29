@@ -55,4 +55,17 @@
 - **Flee (`Bank 12 $A7B3-$A7CC`):** `P4TryFleeImpl` (cmd 6) checks `wP4NoRun` (`$7B4B`), auto-succeeds on preemptive (`2`), and otherwise rolls `rand(0..100) < fleeing_char_agi`.
 - **WRAM/SRAM:** Battle-only WRAM0 (`wP4InitType`, `wP4NoRun`, `wP4RoundNum`, `wP4TurnIdx`, `wP4TurnOrder[12]`, `wP4TurnInit[12]`). Zero SRAM struct changes.
 - **Verification:** `tools/verify_turn_order_nes.py` (5/5 PASS), `tools/verify_p4.py` (updated flee assertion from `50+10-1=59` to NES `10` on `rng % 101`), `tools/verify_growth_nes.py` (updated flee assertion to NES `10`). Legacy `P4InitFormationImpl` keeps `wP4NoRun = 0` for the 5 synthetic wrapper formations `0..4`; `P4InitNesBossImpl` sets `wP4InitType = 0`, `wP4NoRun = 1`.
-- **Still open:** keyword/key-item/dialogue handlers, ending multi-part music (Tracks 27–29) and per-map music, Snowcraft/Chocobo/Cid fare parity, inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending.
+- **Still open:** ending multi-part music (Tracks 27–29) and per-map music, Snowcraft/Chocobo/Cid fare parity, inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending.
+
+## Keyword, Key-Item & Dialogue Handlers (PR #74)
+- **Coverage denominators (pinned NES ROM `PRG CRC32 42095c30`):**
+  - Keywords (Bank 10 `$ADAB`, tokens `$F1..$F3, $F5..$FD` matching `P7_KW_LO`/`P7_KW_HI`): **12/12** (was 2/12)
+  - Ask responses (`NPC × KW`, verbatim Bank 6 DTE): **28/28** (was 3/28)
+  - Item-show responses (`P7_KEY_LO`/`P7_KEY_HI`, verbatim Bank 6 DTE): **11/11** (was 1/11)
+  - Key-item events: **11/11** (was 1/11)
+  - NPC Talk entries (`0..9`): **10/10**
+  - Zero unintended refusals; `StrRefuseAsk` / `StrRefuseItem` fire only for unhandled `(npc_id, kw_id)` / `(npc_id, ki_id)` pairs.
+- **Extraction:** `tools/extract_assets.py` extracts 36 unique verbatim compressed NES Bank 6 dialogue entries (`NesDlg_B6_Id001..Id210`) into `build/assets/nes_dialogue_p2.inc` directly from the Bank 6 pointer table (`$8000`).
+- **WRAM/SRAM:** `SyncP7FlagsIntoP2` / `SyncP2FlagsToP7` keep WRAM0 dialogue mirrors (`wLearnedKeywords`/`Hi`, `wKeyItemsLo`/`Hi`) synced with WRAM3 `P7_KW_LO`/`HI` and `P7_KEY_LO`/`HI` (persisted by SRAM v2). Zero SRAM struct changes.
+- **Verification:** `tools/audit_dialogue_nes.py` (baseline 55 missing → 0 missing; `--selftest` catches removed handler), `tools/verify_dialogue_handlers.py` (4/4 PASS incl. SRAM v2 save/load round-trip), `tools/verify_p2.py` (PASS; updated Guard Ask Mythril from refusal to Bank 6 `#4` and moved refusal test to Guard Ask Dreadnought).
+- **Still open:** ending multi-part music (Tracks 27–29) and per-map music, Snowcraft/Chocobo/Cid fare parity, inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending.
