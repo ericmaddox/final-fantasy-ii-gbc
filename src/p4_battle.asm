@@ -55,7 +55,7 @@ DEF EFF_STATUS   EQU 5
 ; ---------------------------------------------------------------------------
 P4DispatchCmdImpl::
     dec a
-    cp 9
+    cp 12
     ret nc
     add a
     ld hl, .tbl
@@ -79,6 +79,9 @@ P4DispatchCmdImpl::
     dw P4FinalizeVictoryImpl
     dw P4CheckPartyWipeImpl
     dw P4InitNesBossImpl
+    dw P4RollTurnOrderImpl
+    dw P4NextTurnImpl
+    dw P4RollInitiationImpl
 
 ; ---------------------------------------------------------------------------
 ; P4NextRng - Deterministic 8-bit LCG: seed = (seed * 5 + 17) & $FF
@@ -150,6 +153,12 @@ P4InitFormationImpl::
     ld bc, 8
     call MemClear
     call P4InitGrowthState
+    xor a
+    ld [wP4InitType], a
+    ld [wP4NoRun], a
+    ld [wP4TurnIdx], a
+    inc a
+    ld [wP4RoundNum], a
 
     ; Look up formation template (count, mon_id_0..7)
     ld a, [wP4FormationId]
@@ -2059,25 +2068,30 @@ P4TickStatusesImpl::
     ret
 
 ; ---------------------------------------------------------------------------
-; 6. P4TryFleeImpl - NES flee formula: rng < (50 + party_agi - enemy_agi)
+; 6. P4TryFleeImpl - exact NES Bank 12 $A7B3-$A7CC flee check
+;   arg0 = fleeing char slot (0..3; default 0 = leader)
+;   1) If wP4NoRun != 0 ($7B4B): fail (0)
+;   2) If wP4InitType == 2 ($7B4A preemptive): auto-succeed (1)
+;   3) Else: rand(0..100) < char.AGI -> succeed (1), else fail (0)
 ; ---------------------------------------------------------------------------
 P4TryFleeImpl::
-    ; Read Firion AGI (leader) vs Enemy 0 AGI
-    ld hl, P3_PARTY_BASE + P3C_AGI
+    ld a, [wP4NoRun]
+    or a
+    jr nz, .fail
+    ld a, [wP4InitType]
+    cp 2
+    jr z, .fled
+    ld a, [wP4CmdArg0]
+    call GetP3CharHL
+    ld de, P3C_AGI
+    add hl, de
     call ReadWRAM3HL
-    add 50
-    ld b, a
-    ld a, [wP4Enemies + EN_AGI]
-    ld c, a
-    ld a, b
-    sub c
-    jr nc, .thrOk
-    ld a, 10
-.thrOk:
-    ld b, a ; B = flee threshold
-    call P4NextRng
-    cp b
+    ld c, a ; C = fleeing char AGI (NES ($9F)+$01)
+    ld a, 100
+    call P4RandInclusive ; 0..100 inclusive (NES Bank 15 $FD11 X=0 A=$64)
+    cp c
     jr c, .fled
+.fail:
     xor a
     ld [wP4CmdRes0], a
     ret
@@ -2887,6 +2901,12 @@ P4InitNesBossImpl::
     ld bc, 8
     call MemClear
     call P4InitGrowthState
+    xor a
+    ld [wP4InitType], a
+    ld [wP4TurnIdx], a
+    inc a
+    ld [wP4NoRun], a
+    ld [wP4RoundNum], a
     ld a, [wP4CmdArg0]
     and $7F ; clamp to 0..127
     jp LoadMonsterIntoSlot
@@ -3752,6 +3772,315 @@ P4ApplyNesGrowth:
     jp nz, .charLp
     ret
 
+; ---------------------------------------------------------------------------
+; NES Bank 11 ($8A20, 128 B) formation ambush threshold & ($8620 bit 3) no-run flag
+; ---------------------------------------------------------------------------
+P4NesAmbushRate:: INCBIN "p4_nes_ambush_rate.bin"
+P4NesFormNoRun::  INCBIN "p4_nes_form_norun.bin"
+
+; ---------------------------------------------------------------------------
+; 12. P4RollInitiationImpl - exact NES Bank 11 $983D-$986E & $98D4-$98E5
+;   arg0 = NES encounter/formation ID (0..127)
+;   ambush  = 1 if rand(0..99) < Bank11[$8A20 + (enc_id & $7F)] else 0
+;   preempt = 1 if rand(0..99) < leader.AGI ($6121) else 0
+;   If ambush == preempt -> wP4InitType = 0 (normal)
+;   Else wP4InitType = (preempt << 1) | ambush (1=ambush/back, 2=preemptive)
+;   wP4NoRun = Bank11[$8620 + (enc_id & $7F)*8] bit 3 ($08 -> $7B4B)
+;   Returns: res0 = wP4InitType, res1 = wP4NoRun, res2 = (preempt<<1)|ambush
+; ---------------------------------------------------------------------------
+P4RollInitiationImpl::
+    ld a, [wP4CmdArg0]
+    and $7F
+    ld c, a ; C = enc_id 0..127
+    ; Read ambush rate from P4NesAmbushRate[C]
+    ld hl, P4NesAmbushRate
+    ld b, 0
+    add hl, bc
+    ld d, [hl] ; D = ambush threshold
+    ; Roll 1: rand(0..99) < ambush_rate
+    ld a, 99
+    call P4RandInclusive
+    ld e, 0 ; E = ambush flag
+    cp d
+    jr nc, .noAmb
+    inc e
+.noAmb:
+    push bc
+    push de
+    ; Read leader AGI (P3_PARTY_BASE + P3C_AGI == NES $6121)
+    ld hl, P3_PARTY_BASE + P3C_AGI
+    call ReadWRAM3HL
+    ld d, a ; D = leader AGI
+    ; Roll 2: rand(0..99) < leader AGI
+    ld a, 99
+    call P4RandInclusive
+    ld b, 0 ; B = preempt flag
+    cp d
+    jr nc, .noPre
+    inc b
+.noPre:
+    pop de
+    ld a, b ; A = preempt (0/1)
+    sla a
+    or e    ; A = (preempt<<1) | ambush
+    ld [wP4CmdRes2], a
+    ld a, b
+    xor e   ; 0 if ambush == preempt
+    jr z, .initDone
+    ld a, [wP4CmdRes2]
+.initDone:
+    ld [wP4InitType], a
+    ld [wP4CmdRes0], a
+    pop bc
+    ; Read un-runnable flag from P4NesFormNoRun[C]
+    ld hl, P4NesFormNoRun
+    ld b, 0
+    add hl, bc
+    ld a, [hl]
+    ld [wP4NoRun], a
+    ld [wP4CmdRes1], a
+    ret
+
+; ---------------------------------------------------------------------------
+; 10. P4RollTurnOrderImpl - exact NES Bank 12 $A5AF-$A62B + $8F5E descending sort
+;   For each combatant c in 0..11 (0..3 party, 4..11 enemies 0..7):
+;     init[c] = (rand(1..40) + AGI[c]) & $FF
+;     order[c] = c
+;   Sort order[0..11] by init[c] descending (stable insertion sort on ties).
+;   Returns: res0 = order[0], res1 = init[order[0]], res2 = wP4InitType
+; ---------------------------------------------------------------------------
+P4RollTurnOrderImpl::
+    xor a
+    ld [wP4TurnIdx], a
+    ld [wP4TmpIdx], a
+.initLp:
+    ld a, [wP4TmpIdx]
+    ld c, a ; C = combatant 0..11
+    ; Roll 1..40 inclusive (NES Bank 12 $A5C9: X=1, A=$28 -> $FD11)
+    push bc
+    ld a, 39
+    call P4RandInclusive
+    inc a ; 1..40
+    pop bc
+    ld d, a ; D = roll
+    ; Read AGI[c]
+    ld a, c
+    cp 4
+    jr nc, .enAgi
+    push bc
+    push de
+    call GetP3CharHL
+    ld de, P3C_AGI
+    add hl, de
+    call ReadWRAM3HL
+    pop de
+    pop bc
+    jr .haveAgi
+.enAgi:
+    sub 4
+    push bc
+    push de
+    call GetEnemyHL
+    ld de, EN_AGI
+    add hl, de
+    ld a, [hl]
+    pop de
+    pop bc
+.haveAgi:
+    add d ; (roll + AGI) & $FF (matches 8-bit ADC at NES $A5DF/$A5FA)
+    ld e, a
+    ; Store wP4TurnInit[c] = E, wP4TurnOrder[c] = C
+    ld b, 0
+    ld hl, wP4TurnInit
+    add hl, bc
+    ld [hl], e
+    ld hl, wP4TurnOrder
+    add hl, bc
+    ld [hl], c
+    ld a, c
+    inc a
+    ld [wP4TmpIdx], a
+    cp 12
+    jr nz, .initLp
+
+    ; Stable descending insertion sort on wP4TurnOrder[0..11] by wP4TurnInit[order[i]]
+    ld c, 1 ; i = 1..11
+.sortOuter:
+    ld b, 0
+    ld hl, wP4TurnOrder
+    add hl, bc
+    ld d, [hl] ; D = key_id = order[i]
+    push bc
+    ld e, d
+    ld d, 0
+    ld hl, wP4TurnInit
+    add hl, de
+    ld a, [hl] ; A = key_init = init[key_id]
+    ld d, e    ; restore D = key_id
+    pop bc
+    ld e, a    ; E = key_init
+    ld a, c    ; j = i
+.sortInner:
+    or a
+    jr z, .sortInsert
+    push af    ; save j
+    push bc    ; save i
+    push de    ; save D=key_id, E=key_init
+    ; Compare init[order[j-1]] < key_init (shift right if strictly less)
+    dec a
+    ld c, a
+    ld b, 0
+    ld hl, wP4TurnOrder
+    add hl, bc
+    ld l, [hl]
+    ld h, 0
+    ld bc, wP4TurnInit
+    add hl, bc
+    ld a, [hl] ; A = init[order[j-1]]
+    pop de     ; D=key_id, E=key_init
+    pop bc     ; C=i
+    cp e
+    jr nc, .sortStop
+    pop af     ; A=j
+    push af    ; save j
+    push bc    ; save i
+    push de    ; save D=key_id, E=key_init
+    ; order[j] = order[j-1]
+    ld c, a
+    ld b, 0
+    ld hl, wP4TurnOrder
+    add hl, bc
+    ld d, h
+    ld e, l
+    dec hl
+    ld a, [hl]
+    ld [de], a
+    pop de
+    pop bc
+    pop af     ; A=j
+    dec a
+    jr .sortInner
+.sortStop:
+    pop af     ; restore j
+.sortInsert:
+    push bc
+    ld c, a
+    ld b, 0
+    ld hl, wP4TurnOrder
+    add hl, bc
+    ld [hl], d
+    pop bc
+    inc c
+    ld a, c
+    cp 12
+    jr nz, .sortOuter
+
+    ; Return first combatant, its init value, and current wP4InitType
+    ld a, [wP4TurnOrder]
+    ld [wP4CmdRes0], a
+    ld c, a
+    ld b, 0
+    ld hl, wP4TurnInit
+    add hl, bc
+    ld a, [hl]
+    ld [wP4CmdRes1], a
+    ld a, [wP4InitType]
+    ld [wP4CmdRes2], a
+    ret
+
+; ---------------------------------------------------------------------------
+; 11. P4NextTurnImpl - exact NES Bank 12 $A666-$A790 + $AB76-$AB78
+;   Walks wP4TurnOrder[wP4TurnIdx..11] skipping:
+;     - Party (0..3) during ambush (wP4InitType == 1) or KO/Stone/Sleep/Paralyze or HP==0
+;     - Enemy (4..11) during preemptive (wP4InitType == 2) or >= wP4EnemyCount or HP==0
+;   Returns: res0 = combatant (0..11) or $FF at end of round,
+;            res1 = wP4InitType, res2 = wP4RoundNum
+;   At end of round: clears wP4InitType=0 ($AB78), increments wP4RoundNum, resets wP4TurnIdx=0.
+; ---------------------------------------------------------------------------
+P4NextTurnImpl::
+.scanLp:
+    ld a, [wP4TurnIdx]
+    cp 12
+    jr nc, .endRound
+    ld c, a
+    ld b, 0
+    ld hl, wP4TurnOrder
+    add hl, bc
+    ld d, [hl] ; D = combatant 0..11
+    inc a
+    ld [wP4TurnIdx], a
+    ld a, d
+    cp 4
+    jr nc, .chkEnemy
+    ; Party slot 0..3
+    ld a, [wP4InitType]
+    cp 1
+    jr z, .scanLp ; ambush/back attack: party skips round 1 ($A732)
+    push de
+    ld a, d
+    call GetP3CharHL
+    push hl
+    ld de, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    or b
+    pop hl
+    pop de
+    jr z, .scanLp ; KO (HP == 0)
+    push de
+    ld de, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    pop de
+    and (STAT_KO | STAT_PARALYZE | STAT_SLEEP | STAT_STONE)
+    jr nz, .scanLp
+    jr .found
+.chkEnemy:
+    ; Enemy slot 4..11
+    ld a, [wP4InitType]
+    cp 2
+    jr z, .scanLp ; preemptive: enemies skip round 1 ($A6AB)
+    ld a, d
+    sub 4
+    ld c, a
+    ld a, [wP4EnemyCount]
+    cp c
+    jr z, .scanLp
+    jr c, .scanLp
+    push de
+    ld a, c
+    call GetEnemyHL
+    ld de, EN_HP_LO
+    add hl, de
+    ld a, [hl+]
+    or [hl]
+    pop de
+    jr z, .scanLp ; dead enemy
+.found:
+    ld a, d
+    ld [wP4CmdRes0], a
+    ld a, [wP4InitType]
+    ld [wP4CmdRes1], a
+    ld a, [wP4RoundNum]
+    ld [wP4CmdRes2], a
+    ret
+.endRound:
+    xor a
+    ld [wP4InitType], a ; NES Bank 12 $AB78: clear ambush/preemptive after round 1
+    ld [wP4TurnIdx], a
+    ld a, [wP4RoundNum]
+    inc a
+    ld [wP4RoundNum], a
+    ld [wP4CmdRes2], a
+    xor a
+    ld [wP4CmdRes1], a
+    ld a, $FF
+    ld [wP4CmdRes0], a
+    ret
+
 SECTION "P4BattleWRAM", WRAM0
 wP4EnemyCount::  db
 wP4Enemies::     ds 128 ; 8 x 16 bytes
@@ -3815,3 +4144,10 @@ wP4GrTmpLH:      db
 wP4GrTmpA:       db
 wP4GrTmpB:       db
 wP4GrEnd:
+
+wP4InitType::    db     ; NES $7B4A: 0=normal, 1=ambush/back attack, 2=preemptive strike
+wP4NoRun::       db     ; NES $7B4B: 0=runnable, 1=un-runnable
+wP4RoundNum::    db     ; Current battle round (1-based)
+wP4TurnIdx::     db     ; Current index into wP4TurnOrder (0..11)
+wP4TurnOrder::   ds 12  ; NES $7D5E..$7D69: sorted combatant IDs (0..3 party, 4..11 enemy)
+wP4TurnInit::    ds 12  ; NES $48..$53: (rand(1..40) + AGI) & $FF per combatant

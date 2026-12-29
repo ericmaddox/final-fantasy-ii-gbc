@@ -286,16 +286,16 @@ def main():
     # ------------------------------------------------------------------
     # 5. Flee Success & Failure (Forced Seeds)
     # ------------------------------------------------------------------
-    # Firion AGI=10, NES #0 LegEater hits/AGI=1 -> threshold = 50 + 10 - 1 = 59
+    # Exact NES Bank 12 $A7B3-$A7CC flee: rand(0..100) < fleeing char AGI (Firion AGI=10)
     p4_cmd(pyboy, syms, 1, 0)
-    pyboy.memory[syms["wP4RngSeed"]] = find_seed_for(lambda s: next_rng(s) >= 59)
-    fled, _, _, _ = p4_cmd(pyboy, syms, 6)
+    pyboy.memory[syms["wP4RngSeed"]] = find_seed_for(lambda s: (next_rng(s) % 101) >= 10)
+    fled, _, _, _ = p4_cmd(pyboy, syms, 6, 0)
     assert fled == 0 and pyboy.memory[syms["wP4BattleResult"]] == 0
 
-    pyboy.memory[syms["wP4RngSeed"]] = find_seed_for(lambda s: next_rng(s) < 59)
-    fled, _, _, _ = p4_cmd(pyboy, syms, 6)
+    pyboy.memory[syms["wP4RngSeed"]] = find_seed_for(lambda s: (next_rng(s) % 101) < 10)
+    fled, _, _, _ = p4_cmd(pyboy, syms, 6, 0)
     assert fled == 1 and pyboy.memory[syms["wP4BattleResult"]] == 2
-    print("  [PASS] Flee formula verified: failed when rng>=59, succeeded when rng<59 (BRES_FLED=2)")
+    print("  [PASS] Flee formula verified (NES Bank 12 $A7B3): failed when r>=10, succeeded when r<10 (BRES_FLED=2)")
 
     # ------------------------------------------------------------------
     # 6. Scripted Battle -> Restored v1.0d Growth + Drop Table Hit (Forced Seed)
