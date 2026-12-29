@@ -677,6 +677,7 @@ def main():
     #   drop_lists  = b5[0x3800 : 0x39E0] (60 x 8 B,    CPU $B800: <$F0 item, >=$F0 gil idx)
     #   gil_table   = b5[0x39E0 : 0x3A00] (16 x uint16, CPU $B9E0: 3..10000 Gil LE)
     #   (Bank 5 thresholds at $AA4F = [100, 80, 60, 40, 30, 20, 10, 5] for RNG 0..99)
+    open(os.path.join(OUT_DIR, "p4_nes_enemy_rank.bin"), "wb").write(b5[0x3700 : 0x3780])  # CPU $B700 enemy rank 1..7
     open(os.path.join(OUT_DIR, "p4_nes_drop_groups.bin"), "wb").write(b5[0x3780 : 0x3800])
     open(os.path.join(OUT_DIR, "p4_nes_drop_lists.bin"), "wb").write(b5[0x3800 : 0x39E0])
     open(os.path.join(OUT_DIR, "p4_nes_gil_table.bin"), "wb").write(b5[0x39E0 : 0x3A00])

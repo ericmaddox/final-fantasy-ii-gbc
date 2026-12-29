@@ -149,6 +149,7 @@ P4InitFormationImpl::
     ld hl, wP4ActWpnSlot
     ld bc, 8
     call MemClear
+    call P4InitGrowthState
 
     ; Look up formation template (count, mon_id_0..7)
     ld a, [wP4FormationId]
@@ -379,6 +380,19 @@ P4ResolvePhysAttackImpl::
     ld a, [hl]
     or ACT_PHYS
     ld [hl], a
+    ld a, [wP4CmdArg0]
+    and 3
+    ld hl, wP4GrAtkCnt
+    add l
+    ld l, a
+    jr nc, .gaNc
+    inc h
+.gaNc:
+    ld a, [hl]
+    cp 128
+    jr nc, .gaCap
+    inc [hl]
+.gaCap:
 
     ; Record actual weapon skill slot (0=Shield,1=Knife,2=Staff,3=Spear,4=Sword,5=Axe,6=Bow,7=Unarmed)
     ld a, [wP4TmpRH]
@@ -878,6 +892,19 @@ P4EnemyAttackCharImpl::
     ret nz ; AI cast a spell/status action (result already in wP4CmdRes0..2)
 
 .enPhysFallback:
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4GrPhysTgt
+    add l
+    ld l, a
+    jr nc, .gptNc
+    inc h
+.gptNc:
+    ld a, [hl]
+    inc a
+    jr z, .gptCap
+    ld [hl], a
+.gptCap:
     ld hl, EN_ATK
     add hl, de
     ld a, [hl]
@@ -1140,6 +1167,66 @@ P4CastBattleSpellImpl::
     inc h
 .ssNc:
     ld [hl], b
+    ; Increment NES Bank 5 per-slot spell cast count ($7CF7)
+    ld a, [wP4CmdArg0]
+    and 3
+    swap a
+    and $F0
+    add b
+    ld hl, wP4GrSpCnt
+    add l
+    ld l, a
+    jr nc, .gscNc
+    inc h
+.gscNc:
+    ld a, [hl]
+    inc a
+    jr z, .gscCap
+    ld [hl], a
+.gscCap:
+    ; Increment White (SPI, $7D43) or Black (INT, $7D3F) cast count using P4WhiteSpellMask
+    ld a, [wP4CmdArg1]
+    dec a
+    cp 48
+    jr nc, .gwbDone
+    ld c, a
+    srl a
+    srl a
+    srl a
+    ld hl, P4WhiteSpellMask
+    add l
+    ld l, a
+    jr nc, .gwmNc
+    inc h
+.gwmNc:
+    ld a, c
+    and 7
+    ld c, [hl]
+    jr z, .gwmBit
+.gwmSh:
+    srl c
+    dec a
+    jr nz, .gwmSh
+.gwmBit:
+    ld a, [wP4CmdArg0]
+    and 3
+    bit 0, c
+    jr z, .gIsBlk
+    ld hl, wP4GrWhtCnt
+    jr .gwbInc
+.gIsBlk:
+    ld hl, wP4GrBlkCnt
+.gwbInc:
+    add l
+    ld l, a
+    jr nc, .gwbNc
+    inc h
+.gwbNc:
+    ld a, [hl]
+    inc a
+    jr z, .gwbDone
+    ld [hl], a
+.gwbDone:
     pop de
 
     ; Exact NES Bank 12 $B52C spell accuracy:
@@ -2133,161 +2220,8 @@ P4FinalizeVictoryImpl::
 
     ; Bank 5 drop/Gil already rolled per enemy inside .gilSumLp
 
-    ; Apply Restored v1.0d Use-Based Stat Growth for all 4 party members!
-    xor a
-    ld [wP4TmpIdx], a
-.grLp:
-    ld a, [wP4TmpIdx]
-    ld hl, wP4ActFlags
-    add l
-    ld l, a
-    jr nc, .gNc
-    inc h
-.gNc:
-    ld a, [hl]
-    or a
-    jp z, .nextGr ; No valid actions -> NO growth (anti-exploit!)
-    ld [wP4TmpAct], a
-
-    ld a, [wP4TmpIdx]
-    call GetP3CharHL
-    ld d, h
-    ld e, l
-
-    ; Record growth flags in P3C_GROWTH_FLG
-    ld hl, P3C_GROWTH_FLG
-    add hl, de
-    ld a, [wP4TmpAct]
-    call WriteWRAM3HL
-
-    ; ACT_PHYS -> STR +1, Weapon XP +25 (level up at 100!)
-    ld a, [wP4TmpAct]
-    bit 0, a
-    jr z, .chkGrMag
-    ld hl, P3C_STR
-    add hl, de
-    call ReadWRAM3HL
-    inc a
-    call WriteWRAM3HL
-
-    ld a, [wP4TmpIdx]
-    ld hl, wP4ActWpnSlot
-    add l
-    ld l, a
-    jr nc, .gwsNc
-    inc h
-.gwsNc:
-    ld a, [hl]
-    and 7
-    ld c, a
-    ld b, 0
-    ld hl, P3C_WPN_XP
-    add hl, de
-    add hl, bc
-    call ReadWRAM3HL
-    add 25
-    cp 100
-    jr c, .wXpOk
-    sub 100
-    call WriteWRAM3HL
-    ld hl, P3C_WPN_LV
-    add hl, de
-    add hl, bc
-    call ReadWRAM3HL
-    inc a
-    call WriteWRAM3HL
-    jr .chkGrMag
-.wXpOk:
-    call WriteWRAM3HL
-
-.chkGrMag:
-    ; ACT_MAGIC -> INT +1, MAG +1, MaxMP +2, Spell Slot 0 XP +30 (level up at 100!)
-    ld a, [wP4TmpAct]
-    bit 1, a
-    jr z, .chkGrDmg
-    ld hl, P3C_INT
-    add hl, de
-    call ReadWRAM3HL
-    inc a
-    call WriteWRAM3HL
-    ld hl, P3C_MAG
-    add hl, de
-    call ReadWRAM3HL
-    inc a
-    call WriteWRAM3HL
-    ld hl, P3C_MAXMP_LO
-    add hl, de
-    call ReadWRAM3HL
-    add 2
-    call WriteWRAM3HL
-
-    ; Spell XP at P3_SPXP_BASE ($D140) + char*16 + wP4ActSpellSlot[char]
-    ld a, [wP4TmpIdx]
-    ld hl, wP4ActSpellSlot
-    add l
-    ld l, a
-    jr nc, .gssNc
-    inc h
-.gssNc:
-    ld a, [hl]
-    and $0F
-    ld b, a
-    ld a, [wP4TmpIdx]
-    swap a
-    and $F0
-    add $40
-    add b
-    ld l, a
-    ld h, HIGH(P3_SPXP_BASE)
-    call ReadWRAM3HL
-    add 30
-    cp 100
-    jr c, .sXpOk
-    sub 100
-    call WriteWRAM3HL
-    ld a, l
-    sub $40
-    ld l, a
-    call ReadWRAM3HL
-    inc a
-    call WriteWRAM3HL
-    jr .chkGrDmg
-.sXpOk:
-    call WriteWRAM3HL
-
-.chkGrDmg:
-    ; ACT_TOOK_DMG -> STA +1, MaxHP +5
-    ld a, [wP4TmpAct]
-    bit 2, a
-    jr z, .chkGrEva
-    ld hl, P3C_STA
-    add hl, de
-    call ReadWRAM3HL
-    inc a
-    call WriteWRAM3HL
-    ld hl, P3C_MAXHP_LO
-    add hl, de
-    call ReadWRAM3HL
-    add 5
-    call WriteWRAM3HL
-
-.chkGrEva:
-    ; ACT_EVADED -> AGI +1
-    ld a, [wP4TmpAct]
-    bit 3, a
-    jr z, .nextGr
-    ld hl, P3C_AGI
-    add hl, de
-    call ReadWRAM3HL
-    inc a
-    call WriteWRAM3HL
-
-.nextGr:
-    ld a, [wP4TmpIdx]
-    inc a
-    ld [wP4TmpIdx], a
-    cp 4
-    jp nz, .grLp
+    ; Apply exact NES Bank 5 ($A480-$A4B1, $A526-$A8F8) + Bank 12 ($AC94-$ACD4) growth
+    call P4ApplyNesGrowth
 
     ld a, BRES_VICTORY
     ld [wP4BattleResult], a
@@ -2484,6 +2418,21 @@ P4TryNesEnemyAI:
     jp z, .aiPhys
     cp 71
     jp nc, .aiPhys ; out of extracted range (1..70)
+    push af
+    ld a, [wP4CmdArg1]
+    and 3
+    ld hl, wP4GrMagTgt
+    add l
+    ld l, a
+    jr nc, .gmtNc
+    inc h
+.gmtNc:
+    ld a, [hl]
+    inc a
+    jr z, .gmtCap
+    ld [hl], a
+.gmtCap:
+    pop af
     push bc     ; save B = spell level
     ; eff = P4NesSpellEffs[(sp_id - 1) * 7]
     dec a
@@ -2937,9 +2886,871 @@ P4InitNesBossImpl::
     ld hl, wP4ActWpnSlot
     ld bc, 8
     call MemClear
+    call P4InitGrowthState
     ld a, [wP4CmdArg0]
     and $7F ; clamp to 0..127
     jp LoadMonsterIntoSlot
+
+
+; ---------------------------------------------------------------------------
+; NES Bank 5 ($B700, 128 B) enemy rank table (1..7)
+; ---------------------------------------------------------------------------
+P4NesEnemyRank:: INCBIN "p4_nes_enemy_rank.bin"
+
+; ---------------------------------------------------------------------------
+; P4InitGrowthState - clear battle-only growth counters and snapshot HP/MP
+; ---------------------------------------------------------------------------
+P4InitGrowthState:
+    ld hl, wP4GrAtkCnt
+    ld bc, wP4GrEnd - wP4GrAtkCnt
+    call MemClear
+    xor a
+    ld [wP4TmpIdx], a
+.snapLp:
+    ld a, [wP4TmpIdx]
+    call GetP3CharHL
+    ld d, h
+    ld e, l
+    ; Start HP -> wP4GrStartHP[idx*2]
+    ld hl, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    ld c, a
+    ld a, [wP4TmpIdx]
+    add a
+    ld hl, wP4GrStartHP
+    add l
+    ld l, a
+    jr nc, .shpNc
+    inc h
+.shpNc:
+    ld [hl], b
+    inc hl
+    ld [hl], c
+    ; Start MP -> wP4GrStartMP[idx*2]
+    ld hl, P3C_MP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    ld c, a
+    ld a, [wP4TmpIdx]
+    add a
+    ld hl, wP4GrStartMP
+    add l
+    ld l, a
+    jr nc, .smpNc
+    inc h
+.smpNc:
+    ld [hl], b
+    inc hl
+    ld [hl], c
+    ld a, [wP4TmpIdx]
+    inc a
+    ld [wP4TmpIdx], a
+    cp 4
+    jr nz, .snapLp
+    xor a
+    ld [wP4TmpIdx], a
+    ret
+
+; P4RandInclusive - returns random value in 0..A (A = max inclusive, 0..255)
+; Input: A = max inclusive; Output: A = RNG() % (max + 1)
+P4RandInclusive:
+    cp $FF
+    jp z, P4NextRng
+    inc a
+    ld b, a
+    call P4NextRng
+.modLp:
+    cp b
+    ret c
+    sub b
+    jr .modLp
+
+; P4Div16By16 - unsigned integer quotient BC = HL / DE (0 if DE==0)
+; Matches NES Bank 15 $FCC3. Output: BC = quotient
+P4Div16By16:
+    ld a, d
+    or e
+    jr nz, .divGo
+    ld bc, 0
+    ret
+.divGo:
+    ld bc, 0
+.divLp:
+    ld a, h
+    cp d
+    jr c, .divDone
+    jr nz, .divSub
+    ld a, l
+    cp e
+    jr c, .divDone
+.divSub:
+    ld a, l
+    sub e
+    ld l, a
+    ld a, h
+    sbc d
+    ld h, a
+    inc bc
+    jr .divLp
+.divDone:
+    ret
+
+; P4ComputeBattleRank - NES Bank 5 $A480-$A4B1: floor(sum($B700[mon_id]) / count)
+P4ComputeBattleRank:
+    ld a, [wP4EnemyCount]
+    or a
+    jr z, .rZero
+    ld c, a         ; C = count
+    ld b, 0         ; B = slot idx
+    ld hl, 0        ; HL = sum
+.rLp:
+    push hl
+    ld a, b
+    swap a
+    and $F0
+    ld hl, wP4Enemies
+    add l
+    ld l, a
+    jr nc, .rNc
+    inc h
+.rNc:
+    ld a, [hl]      ; EN_ID (0..127)
+    and $7F
+    ld hl, P4NesEnemyRank
+    add l
+    ld l, a
+    jr nc, .rkNc
+    inc h
+.rkNc:
+    ld e, [hl]
+    ld d, 0
+    pop hl
+    add hl, de
+    inc b
+    dec c
+    jr nz, .rLp
+    ld a, [wP4EnemyCount]
+    ld e, a
+    ld d, 0
+    call P4Div16By16
+    ld a, c
+    ld [wP4GrRank], a
+    ret
+.rZero:
+    xor a
+    ld [wP4GrRank], a
+    ret
+
+; P4StatUpAndLoss - NES Bank 5 $A831-$A88A
+; Input: DE = char base, wP4GrTmpA = count, wP4GrTmpB = rand max, B = gain offset, C = loss offset
+; Always uses loss chance $AC41/$AC42/$AC43 = 5 (rand(0,5) == 0).
+P4StatUpAndLoss:
+    ld a, [wP4GrTmpA]
+    or a
+    ret z
+    push bc
+    ld a, [wP4GrTmpB]
+    call P4RandInclusive
+    ld c, a
+    ld a, [wP4GrTmpA]
+    cp c
+    pop bc
+    ret c ; count < rand -> no gain
+    ; Gain stat if < 99 ($63)
+    push bc
+    ld l, b
+    ld h, 0
+    add hl, de
+    call ReadWRAM3HL
+    cp 99
+    pop bc
+    ret nc
+    push bc
+    inc a
+    call WriteWRAM3HL
+    ; Loss roll: rand(0, 5) == 0 -> loss stat -= 1 if >= 2
+    ld a, 5
+    call P4RandInclusive
+    pop bc
+    or a
+    ret nz
+    ld l, c
+    ld h, 0
+    add hl, de
+    call ReadWRAM3HL
+    cp 2
+    ret c
+    dec a
+    jp WriteWRAM3HL
+
+; P4ApplyNesGrowth - exact NES Bank 5 ($A526-$A8F8) + Bank 12 ($AC94-$ACD4)
+P4ApplyNesGrowth:
+    call P4ComputeBattleRank
+    xor a
+    ld [wP4TmpIdx], a
+.charLp:
+    xor a
+    ld [wP4GrHpQ], a
+    ld [wP4GrMpQ], a
+    ld a, [wP4TmpIdx]
+    call GetP3CharHL
+    ld d, h
+    ld e, l
+
+    ; Bank 5 $A538: skip if (status & $FE) != 0 (dead/petrified/etc.)
+    ld hl, P3C_STATUS
+    add hl, de
+    call ReadWRAM3HL
+    and $FE
+    jp nz, .nextChar
+
+    ; Record P3C_GROWTH_FLG from wP4ActFlags for menu/status display compatibility
+    ld a, [wP4TmpIdx]
+    ld hl, wP4ActFlags
+    add l
+    ld l, a
+    jr nc, .gfNc
+    inc h
+.gfNc:
+    ld a, [hl]
+    ld hl, P3C_GROWTH_FLG
+    add hl, de
+    call WriteWRAM3HL
+
+    ; --- 1. Weapon Skill XP (Bank 5 $A562-$A588, $A8C5-$A8F8, $AC35=10) ---
+    ld hl, P3C_EQ_RHAND
+    add hl, de
+    call ReadWRAM3HL
+    call GetWeaponSkillSlot
+    ld [wP4GrTmpRH], a
+    ld hl, P3C_EQ_LHAND
+    add hl, de
+    call ReadWRAM3HL
+    call GetWeaponSkillSlot
+    ld [wP4GrTmpLH], a
+
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrAtkCnt
+    add l
+    ld l, a
+    jr nc, .gacNc
+    inc h
+.gacNc:
+    ld a, [hl]
+    ld [wP4GrTmpA], a ; atk_cnt (0..128)
+
+    xor a
+    ld [wP4GrTmpSlot], a
+.wpnLp:
+    ld a, 10            ; $AC35 = 10
+    ld c, a
+    ld a, [wP4GrTmpSlot]
+    ld b, a
+    ld a, [wP4GrTmpRH]
+    cp b
+    jr nz, .wNoR
+    ld a, [wP4GrTmpA]
+    add c
+    ld c, a
+.wNoR:
+    ld a, [wP4GrTmpLH]
+    cp b
+    jr nz, .wNoL
+    ld a, [wP4GrTmpA]
+    add c
+    jr nc, .wNoOv
+    ld a, 128
+.wNoOv:
+    bit 7, a
+    jr z, .wLdone
+    ld a, 128
+.wLdone:
+    ld c, a
+.wNoL:
+    ; Bank 5 $A8C5: acc = C + battle_rank - 10
+    ld a, [wP4GrRank]
+    add c
+    sub 10
+    jr c, .nextWpn
+    ld c, a             ; C = acc
+    ; Read wpn_lv (cap 15 -> 16 display)
+    ld a, [wP4GrTmpSlot]
+    ld l, a
+    ld h, 0
+    add hl, de
+    push bc
+    ld bc, P3C_WPN_LV
+    add hl, bc
+    call ReadWRAM3HL
+    pop bc
+    cp 15
+    jr nc, .nextWpn
+    ld b, a             ; B = wpn_lv
+    ld a, c
+    sub b               ; acc - wpn_lv
+    jr c, .nextWpn
+    ld c, a             ; C = gain
+    ; wpn_xp += gain; if >= 100 -> wpn_lv++, wpn_xp = 0
+    ld a, [wP4GrTmpSlot]
+    ld l, a
+    ld h, 0
+    add hl, de
+    push bc
+    ld bc, P3C_WPN_XP
+    add hl, bc
+    call ReadWRAM3HL
+    pop bc
+    add c
+    cp 100
+    jr c, .wSaveXp
+    ; Level up!
+    push hl
+    ld bc, P3C_WPN_LV - P3C_WPN_XP
+    add hl, bc
+    call ReadWRAM3HL
+    cp 15
+    jr nc, .wSkipLv
+    inc a
+    call WriteWRAM3HL
+.wSkipLv:
+    pop hl
+    xor a
+.wSaveXp:
+    call WriteWRAM3HL
+.nextWpn:
+    ld a, [wP4GrTmpSlot]
+    inc a
+    ld [wP4GrTmpSlot], a
+    cp 8
+    jr nz, .wpnLp
+
+    ; --- 2. Spell Skill XP (Bank 5 $A593-$A5B5, $A8C5-$A8F8, $AC36=12) ---
+    xor a
+    ld [wP4GrTmpSlot], a
+.spLp:
+    ; Check P3C_SPELLS[slot] != 0
+    ld a, [wP4GrTmpSlot]
+    ld l, a
+    ld h, 0
+    add hl, de
+    ld bc, P3C_SPELLS
+    add hl, bc
+    call ReadWRAM3HL
+    or a
+    jr z, .nextSp
+    ; Read sp_cnt = wP4GrSpCnt[char*16 + slot]
+    ld a, [wP4TmpIdx]
+    swap a
+    and $F0
+    ld b, a
+    ld a, [wP4GrTmpSlot]
+    add b
+    ld hl, wP4GrSpCnt
+    add l
+    ld l, a
+    jr nc, .spCNc
+    inc h
+.spCNc:
+    ld a, [hl]
+    add 12              ; $AC36 = 12
+    ld c, a
+    ld a, [wP4GrRank]
+    add c
+    sub 10
+    jr c, .nextSp
+    ld c, a             ; C = acc
+    ; Read spell_lv at P3_SPLV_BASE + char*16 + slot
+    ld a, [wP4TmpIdx]
+    swap a
+    and $F0
+    ld l, a
+    ld a, [wP4GrTmpSlot]
+    add l
+    ld l, a
+    ld h, HIGH(P3_SPLV_BASE)
+    call ReadWRAM3HL
+    cp 15
+    jr nc, .nextSp
+    ld b, a
+    ld a, c
+    sub b
+    jr c, .nextSp
+    ld c, a             ; C = gain
+    ; P3_SPXP_BASE ($D140) + char*16 + slot
+    ld a, l
+    add $40
+    ld l, a
+    ld h, HIGH(P3_SPXP_BASE)
+    call ReadWRAM3HL
+    add c
+    cp 100
+    jr c, .sSaveXp
+    push hl
+    ld a, l
+    sub $40
+    ld l, a
+    ld h, HIGH(P3_SPLV_BASE)
+    call ReadWRAM3HL
+    cp 15
+    jr nc, .sSkipLv
+    inc a
+    call WriteWRAM3HL
+.sSkipLv:
+    pop hl
+    xor a
+.sSaveXp:
+    call WriteWRAM3HL
+.nextSp:
+    ld a, [wP4GrTmpSlot]
+    inc a
+    ld [wP4GrTmpSlot], a
+    cp 16
+    jr nz, .spLp
+
+    ; --- 3. Evasion Count XP (Bank 5 $A5B6-$A5C9, $A800, $AC37=7) ---
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrPhysTgt
+    add l
+    ld l, a
+    jr nc, .eptNc
+    inc h
+.eptNc:
+    ld a, [hl]
+    or a
+    jr z, .doMdefXp
+    ld c, a
+    ld a, [wP4GrRank]
+    add c
+    add 7               ; $AC37 = 7
+    ld c, a
+    ld hl, P3C_EVA_CNT
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    ld a, c
+    sub b
+    jr c, .doMdefXp
+    sub 10
+    jr c, .doMdefXp
+    ld c, a             ; C = gain
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrEvaXP
+    add l
+    ld l, a
+    jr nc, .exNc
+    inc h
+.exNc:
+    ld a, [hl]
+    add c
+    cp 100
+    jr c, .eSaveXp
+    xor a
+    ld [hl], a
+    ld hl, P3C_EVA_CNT
+    add hl, de
+    call ReadWRAM3HL
+    cp 15
+    jr nc, .doMdefXp
+    inc a
+    call WriteWRAM3HL
+    jr .doMdefXp
+.eSaveXp:
+    ld [hl], a
+
+.doMdefXp:
+    ; --- 4. MDEF Count XP (Bank 5 $A5CA-$A5DD, $A800, $AC38=14) ---
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrMagTgt
+    add l
+    ld l, a
+    jr nc, .emtNc
+    inc h
+.emtNc:
+    ld a, [hl]
+    or a
+    jr z, .doHpGr
+    ld c, a
+    ld a, [wP4GrRank]
+    add c
+    add 14              ; $AC38 = 14
+    ld c, a
+    ld a, [wP4TmpIdx]
+    ld hl, wP4CharMdefCnt
+    add l
+    ld l, a
+    jr nc, .mcNc
+    inc h
+.mcNc:
+    ld b, [hl]
+    ld a, c
+    sub b
+    jr c, .doHpGr
+    sub 10
+    jr c, .doHpGr
+    ld c, a
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrMdefXP
+    add l
+    ld l, a
+    jr nc, .mxNc
+    inc h
+.mxNc:
+    ld a, [hl]
+    add c
+    cp 100
+    jr c, .mSaveXp
+    xor a
+    ld [hl], a
+    ld a, [wP4TmpIdx]
+    ld hl, wP4CharMdefCnt
+    add l
+    ld l, a
+    jr nc, .mc2Nc
+    inc h
+.mc2Nc:
+    ld a, [hl]
+    cp 15
+    jr nc, .doHpGr
+    inc [hl]
+    jr .doHpGr
+.mSaveXp:
+    ld [hl], a
+
+.doHpGr:
+    ; --- 5. MaxHP Growth (Bank 5 $A5DE-$A609, $A7AC, $AC39=8, Bank 12 $AC94) ---
+    ld a, [wP4TmpIdx]
+    add a
+    ld hl, wP4GrStartHP
+    add l
+    ld l, a
+    jr nc, .gshNc
+    inc h
+.gshNc:
+    ld b, [hl]
+    inc hl
+    ld c, [hl]          ; BC = start_hp
+    ld hl, P3C_HP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld l, a
+    push hl
+    ld hl, P3C_HP_HI
+    add hl, de
+    call ReadWRAM3HL
+    ld h, a
+    pop af
+    ld l, a             ; HL = cur_hp
+    ; hp_loss = BC - HL (clamp 0 if cur_hp >= start_hp)
+    ld a, b
+    sub l
+    ld l, a
+    ld a, c
+    sbc h
+    ld h, a
+    jr c, .doMpGr
+    ld a, h
+    or l
+    jr z, .doMpGr
+    ; DE_div = hp_loss, HL_div = MaxHP
+    push de
+    push hl             ; save hp_loss
+    ld hl, P3C_MAXHP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a
+    inc hl
+    call ReadWRAM3HL
+    ld h, a
+    ld l, c             ; HL = MaxHP
+    pop de              ; DE = hp_loss
+    call P4Div16By16    ; BC = MaxHP / hp_loss
+    pop de              ; DE = char base
+    ld a, b
+    or a
+    jr nz, .doMpGr      ; q >= 256 -> skip
+    ld a, c
+    ld [wP4GrHpQ], a    ; save $52
+    push bc
+    ld a, 8             ; $AC39 = 8
+    call P4RandInclusive
+    pop bc
+    cp c
+    jr c, .doMpGr       ; rand < q -> skip (and clear hp_q? Bank 5 $A608 saves $4C even after $A7AC)
+    ; Grow MaxHP by STA, clamp 9999 ($270F)
+    ld hl, P3C_MAXHP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    ld c, a
+    ; Check >= 9999
+    ld a, c
+    cp $27
+    jr c, .hpAdd
+    jr nz, .doMpGr
+    ld a, b
+    cp $0F
+    jr nc, .doMpGr
+.hpAdd:
+    ld hl, P3C_STA
+    add hl, de
+    call ReadWRAM3HL
+    add b
+    ld b, a
+    ld a, c
+    adc 0
+    ld c, a
+    ; Clamp 9999 ($270F)
+    cp $27
+    jr c, .hpSave
+    jr nz, .hpClamp
+    ld a, b
+    cp $10
+    jr c, .hpSave
+.hpClamp:
+    ld b, $0F
+    ld c, $27
+.hpSave:
+    ld hl, P3C_MAXHP_LO
+    add hl, de
+    ld a, b
+    call WriteWRAM3HL
+    inc hl
+    ld a, c
+    call WriteWRAM3HL
+
+.doMpGr:
+    ; --- 6. MaxMP Growth (Bank 5 $A60A-$A62F, $A7AC, $AC3A=8, Bank 12 $ACB5) ---
+    ld a, [wP4TmpIdx]
+    add a
+    ld hl, wP4GrStartMP
+    add l
+    ld l, a
+    jr nc, .gsmNc
+    inc h
+.gsmNc:
+    ld b, [hl]
+    inc hl
+    ld c, [hl]          ; BC = start_mp
+    ld hl, P3C_MP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld l, a
+    push hl
+    ld hl, P3C_MP_HI
+    add hl, de
+    call ReadWRAM3HL
+    ld h, a
+    pop af
+    ld l, a             ; HL = cur_mp
+    ld a, b
+    sub l
+    ld l, a
+    ld a, c
+    sbc h
+    ld h, a
+    jr c, .doStrIntSpi
+    ld a, h
+    or l
+    jr z, .doStrIntSpi
+    push de
+    push hl
+    ld hl, P3C_MAXMP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld c, a
+    inc hl
+    call ReadWRAM3HL
+    ld h, a
+    ld l, c
+    pop de
+    call P4Div16By16
+    pop de
+    ld a, b
+    or a
+    jr nz, .doStrIntSpi
+    ld a, c
+    ld [wP4GrMpQ], a    ; save $53
+    push bc
+    ld a, 8             ; $AC3A = 8
+    call P4RandInclusive
+    pop bc
+    cp c
+    jr c, .doStrIntSpi
+    ld hl, P3C_MAXMP_LO
+    add hl, de
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    ld c, a
+    ; Check >= 999 ($03E7)
+    ld a, c
+    cp $03
+    jr c, .mpAdd
+    jr nz, .doStrIntSpi
+    ld a, b
+    cp $E7
+    jr nc, .doStrIntSpi
+.mpAdd:
+    ld hl, P3C_MAG
+    add hl, de
+    call ReadWRAM3HL
+    add b
+    ld b, a
+    ld a, c
+    adc 0
+    ld c, a
+    cp $03
+    jr c, .mpSave
+    jr nz, .mpClamp
+    ld a, b
+    cp $E8
+    jr c, .mpSave
+.mpClamp:
+    ld b, $E7
+    ld c, $03
+.mpSave:
+    ld hl, P3C_MAXMP_LO
+    add hl, de
+    ld a, b
+    call WriteWRAM3HL
+    inc hl
+    ld a, c
+    call WriteWRAM3HL
+
+.doStrIntSpi:
+    ; --- 7. STR / INT / SPI + Stat Loss (Bank 5 $A630-$A686, $A831, $AC3B-$AC3D, $AC41-$AC43) ---
+    ; STR ($AC3B=45, loss INT, $AC41=5)
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrAtkCnt
+    add l
+    ld l, a
+    jr nc, .gs1Nc
+    inc h
+.gs1Nc:
+    ld a, [hl]
+    ld [wP4GrTmpA], a
+    ld a, 45
+    ld [wP4GrTmpB], a
+    ld b, P3C_STR
+    ld c, P3C_INT
+    call P4StatUpAndLoss
+
+    ; INT ($AC3C=25, loss STA, $AC42=5)
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrBlkCnt
+    add l
+    ld l, a
+    jr nc, .gs2Nc
+    inc h
+.gs2Nc:
+    ld a, [hl]
+    ld [wP4GrTmpA], a
+    ld a, 25
+    ld [wP4GrTmpB], a
+    ld b, P3C_INT
+    ld c, P3C_STA
+    call P4StatUpAndLoss
+
+    ; SPI ($AC3D=15, loss STR, $AC43=5)
+    ld a, [wP4TmpIdx]
+    ld hl, wP4GrWhtCnt
+    add l
+    ld l, a
+    jr nc, .gs3Nc
+    inc h
+.gs3Nc:
+    ld a, [hl]
+    ld [wP4GrTmpA], a
+    ld a, 15
+    ld [wP4GrTmpB], a
+    ld b, P3C_SPI
+    ld c, P3C_STR
+    call P4StatUpAndLoss
+
+    ; --- 8. AGI (Bank 5 $A687-$A69C, $A88B, $AC3E=255) ---
+    ld hl, P3C_EVA_PCT
+    add hl, de
+    call ReadWRAM3HL
+    srl a
+    srl a               ; t = eva_pct >> 2
+    or a
+    jr z, .agiGrow      ; NES $A897/$A8BE quirk: t==0 grows AGI
+    ld c, a
+    push bc
+    ld a, 255
+    call P4RandInclusive
+    pop bc
+    cp c
+    jr z, .agiGrow
+    jr nc, .doStaGr     ; r > t -> skip
+.agiGrow:
+    ld hl, P3C_AGI
+    add hl, de
+    call ReadWRAM3HL
+    cp 99
+    jr nc, .doStaGr
+    inc a
+    call WriteWRAM3HL
+
+.doStaGr:
+    ; --- 9. STA (Bank 5 $A69D-$A6AE, $A88B, $AC3F=9) ---
+    ld a, [wP4GrHpQ]
+    or a
+    jr z, .doMagGr
+    ld c, a
+    push bc
+    ld a, 9
+    call P4RandInclusive
+    pop bc
+    cp c
+    jr z, .doMagGr
+    jr c, .doMagGr      ; grows only when rand > hp_q
+    ld hl, P3C_STA
+    add hl, de
+    call ReadWRAM3HL
+    cp 99
+    jr nc, .doMagGr
+    inc a
+    call WriteWRAM3HL
+
+.doMagGr:
+    ; --- 10. MAG (Bank 5 $A6AF-$A6C0, $A88B, $AC40=9) ---
+    ld a, [wP4GrMpQ]
+    or a
+    jr z, .nextChar
+    ld c, a
+    push bc
+    ld a, 9
+    call P4RandInclusive
+    pop bc
+    cp c
+    jr z, .nextChar
+    jr c, .nextChar     ; grows only when rand > mp_q
+    ld hl, P3C_MAG
+    add hl, de
+    call ReadWRAM3HL
+    cp 99
+    jr nc, .nextChar
+    inc a
+    call WriteWRAM3HL
+
+.nextChar:
+    ld a, [wP4TmpIdx]
+    inc a
+    ld [wP4TmpIdx], a
+    cp 4
+    jp nz, .charLp
+    ret
 
 SECTION "P4BattleWRAM", WRAM0
 wP4EnemyCount::  db
@@ -2984,3 +3795,23 @@ wP4TmpAiElem:    db     ; Current NES AI spell element mask (($9F),$28)
 wP4TmpAiLv:      db     ; Current NES AI spell level
 wP4TmpAiPow:     db     ; Current NES AI spell base power
 wP4TmpAiHits:    db     ; Current NES AI spell hit successes
+
+wP4GrAtkCnt::    ds 4   ; $7CF3 physical attack count per char (0..128)
+wP4GrBlkCnt::    ds 4   ; $7D3F Black spell cast count per char
+wP4GrWhtCnt::    ds 4   ; $7D43 White spell cast count per char
+wP4GrPhysTgt::   ds 4   ; $7D37 enemy physical target count per char
+wP4GrMagTgt::    ds 4   ; $7D3B enemy spell target count per char
+wP4GrSpCnt::     ds 64  ; $7CF7 per-char spell slot cast count (4 x 16)
+wP4GrStartHP::   ds 8   ; Pre-battle HP (4 x uint16 LE)
+wP4GrStartMP::   ds 8   ; Pre-battle MP (4 x uint16 LE)
+wP4GrRank::      db     ; Bank 5 $A480-$A4B1 battle rank (1..7)
+wP4GrEvaXP::     ds 4   ; Battle-only evasion XP (0..99)
+wP4GrMdefXP::    ds 4   ; Battle-only MDEF XP (0..99)
+wP4GrHpQ:        db     ; $52 saved HP quotient for STA growth
+wP4GrMpQ:        db     ; $53 saved MP quotient for MAG growth
+wP4GrTmpSlot:    db
+wP4GrTmpRH:      db
+wP4GrTmpLH:      db
+wP4GrTmpA:       db
+wP4GrTmpB:       db
+wP4GrEnd:

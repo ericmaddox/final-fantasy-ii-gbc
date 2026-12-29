@@ -323,13 +323,23 @@ def main():
     gil_lo, drop_it, _, _ = p4_cmd(pyboy, syms, 7)
     assert gil_lo == 0, f"Expected 0G on item-drop slot, got {gil_lo}"
     assert drop_it == 0x6A and inv_qty(pyboy, 0x6A) == pre_6a_qty + 1, f"Drop table #103 $6A mismatch: {drop_it:#x}"
-    assert read_wram3(pyboy, 0xD000 + 0x10) == pre_fir_str + 1, "Firion STR did not grow!"
-    assert read_wram3(pyboy, 0xD000 + 0x28 + 4) == 25, "Firion Sword WpnXP did not grow by 25!"
-    assert read_wram3(pyboy, 0xD000 + 64 + 0x13) == pre_mar_int + 1, "Maria INT did not grow!"
-    assert read_wram3(pyboy, 0xD140 + 16) == 30, "Maria SpellXP did not grow by 30!"
-    assert read_wram3(pyboy, 0xD000 + 128 + 0x0A) == pre_guy_hp + 5, "Guy MaxHP did not grow by 5!"
-    assert read_wram3(pyboy, 0xD000 + 192 + 0x10) == pre_min_str, "Idle Minwu must NOT grow (anti-exploit)!"
-    print("  [PASS] Restored v1.0d growth & NES Bank 5 Drop Table (#103 dg=26): Firion STR+1/WpnXP+25, Maria INT+1/SpXP+30, Guy HP+5, Drop=$6A")
+    # NES Bank 5 exact growth (#103 Sergeant rank=3):
+    # - Firion: 1 atk (atk_cnt=1, Sword lv=1 -> acc=4 -> gain=3); STR roll conditional on rand(0,45)
+    # - Maria: 1 Fire (sp_cnt=1, Fire lv=1 -> acc=1+12+3-10=6 -> gain=5); INT roll conditional on rand(0,25)
+    # - Guy: MaxHP grows by exact STA on rand(0,8) >= MaxHP/hp_loss (never flat +5)
+    # - Minwu: idle (atk_cnt=0, no spell casts) -> STR unchanged
+    fir_swd_lv = read_wram3(pyboy, 0xD000 + 0x20 + 4)
+    mar_sp0_lv = read_wram3(pyboy, 0xD100 + 16)
+    exp_fir_wxp = max(0, (1 + 3) - fir_swd_lv)
+    exp_mar_sxp = max(0, (1 + 12 + 3 - 10) - mar_sp0_lv)
+    assert read_wram3(pyboy, 0xD000 + 0x10) in (pre_fir_str, pre_fir_str + 1), "Firion STR out of NES range!"
+    assert read_wram3(pyboy, 0xD000 + 0x28 + 4) == exp_fir_wxp, f"Firion Sword WpnXP mismatch: expected {exp_fir_wxp}"
+    assert read_wram3(pyboy, 0xD000 + 64 + 0x13) in (pre_mar_int, pre_mar_int + 1), "Maria INT out of NES range!"
+    assert read_wram3(pyboy, 0xD140 + 16) == exp_mar_sxp, f"Maria SpellXP mismatch: expected {exp_mar_sxp}"
+    guy_sta = read_wram3(pyboy, 0xD000 + 128 + 0x12)
+    assert read_wram3(pyboy, 0xD000 + 128 + 0x0A) in (pre_guy_hp, pre_guy_hp + guy_sta), "Guy MaxHP must grow by STA or 0!"
+    assert read_wram3(pyboy, 0xD000 + 192 + 0x10) == pre_min_str, "Idle Minwu STR must NOT grow!"
+    print(f"  [PASS] NES Bank 5 growth & Drop Table (#103 rank=3, dg=26): Firion WpnXP+{exp_fir_wxp}, Maria SpXP+{exp_mar_sxp}, Drop=$6A")
 
     # ------------------------------------------------------------------
     # 6b. All 5 Legacy Formations (0..4) Fixed-Seed Differential Check vs NES Bank 12/5
