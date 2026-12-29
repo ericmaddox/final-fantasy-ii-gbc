@@ -695,6 +695,38 @@ P4NesWeaponAtk:
     db  15,  22,  27,  58,  76,  95,   1,   5 ; $62..$69
     db  13,  25,  42,  56,   0 ; $6A..$6E
 
+; Return NES Bank 12 armor magic interference penalty for ID A ($70..$98 -> 0..100, else 0).
+GetArmorMagicPenFromID:
+    cp $70
+    jr c, .zero
+    cp $99
+    jr nc, .zero
+    sub $70
+    push hl
+    ld hl, P4NesArmorMagicPen
+    add l
+    ld l, a
+    jr nc, .mpNc
+    inc h
+.mpNc:
+    ld a, [hl]
+    pop hl
+    ret
+.zero:
+    xor a
+    ret
+
+; Exact NES Bank 12 armor magic interference penalties (b12[$0004 + (id-$70)*6 + 4])
+; for IDs $70..$98 (41 bytes). E.g. Leather Cap $70=2, Iron Helm $71=8, Ribbon $79=0,
+; Iron Armor $7C=20, Diamond Armor $94=100, Genji Armor $95=100, Masque/Thief $98=0.
+P4NesArmorMagicPen:
+    db   2,   8,   8,  24,  26,  34,  60,   2 ; $70..$77
+    db   0,   0,   2,   4,  20,  20,  30,  44 ; $78..$7F
+    db  58,  72,  86,  50, 100,   1,   1,   1 ; $80..$87
+    db   1,   1,   0,   0,   1,   1,   4,  24 ; $88..$8F
+    db  24,  40,  60,  80, 100, 100,   0,   2 ; $90..$97
+    db   0 ; $98..$98
+
 ; ---------------------------------------------------------------------------
 ; 3. P4EnemyAttackCharImpl (arg0=enemy, arg1=char -> res0=dmg, res1=evaded)
 ; ---------------------------------------------------------------------------
@@ -998,6 +1030,11 @@ P4CastBattleSpellImpl::
     ld [hl], b
     pop de
 
+    ; Apply armor magic-interference penalty (NES Bank 12 $B52C / $8004 byte 4):
+    ; Sum Head ($1A), Body ($1B), Arms ($1C) penalties (clamped 255) and subtract
+    ; from wP4SpAcc (clamped 0). Unarmored / Ribbon ($79=0) keeps base wP4SpAcc.
+    call .applyArmorMagicPen
+
     ; Dispatch by effect type
     ld a, [wP4SpEff]
     cp EFF_DMG
@@ -1011,6 +1048,45 @@ P4CastBattleSpellImpl::
     cp EFF_DRAIN
     jp z, .doSpellDrain
     jp .doSpellStatus
+
+.applyArmorMagicPen:
+    push bc
+    ld b, 0
+    ld hl, P3C_EQ_HEAD
+    add hl, de
+    call ReadWRAM3HL
+    call GetArmorMagicPenFromID
+    add b
+    jr nc, .amp1
+    ld a, 255
+.amp1:
+    ld b, a
+    ld hl, P3C_EQ_BODY
+    add hl, de
+    call ReadWRAM3HL
+    call GetArmorMagicPenFromID
+    add b
+    jr nc, .amp2
+    ld a, 255
+.amp2:
+    ld b, a
+    ld hl, P3C_EQ_ARMS
+    add hl, de
+    call ReadWRAM3HL
+    call GetArmorMagicPenFromID
+    add b
+    jr nc, .amp3
+    ld a, 255
+.amp3:
+    ld b, a
+    ld a, [wP4SpAcc]
+    sub b
+    jr nc, .ampOk
+    xor a
+.ampOk:
+    ld [wP4SpAcc], a
+    pop bc
+    ret
 
 .doSpellDmg:
     ; Exact NES Bank 12 $B54C / $BD11..$BD5B / $BC0F..$BC77 player spell-damage pipeline:
