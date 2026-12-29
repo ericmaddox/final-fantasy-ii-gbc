@@ -1,0 +1,27 @@
+# Remaining Work & Release Readiness Checklist
+
+Base `main` SHA: `9c0cc11f44160d9c5828073acd554973d8c24220` (after merging PR #65 `338f140` and PR #66 `9c0cc11`, ROM CRC32 `E943DB4E`).
+
+## Completed & Proven by `make test-all`
+- [x] Player spell formula unification + buff multipliers (PRs #52–#60; `742747a`)
+- [x] Enemy evasion split (`eva_cnt`/`eva_pct` via battle-only `wP4EnEvaCnt`, PR #50; `4e762ff`)
+- [x] Enemy magic-defense split for NES DB monsters (`mdef_blk`/`mdef_pct` via battle-only `wP4EnMdefCnt`, PR #62; `f3fef03`); legacy formations `0..4` still use the `50%` MDEF proxy
+- [x] Armor magic interference (41-byte `P4NesArmorMagicPen`, `$8004` byte 4, PR #64; `43b2c5e`, ROM `5E8ED583`)
+- [x] Weapon/shield magic interference (62-byte `P4NesWeaponMagicPen`, `$80FE` byte 5, PR #66; merged `9c0cc11`, ROM `E943DB4E`)
+
+## Remaining Work (Open)
+- [ ] Full `$B52C` spell accuracy formula (`min(255, max(0, stat - pen) + base_acc)`) + `P4SpellDB` `base_acc` alignment to NES Bank 12 `$85D9` (in open PR #67, `e8d7ba0`, pending review & merge)
+- [ ] Party-member magic-defense fields (enemy AI spell damage still proxies `P3C_EVA_CNT`/`P3C_SPI`)
+- [ ] Growth formulas, turn order, preemptive/ambush/back attack NES-exact; unconditional `+1`/`+5` growth gap
+- [ ] Legacy formations `0..4` on 6-monster DB (`50%` MDEF proxy)
+- [ ] Inventory stacking deviation decision (`32×99` QoL vs NES non-stackable) — Eric's call, do not change unasked
+- [ ] Ending multi-part music Tracks 27–29; per-map music across all 128 maps
+- [ ] Snowcraft / Chocobo / Cid fare parity
+- [ ] Keyword / key-item / dialogue handler full coverage (currently mainly Altair Rebel HQ)
+- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat
+- [ ] Clean-clone source-only build check
+- [ ] Eric playthrough (final gate) + audio ear check
+- [ ] Remove README WIP note only at tag; tag only with Eric approval
+
+## Non-Blockers
+- Flash cart hardware test: **NOT a blocker** (Eric will not test).
