@@ -239,18 +239,23 @@ LoadMonsterIntoSlot:
     jr nz, .cpSt
     xor a
     ld [hl], a ; EN_BUFF
-    ; Populate battle-only wP4EnEvaCnt[slot] from P4NesMonstersDecoded[mon_id] byte 11 (eva_blk)
-    ; DE currently points to db_entry + 10 (acc_pct); +1 is byte 11 (eva_blk)
+    ; Populate battle-only wP4EnEvaCnt[slot] (byte 11: eva_blk) & wP4EnMdefCnt[slot] (byte 12: mdef_blk)
+    ; DE currently points to db_entry + 10 (acc_pct)
     ld a, [wP4UseNesDB]
     or a
     jr z, .evaCntZero
     inc de
-    ld a, [de] ; eva_blk
+    ld a, [de] ; byte 11: eva_blk
+    ld b, a
+    inc de
+    ld a, [de] ; byte 12: mdef_blk
+    ld c, a
     jr .storeEvaCnt
 .evaCntZero:
     xor a
-.storeEvaCnt:
     ld b, a
+    ld c, a
+.storeEvaCnt:
     ld a, [wP4TmpIdx]
     and 7
     ld hl, wP4EnEvaCnt
@@ -260,6 +265,15 @@ LoadMonsterIntoSlot:
     inc h
 .evcNc:
     ld [hl], b
+    ld a, [wP4TmpIdx]
+    and 7
+    ld hl, wP4EnMdefCnt
+    add l
+    ld l, a
+    jr nc, .mdcNc
+    inc h
+.mdcNc:
+    ld [hl], c
     ret
 
 ; ---------------------------------------------------------------------------
@@ -1134,13 +1148,42 @@ P4CastBattleSpellImpl::
 .dsGotAtk:
     ld [wP4TmpAiHits], a
 
-    ; mdef_blocks = P4RollAiSuccesses(EN_MDEF, 50) ($BD9C proxy)
+    ; mdef_blocks ($BD9C):
+    ;   - NES DB (wP4UseNesDB != 0): exact split P4RollAiSuccesses(wP4EnMdefCnt[slot], EN_MDEF)
+    ;   - Legacy DB (wP4UseNesDB == 0): preserve P4RollAiSuccesses(EN_MDEF, 50) proxy
     push de
+    ld a, [wP4UseNesDB]
+    or a
+    jr z, .legacyMdef
+    ld hl, EN_MDEF
+    add hl, de
+    ld a, [hl]          ; A = mdef_pct (0..100)
+    ld [wP4TmpAiAcc], a
+    ld a, [wP4TmpIdx]
+    ld c, a
+    ld a, [wP4CmdArg3]
+    or a
+    jr nz, .mdefGotSlot ; AoE: use loop slot wP4TmpIdx
+    ld a, [wP4CmdArg2]
+    ld c, a             ; Single: use target slot wP4CmdArg2
+.mdefGotSlot:
+    ld a, c
+    and 7
+    ld hl, wP4EnMdefCnt
+    add l
+    ld l, a
+    jr nc, .mdIdxNc
+    inc h
+.mdIdxNc:
+    ld b, [hl]          ; B = mdef_blk (roll count)
+    jr .rollMdef
+.legacyMdef:
     ld hl, EN_MDEF
     add hl, de
     ld b, [hl]
     ld a, 50
     ld [wP4TmpAiAcc], a
+.rollMdef:
     call P4RollAiSuccesses
     ld c, a
     pop de
@@ -2744,6 +2787,7 @@ SECTION "P4BattleWRAM", WRAM0
 wP4EnemyCount::  db
 wP4Enemies::     ds 128 ; 8 x 16 bytes
 wP4EnEvaCnt::    ds 8   ; Battle-only NES Bank 12 eva_blk count per enemy slot (0..7)
+wP4EnMdefCnt::   ds 8   ; Battle-only NES Bank 12 mdef_blk count per enemy slot (0..7)
 wP4ActFlags::    ds 4   ; Per-char battle action flags
 wP4TotalGil::    dw
 wP4DroppedItem:: db
