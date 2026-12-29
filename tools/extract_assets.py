@@ -616,6 +616,15 @@ def main():
         for label, blob in p2_raw_strings:
             hx = ", ".join(f"${b:02X}" for b in blob)
             df.write(f"{label}::\n    db {hx}\n")
+        # Full NES Bank 6 Ask/Item handler dialogue entries (verbatim compressed DTE)
+        _ptrs6 = [int.from_bytes(b6[i * 2 : i * 2 + 2], "little") for i in range(256)]
+        for bid in (
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 15, 16, 19, 28, 30, 31, 35, 39, 40, 47,
+            51, 56, 66, 68, 75, 80, 108, 117, 122, 123, 131, 132, 138, 151, 198, 210,
+        ):
+            blob = grab_zstr(b6, _ptrs6[bid] - 0x8000)
+            hx = ", ".join(f"${b:02X}" for b in blob)
+            df.write(f"NesDlg_B6_Id{bid:03d}::\n    db {hx}\n")
 
     # --- P3: NES Bank 0 Initial Character Stats & Bank 12 Weapon/Shield/Armor/Spell Tables ---
     b12 = prg[12 * 0x4000 : 13 * 0x4000]

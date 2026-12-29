@@ -233,7 +233,7 @@ def main():
     # Walk RIGHT 3 steps to (16, 27), face UP toward Rebel Guard (16, 26), Ask 'Wild Rose' -> Scott's Ring!
     walk_steps(pyboy, "right", 3)
     walk_steps(pyboy, "up", 1)  # Blocked by Guard (16,26), leaves Firion facing UP at (16,27)!
-    assert (pyboy.memory[syms["wIntX"]], pyboy.memory[syms["wIntY"]]) == (16, 27)
+    assert (pyboy.memory[syms["wIntX"]], pyboy.memory[syms["wIntY"]]) == (16, 27), f"got=({pyboy.memory[syms['wIntX']]}, {pyboy.memory[syms['wIntY']]}) mode={pyboy.memory[syms['wP2DlgMode']]}"
     tap(pyboy, "a")     # Open menu
     tap(pyboy, "down")  # Cursor -> Ask (1)
     tap(pyboy, "a")     # Open Ask keyword list
@@ -257,11 +257,28 @@ def main():
     pyboy.memory[syms["wLearnedKeywords"]] |= 0x02
     pyboy.memory[syms["wKeyItemsLo"]] |= 0x02
 
-    # Ask wrong keyword ('Mythril') at Guard
+    # Ask 'Mythril' at Guard -> now returns verbatim NES Bank 6 #4!
     tap(pyboy, "a")     # Open menu
     tap(pyboy, "down")  # Ask
     tap(pyboy, "a")     # Keyword list (0=Wild Rose, 1=Mythril)
     tap(pyboy, "down")  # Select Mythril
+    tap(pyboy, "a")
+    mythril_ask = read_wram4_str(pyboy)
+    assert mythril_ask.startswith("We lost Fynn because the Empire had weapons made of Mythril."), f"Guard Ask Mythril mismatch: {repr(mythril_ask)}"
+    # Close multi-page dialogue cleanly
+    for _ in range(12):
+        if pyboy.memory[syms["wP2DlgMode"]] == 0:
+            break
+        tap(pyboy, "a")
+    assert pyboy.memory[syms["wP2DlgMode"]] == 0
+
+    # Ask truly unhandled keyword ('Dreadnought', bit 2) at Guard -> refusal
+    pyboy.memory[syms["wLearnedKeywords"]] |= 0x04
+    tap(pyboy, "a")     # Open menu
+    tap(pyboy, "down")  # Ask
+    tap(pyboy, "a")     # Keyword list (0=Wild Rose, 1=Mythril, 2=Dreadnought)
+    tap(pyboy, "down")  # Mythril
+    tap(pyboy, "down")  # Dreadnought
     tap(pyboy, "a")
     refuse_ask = read_wram4_str(pyboy)
     assert refuse_ask == "I don't know anything about that.", f"Wrong Ask refusal mismatch: {repr(refuse_ask)}"

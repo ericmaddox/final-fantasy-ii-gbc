@@ -1,6 +1,6 @@
 # Remaining Work & Release Readiness Checklist
 
-Base `main` SHA: `2d05eb5254cc461718f11be6c0655b80e5fec71c` (after merging PR #73 `2d05eb5`, ROM CRC32 `C902FE63`).
+Base `main` SHA: `5cd3f466bbbe303d39c66b02faeb3b190401393f` (after merging PR #74 `5cd3f46`, ROM CRC32 `7AB15233`).
 
 ## Completed & Proven by `make test-all`
 - [x] Player spell formula unification + buff multipliers (PRs #52–#60; `742747a`)
@@ -14,13 +14,13 @@ Base `main` SHA: `2d05eb5254cc461718f11be6c0655b80e5fec71c` (after merging PR #7
 - [x] Legacy formations `0..4` unified on NES Bank 12 (`$87C3`) / Bank 5 (`$B780`/`$B800`/`$B9E0`) DB (PR #71; merged `f9d1099`, ROM `C1002B59`; `P4MonsterDB`, `P4DropTable`, `.legacyEva`, `.legacyMdef`, `.gilFromLegacy`, and legacy drop roll deleted)
 - [x] NES-exact post-battle growth formulas (PR #72; merged `b48ef84`, ROM `9C3D277A`): Bank 5 (`$A480-$A4B1`, `$A526-$A8F8`, `$B700` rank table, `$AC35-$AC43` constants) + Bank 12 (`$AC94-$ACD4` HP/MP loss, `$BF8A-$BF92` atk count) in battle-only WRAM0 (zero SRAM struct changes; `eva_xp`/`mdef_xp`/`mdef_cnt` battle-local); stat-loss active as in pinned ROM `42095c30`; unconditional `+1`/`+5`/`+25`/`+30` growth removed
 
-- [x] NES-exact Snowcraft, Chocobo, Canoe, Ship & Cid Airship fare parity (this PR, ROM `5C746098`): Bank 14 `$86ED..$86FC` verbatim 16-byte `cid_airship.bin` (`Paloom 100G / (173,60)`, `Salamand 200G / (124,35)`, `Bafsk 300G / (108,44)`, `Kashuan Keep 400G / (199,112)`), Bank 14 `$8AF4 -> $9081` insufficient-Gil refusal, free-after-unlock (`P7_WORLD_FLAGS` bit 2), Bank 0 `$8FFC..$8FFD` Poft dock `(148,58)`, Bank 0 `$90F6..$90F9` verbatim `ow_veh_enc_rates.bin` (`Foot $0B / Chocobo $00 / Canoe $04 / Ship $02`), Bank 0 `$8000` / Bank 15 `$C4FA..$C541` real terrain polarity (bit=1 blocked), Bank 15 `$C733..$C742` Chocobo town-entry block, Bank 15 `$C78C..$C7A9` Airship plain-grass landing (`prop0 & $09 == 0`), Bank 15 `$C1F6..$C224` A-button Chocobo dismount; zero SRAM struct changes; proven by `tools/verify_vehicles_nes.py` (52/52 PASS)
 - [x] NES-exact turn order, battle initiation & flee (PR #73; merged `2d05eb5`, ROM `C902FE63`): Bank 11 `$983D-$986E` initiation (`$8A20` 128B ambush threshold, `$8620` bit 3 `$7B4B` no-run), Bank 12 `$A5AF-$A62B` initiative (`rand(1..40) + AGI` mod 256, descending), `$A666-$A790`/`$AB78` turn skipping + R2 flag clear + KO/status skip, and `$A7B3-$A7CC` flee (`no-run`, preemptive auto-flee, `rand(0..100) < char_agi`) in battle-only WRAM0 (zero SRAM changes); `P4RollTurnOrder` (cmd 10), `P4NextTurn` (cmd 11), `P4RollInitiation` (cmd 12); proven by `tools/verify_turn_order_nes.py`
+- [x] NES keyword, key-item & dialogue handler coverage (PR #74; merged `5cd3f46`, ROM `7AB15233`): table-driven `AskResponseTable` (`28/28` NPC×KW pairs covering `12/12` Bank 10 `$ADAB` keywords) and `ItemResponseTable` (`11/11` key items), 36 verbatim compressed NES Bank 6 DTE dialogue entries extracted in `tools/extract_assets.py`, `SyncP7FlagsIntoP2`/`SyncP2FlagsToP7` mirroring WRAM0↔WRAM3 (SRAM v2, zero SRAM struct changes); `tools/audit_dialogue_nes.py` (`0` missing, `--selftest` PASS) + `tools/verify_dialogue_handlers.py` (`4/4` PASS)
+- [x] NES-exact Snowcraft, Chocobo, Canoe, Ship & Cid Airship fare parity (this PR, ROM `5C746098`): Bank 14 `$86ED..$86FC` verbatim 16-byte `cid_airship.bin` (`Paloom 100G / (173,60)`, `Salamand 200G / (124,35)`, `Bafsk 300G / (108,44)`, `Kashuan Keep 400G / (199,112)`), Bank 14 `$8AF4 -> $9081` insufficient-Gil refusal, free-after-unlock (`P7_WORLD_FLAGS` bit 2), Bank 0 `$8FFC..$8FFD` Poft dock `(148,58)`, Bank 0 `$90F6..$90F9` verbatim `ow_veh_enc_rates.bin` (`Foot $0B / Chocobo $00 / Canoe $04 / Ship $02`), Bank 0 `$8000` / Bank 15 `$C4FA..$C541` real terrain polarity (bit=1 blocked), Bank 15 `$C733..$C742` Chocobo town-entry block, Bank 15 `$C78C..$C7A9` Airship plain-grass landing (`prop0 & $09 == 0`), Bank 15 `$C1F6..$C224` A-button Chocobo dismount; zero SRAM struct changes; proven by `tools/verify_vehicles_nes.py` (52/52 PASS)
 
 ## Remaining Work (Open)
 - [ ] Inventory stacking deviation decision (`32×99` QoL vs NES non-stackable) — Eric's call, do not change unasked
 - [ ] Ending multi-part music Tracks 27–29; per-map music across all 128 maps
-- [ ] Keyword / key-item / dialogue handler full coverage (currently mainly Altair Rebel HQ)
 - [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat
 - [ ] Clean-clone source-only build check
 - [ ] Eric playthrough (final gate) + audio ear check

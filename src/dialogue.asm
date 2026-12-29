@@ -430,6 +430,7 @@ LoadTileStrToWRAM4:
 ; ---------------------------------------------------------------------------
 P2DialogueOpenImpl::
     ld [wP2DlgNpcId], a
+    call SyncP7FlagsIntoP2
     xor a
     ld [wP2DlgCursor], a
     ld a, P2DLG_MENU
@@ -646,6 +647,7 @@ HandleTalk:
     ld a, [wLearnedKeywords]
     or KWF_WILD_ROSE
     ld [wLearnedKeywords], a
+    call SyncP2FlagsToP7
     ld a, SFX_KEYWORD
     call PlaySFX
     ld hl, NesDlg_B6_HildaWR
@@ -714,50 +716,120 @@ HandleAskKeyword:
     jr nc, .kwNc
     inc h
 .kwNc:
-    ld b, [hl] ; B = keyword index (0=Wild Rose, 1=Mythril, 2=Dreadnought, ...)
-
+    ld b, [hl] ; B = keyword index (0..11)
     ld a, [wP2DlgNpcId]
-    or a
-    jr z, .askHilda
-    cp 1
-    jr z, .askGuard
-    cp 3
-    jr z, .askTown
-    jr .refuseAsk
+    ld c, a    ; C = npc_id
 
-.askHilda:
-    ld a, b
-    or a ; 0 = Wild Rose
-    jr nz, .refuseAsk
-    ld hl, StrHildaAskWR
-    jp StartTileTextDialogue
-
-.askGuard:
-    ld a, b
-    or a ; 0 = Wild Rose
-    jr nz, .refuseAsk
-    ; Rebel HQ Guard recognizes Wild Rose -> sets story flag & gives Scott's Ring!
+    ; Search AskResponseTable: (db npc_id, kw_id, flags; dw ptr), terminated by $FF
+    ld hl, AskResponseTable
+.askScan:
+    ld a, [hl]
+    cp $FF
+    jr z, .refuseAsk
+    cp c
+    jr nz, .askNext
+    inc hl
+    ld a, [hl]
+    cp b
+    jr nz, .askSkip3
+    inc hl
+    ld a, [hl+] ; flags: bit0=grant Scott's Ring, bit1=tile string
+    push af
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+    pop af
+    bit 0, a
+    jr z, .askNoRing
+    push hl
     ld a, [wStoryFlags]
     or STORYF_ALTAIR_PW
     ld [wStoryFlags], a
     ld a, [wKeyItemsLo]
     or KEYITEM_RING
     ld [wKeyItemsLo], a
+    call SyncP2FlagsToP7
     ld a, SFX_KEYWORD
     call PlaySFX
-    ld hl, StrGuardGivesRing
+    pop hl
     jp StartTileTextDialogue
-
-.askTown:
-    ld a, b
-    cp 1 ; 1 = Mythril
-    jr nz, .refuseAsk
-    ld hl, NesDlg_B10_Mythril
+.askNoRing:
+    bit 1, a
+    jp nz, StartTileTextDialogue
     jp StartNESTextDialogue
+.askNext:
+    inc hl
+.askSkip3:
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    jr .askScan
 
 .refuseAsk:
     ld hl, StrRefuseAsk
     jp StartTileTextDialogue
+
+; Table-driven NES Bank 6 Ask responses (db npc_id, kw_id, flags; dw text_ptr)
+; flags: bit0=Guard gives Scott's Ring + tile string, bit1=tile string, 0=NES Bank 6 DTE
+AskResponseTable:
+    db 0, 0, 2 ; Hilda Ask Wild Rose -> B6 #2
+    dw StrHildaAskWR
+    db 1, 0, 1 ; Guard Ask Wild Rose -> grants Scott's Ring
+    dw StrGuardGivesRing
+    db 3, 1, 0 ; Town NPC 3 Ask Mythril -> B6 #4
+    dw NesDlg_B6_Id004
+    db 0, 2, 0 ; Hilda Ask Dreadnought -> B6 #7
+    dw NesDlg_B6_Id007
+    db 0, 3, 0 ; Hilda Ask Airship -> B6 #8
+    dw NesDlg_B6_Id008
+    db 0, 4, 0 ; Hilda Ask Sunfire -> B6 #16
+    dw NesDlg_B6_Id016
+    db 0, 5, 0 ; Hilda Ask Goddess's Bell -> B6 #15
+    dw NesDlg_B6_Id015
+    db 0, 6, 0 ; Hilda Ask Mysidia -> B6 #28
+    dw NesDlg_B6_Id028
+    db 0, 7, 0 ; Hilda Ask Ultima Tome -> B6 #75
+    dw NesDlg_B6_Id075
+    db 0, 8, 0 ; Hilda Ask Dragoon -> B6 #30
+    dw NesDlg_B6_Id030
+    db 0, 9, 0 ; Hilda Ask Wyvern -> B6 #31
+    dw NesDlg_B6_Id031
+    db 0, 10, 0 ; Hilda Ask Cyclone -> B6 #39
+    dw NesDlg_B6_Id039
+    db 0, 11, 0 ; Hilda Ask Jade Passage -> B6 #47
+    dw NesDlg_B6_Id047
+    db 0, 1, 0 ; Hilda Ask Mythril -> B6 #9
+    dw NesDlg_B6_Id009
+    db 1, 1, 0 ; Guard Ask Mythril -> B6 #4
+    dw NesDlg_B6_Id004
+    db 2, 0, 0 ; Minwu Ask Wild Rose -> B6 #5
+    dw NesDlg_B6_Id005
+    db 2, 4, 0 ; Minwu Ask Sunfire -> B6 #132
+    dw NesDlg_B6_Id132
+    db 2, 5, 0 ; Minwu Ask Goddess's Bell -> B6 #131
+    dw NesDlg_B6_Id131
+    db 3, 2, 0 ; Town NPC 3 Ask Dreadnought -> B6 #6
+    dw NesDlg_B6_Id006
+    db 3, 3, 0 ; Town NPC 3 Ask Airship -> B6 #138
+    dw NesDlg_B6_Id138
+    db 4, 1, 0 ; Town NPC 4 Ask Mythril -> B6 #9
+    dw NesDlg_B6_Id009
+    db 4, 4, 0 ; Town NPC 4 Ask Sunfire -> B6 #56
+    dw NesDlg_B6_Id056
+    db 5, 6, 0 ; Town NPC 5 Ask Mysidia -> B6 #117
+    dw NesDlg_B6_Id117
+    db 5, 7, 0 ; Town NPC 5 Ask Ultima Tome -> B6 #151
+    dw NesDlg_B6_Id151
+    db 6, 8, 0 ; Town NPC 6 Ask Dragoon -> B6 #122
+    dw NesDlg_B6_Id122
+    db 6, 9, 0 ; Town NPC 6 Ask Wyvern -> B6 #68
+    dw NesDlg_B6_Id068
+    db 7, 10, 0 ; Town NPC 7 Ask Cyclone -> B6 #80
+    dw NesDlg_B6_Id080
+    db 7, 11, 0 ; Town NPC 7 Ask Jade Passage -> B6 #198
+    dw NesDlg_B6_Id198
+    db $FF
 
 ; --- Show Key Item ---
 OpenItemList:
@@ -813,31 +885,140 @@ HandleShowKeyItem:
     jr nc, .kiNc
     inc h
 .kiNc:
-    ld b, [hl] ; B = key item index (0=Scott's Ring, 1=Mythril, ...)
-
-    ; Only Princess Hilda (NPC 0) accepts Scott's Ring (Item 0)!
+    ld b, [hl] ; B = key item index (0..10)
     ld a, [wP2DlgNpcId]
-    or a
-    jr nz, .refuseItem
-    ld a, b
-    or a ; 0 = Scott's Ring
-    jr nz, .refuseItem
+    ld c, a    ; C = npc_id
 
-    ; Minwu joins Party Slot 3!
+    ; Search ItemResponseTable: (db npc_id, ki_id, flags; dw ptr), terminated by $FF
+    ld hl, ItemResponseTable
+.itemScan:
+    ld a, [hl]
+    cp $FF
+    jr z, .refuseItem
+    cp c
+    jr nz, .itemNext
+    inc hl
+    ld a, [hl]
+    cp b
+    jr nz, .itemSkip3
+    inc hl
+    ld a, [hl+] ; flags: bit0=Minwu joins slot 3
+    push af
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+    pop af
+    bit 0, a
+    jr z, .itemNoJoin
+    push hl
     ld a, CHAR_ID_MINWU
     ld [wPartySlotIds + 3], a
     ld hl, StrNameMinwu
     ld de, wPartyNames + 24
     ld bc, 8
     call MemCopy
+    call SyncP2FlagsToP7
     ld a, SFX_KEYWORD
     call PlaySFX
-    ld hl, NesDlg_B6_HildaRing
+    pop hl
+.itemNoJoin:
     jp StartNESTextDialogue
+.itemNext:
+    inc hl
+.itemSkip3:
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    jr .itemScan
 
 .refuseItem:
     ld hl, StrRefuseItem
     jp StartTileTextDialogue
+
+; Table-driven NES Bank 6 Item-show responses (db npc_id, ki_id, flags; dw text_ptr)
+; flags: bit0=Minwu joins slot 3 + sync P7
+ItemResponseTable:
+    db 0, 0, 1 ; Hilda Item Scott's Ring -> B6 #3 (Minwu joins)
+    dw NesDlg_B6_HildaRing
+    db 3, 1, 0 ; Town/Tobul Item Mythril -> B6 #9
+    dw NesDlg_B6_Id009
+    db 0, 2, 0 ; Hilda Item Snowcraft -> B6 #108
+    dw NesDlg_B6_Id108
+    db 0, 3, 0 ; Hilda Item Goddess's Bell -> B6 #19
+    dw NesDlg_B6_Id019
+    db 0, 4, 0 ; Hilda Item Egil's Torch -> B6 #210
+    dw NesDlg_B6_Id210
+    db 0, 5, 0 ; Hilda Item Sunfire -> B6 #66
+    dw NesDlg_B6_Id066
+    db 0, 6, 0 ; Hilda Item Wyvern -> B6 #40
+    dw NesDlg_B6_Id040
+    db 0, 7, 0 ; Hilda Item Crystal Rod -> B6 #35
+    dw NesDlg_B6_Id035
+    db 0, 8, 0 ; Hilda Item Ultima Tome -> B6 #123
+    dw NesDlg_B6_Id123
+    db 1, 9, 0 ; Guard Item Pass -> B6 #11
+    dw NesDlg_B6_Id011
+    db 2, 10, 0 ; Minwu Item Canoe -> B6 #51
+    dw NesDlg_B6_Id051
+    db $FF
+
+; ---------------------------------------------------------------------------
+; SyncP7FlagsIntoP2 / SyncP2FlagsToP7 - keep WRAM0 P2 mirrors synced with WRAM3 P7 (SRAM v2)
+; ---------------------------------------------------------------------------
+SyncP7FlagsIntoP2:
+    ld hl, P7_KW_LO
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wLearnedKeywords]
+    or b
+    ld [wLearnedKeywords], a
+    ld hl, P7_KW_HI
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wLearnedKeywordsHi]
+    or b
+    ld [wLearnedKeywordsHi], a
+    ld hl, P7_KEY_LO
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wKeyItemsLo]
+    or b
+    ld [wKeyItemsLo], a
+    ld hl, P7_KEY_HI
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wKeyItemsHi]
+    or b
+    ld [wKeyItemsHi], a
+    ret
+
+SyncP2FlagsToP7:
+    ld hl, P7_KW_LO
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wLearnedKeywords]
+    or b
+    call WriteWRAM3HL
+    ld hl, P7_KW_HI
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wLearnedKeywordsHi]
+    or b
+    call WriteWRAM3HL
+    ld hl, P7_KEY_LO
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wKeyItemsLo]
+    or b
+    call WriteWRAM3HL
+    ld hl, P7_KEY_HI
+    call ReadWRAM3HL
+    ld b, a
+    ld a, [wKeyItemsHi]
+    or b
+    call WriteWRAM3HL
+    ret
 
 ; ---------------------------------------------------------------------------
 ; StartNESTextDialogue / StartTileTextDialogue - begin paginated WRAM4 text
