@@ -760,6 +760,18 @@ P4NesWeaponMagicPen:
     db  50,  50,  50,  50,  50,  50,  50,  70 ; $61..$68
     db  70,  70,  70,  70,  70,  70 ; $69..$6E
 
+; 48-bit White Magic mask (bit = spell_id - 1): 1=SPI, 0=INT
+; White: 1(Cure),2(Life),3(Esuna),4(Teleport),11(Holy),13(Protect),14(Shell),
+;        15(Blink),19(Barrier),20(Wall),21(Dispel),33(Silence),39(Swap),
+;        40(Basuna),41(Peep),42(Stona),46(Anti),47(Revive)
+P4WhiteSpellMask:
+    db %00001111 ; spells  1..8
+    db %11110100 ; spells  9..16
+    db %00011100 ; spells 17..24
+    db %00000000 ; spells 25..32
+    db %11000001 ; spells 33..40
+    db %01100011 ; spells 41..48
+
 ; ---------------------------------------------------------------------------
 ; 3. P4EnemyAttackCharImpl (arg0=enemy, arg1=char -> res0=dmg, res1=evaded)
 ; ---------------------------------------------------------------------------
@@ -1063,9 +1075,10 @@ P4CastBattleSpellImpl::
     ld [hl], b
     pop de
 
-    ; Apply equipment magic-interference penalty (NES Bank 12 $B52C / $8004[4] + $80FE[5]):
-    ; Sum Head ($1A), Body ($1B), Arms ($1C), RHand ($1D), LHand ($1E) penalties
-    ; (clamped 255) and subtract from wP4SpAcc (clamped 0).
+    ; Exact NES Bank 12 $B52C spell accuracy:
+    ; accuracy = min(255, max(0, stat - pen) + base_acc)
+    ; stat = SPI (White) or INT (Black); pen = Head+Body+Arms+RHand+LHand ($8004[4]+$80FE[5]);
+    ; base_acc = P4SpellDB byte 2 aligned to NES Bank 12 $85D9 byte 1.
     call .applyEquipMagicPen
 
     ; Dispatch by effect type
@@ -1129,15 +1142,50 @@ P4CastBattleSpellImpl::
     jr nc, .amp5
     ld a, 255
 .amp5:
-    ld b, a
-    ld a, [wP4SpAcc]
-    sub b
-    jr nc, .ampOk
+    ld b, a             ; B = total equipment magic-interference penalty (0..255)
+    ; Select caster stat per NES Bank 12 $B3F6..$B40C: White -> SPI, Black -> INT
+    ld a, [wP4CmdArg1]  ; spell_id (1..48)
+    dec a               ; 0..47
+    ld c, a
+    srl a
+    srl a
+    srl a               ; byte index 0..5
+    ld hl, P4WhiteSpellMask
+    add l
+    ld l, a
+    jr nc, .wmNc
+    inc h
+.wmNc:
+    ld a, c
+    and 7               ; bit index 0..7
+    ld c, [hl]
+    jr z, .wmBitOk
+.wmShift:
+    srl c
+    dec a
+    jr nz, .wmShift
+.wmBitOk:
+    bit 0, c
+    jr z, .useInt
+    ld a, [wP4SpSpi]
+    jr .gotStat
+.useInt:
+    ld a, [wP4SpInt]
+.gotStat:
+    sub b               ; max(0, stat - pen)
+    jr nc, .statOk
     xor a
+.statOk:
+    ld c, a
+    ld a, [wP4SpAcc]    ; base_acc from P4SpellDB (NES Bank 12 $85D9 b1)
+    add c
+    jr nc, .ampOk
+    ld a, 255
 .ampOk:
     ld [wP4SpAcc], a
     pop bc
     ret
+
 
 .doSpellDmg:
     ; Exact NES Bank 12 $B54C / $BD11..$BD5B / $BC0F..$BC77 player spell-damage pipeline:
@@ -2319,55 +2367,55 @@ P4DropTable:
 
 ; All 48 FF2 NES Spells (6 bytes each: base_mp, power, acc, elem_or_stat, flags, effect_type)
 P4SpellDB:
-    db 1, 20, 100, 0,           3, EFF_HEAL    ;  1: Cure
-    db 5,  0, 100, 0,           2, EFF_HEAL    ;  2: Life
-    db 3,  0, 100, 0,           2, EFF_HEAL    ;  3: Esuna
-    db 4,  0,  90, ELEM_DEATH,  0, EFF_INSTANT ;  4: Teleport
-    db 4,  0,  90, ELEM_DEATH,  0, EFF_INSTANT ;  5: Warp
+    db 1, 20,  50, 0,           3, EFF_HEAL    ;  1: Cure
+    db 5,  0,  50, 0,           2, EFF_HEAL    ;  2: Life
+    db 3,  0,  50, 0,           2, EFF_HEAL    ;  3: Esuna
+    db 4,  0,    0, ELEM_DEATH,  0, EFF_INSTANT ;  4: Teleport
+    db 4,  0,    0, ELEM_DEATH,  0, EFF_INSTANT ;  5: Warp
     ; Verified NES Bank 12 $85D9 power bytes (eff $01): Fire=$01(10), Blizzard=$02(10), Thunder=$03(10), Scourge=$04(10), Flare=$07(20)
-    db 1, 10, 100, ELEM_FIRE,   1, EFF_DMG     ;  6: Fire
-    db 1, 10, 100, ELEM_ICE,    1, EFF_DMG     ;  7: Blizzard
-    db 1, 10, 100, ELEM_BOLT,   1, EFF_DMG     ;  8: Thunder
-    db 2, 10, 100, ELEM_POISON, 1, EFF_DMG     ;  9: Scourge
-    db 5, 20, 100, ELEM_NONE,   1, EFF_DMG     ; 10: Flare
-    db 5, 15, 100, ELEM_NONE,   1, EFF_DMG     ; 11: Holy (NES $85D9 idx $26, eff $01, pow=15)
-    db 8, 25, 100, ELEM_NONE,   1, EFF_DMG     ; 12: Ultima (NES $85D9 idx $28, eff $1C, pow=25)
-    db 2,  0, 100, $01,         3, EFF_BUFF    ; 13: Protect
-    db 2,  0, 100, $02,         3, EFF_BUFF    ; 14: Shell
-    db 2,  0, 100, $04,         3, EFF_BUFF    ; 15: Blink
-    db 3,  0, 100, $08,         3, EFF_BUFF    ; 16: Haste
-    db 3,  0, 100, $10,         3, EFF_BUFF    ; 17: Berserk
-    db 3,  0, 100, $20,         3, EFF_BUFF    ; 18: Aura
-    db 3,  0, 100, $40,         3, EFF_BUFF    ; 19: Barrier
-    db 4,  0, 100, $80,         3, EFF_BUFF    ; 20: Wall
-    db 3,  0, 100, $00,         0, EFF_BUFF    ; 21: Dispel
-    db 5,  0,  70, ELEM_DEATH,  0, EFF_INSTANT ; 22: Death
-    db 5,  0,  70, ELEM_MATTER, 0, EFF_INSTANT ; 23: Break
-    db 3,  0,  80, STAT2_MINI,  0, EFF_STATUS  ; 24: Mini
-    db 3,  0,  80, STAT2_TOAD,  0, EFF_STATUS  ; 25: Toad
-    db 4, 24, 100, ELEM_BODY,   0, EFF_DRAIN   ; 26: Drain
-    db 3, 16, 100, ELEM_MIND,   0, EFF_DRAIN   ; 27: Aspir
-    db 3, 16, 100, ELEM_MIND,   0, EFF_DRAIN   ; 28: Osmose
-    db 2,  0,  85, STAT_SLEEP,  1, EFF_STATUS  ; 29: Sleep
-    db 2,  0,  85, STAT_PARALYZE,0,EFF_STATUS  ; 30: Stun
-    db 2,  0,  85, STAT_CONFUSE,1, EFF_STATUS  ; 31: Confuse
-    db 1,  0,  85, STAT_BLIND,  1, EFF_STATUS  ; 32: Blind
-    db 2,  0,  85, STAT_SILENCE,1, EFF_STATUS  ; 33: Silence
-    db 2,  0,  85, STAT2_CURSE, 0, EFF_STATUS  ; 34: Curse
-    db 2,  0,  85, STAT2_AMNESIA,0,EFF_STATUS  ; 35: Fog/Amnesia
-    db 2,  0,  90, STAT_POISON, 1, EFF_STATUS  ; 36: Venom/Poison
-    db 2,  0,  85, $01,         1, EFF_BUFF    ; 37: Slow
-    db 2,  0,  85, $02,         1, EFF_BUFF    ; 38: Fear
-    db 4,  0,  80, ELEM_MIND,   0, EFF_DRAIN   ; 39: Swap
-    db 1,  0, 100, 0,           2, EFF_HEAL    ; 40: Basuna
-    db 1,  0, 100, 0,           0, EFF_BUFF    ; 41: Peep
-    db 3,  0, 100, 0,           2, EFF_HEAL    ; 42: Stona
-    db 2, 18, 100, ELEM_NONE,   1, EFF_DMG     ; 43: Breeze
-    db 2, 16, 100, ELEM_BODY,   0, EFF_DRAIN   ; 44: Sap
-    db 3,  0,  80, STAT_PARALYZE,0,EFF_STATUS  ; 45: Stop
-    db 2,  0, 100, 0,           0, EFF_BUFF    ; 46: Anti
-    db 6,  0, 100, 0,           2, EFF_HEAL    ; 47: Revive
-    db 6, 56, 100, ELEM_DEATH,  1, EFF_DMG     ; 48: Destroy
+    db 1, 10,   0, ELEM_FIRE,   1, EFF_DMG     ;  6: Fire
+    db 1, 10,   0, ELEM_ICE,    1, EFF_DMG     ;  7: Blizzard
+    db 1, 10,   0, ELEM_BOLT,   1, EFF_DMG     ;  8: Thunder
+    db 2, 10,   0, ELEM_POISON, 1, EFF_DMG     ;  9: Scourge
+    db 5, 20,   0, ELEM_NONE,   1, EFF_DMG     ; 10: Flare
+    db 5, 15,   0, ELEM_NONE,   1, EFF_DMG     ; 11: Holy (NES $85D9 idx $26, eff $01, pow=15)
+    db 8, 25,  50, ELEM_NONE,   1, EFF_DMG     ; 12: Ultima (NES $85D9 idx $28, eff $1C, pow=25)
+    db 2,  0,  50, $01,         3, EFF_BUFF    ; 13: Protect
+    db 2,  0,  50, $02,         3, EFF_BUFF    ; 14: Shell
+    db 2,  0,  50, $04,         3, EFF_BUFF    ; 15: Blink
+    db 3,  0,  50, $08,         3, EFF_BUFF    ; 16: Haste
+    db 3,  0,  50, $10,         3, EFF_BUFF    ; 17: Berserk
+    db 3,  0,  50, $20,         3, EFF_BUFF    ; 18: Aura
+    db 3,  0,  50, $40,         3, EFF_BUFF    ; 19: Barrier
+    db 4,  0,  50, $80,         3, EFF_BUFF    ; 20: Wall
+    db 3,  0,  50, $00,         0, EFF_BUFF    ; 21: Dispel
+    db 5,  0,   10, ELEM_DEATH,  0, EFF_INSTANT ; 22: Death
+    db 5,  0,   10, ELEM_MATTER, 0, EFF_INSTANT ; 23: Break
+    db 3,  0,   20, STAT2_MINI,  0, EFF_STATUS  ; 24: Mini
+    db 3,  0,   30, STAT2_TOAD,  0, EFF_STATUS  ; 25: Toad
+    db 4, 24,   0, ELEM_BODY,   0, EFF_DRAIN   ; 26: Drain
+    db 3, 16,   0, ELEM_MIND,   0, EFF_DRAIN   ; 27: Aspir
+    db 3, 16,   0, ELEM_MIND,   0, EFF_DRAIN   ; 28: Osmose
+    db 2,  0,   50, STAT_SLEEP,  1, EFF_STATUS  ; 29: Sleep
+    db 2,  0,   40, STAT_PARALYZE,0,EFF_STATUS  ; 30: Stun
+    db 2,  0,   30, STAT_CONFUSE,1, EFF_STATUS  ; 31: Confuse
+    db 1,  0,   50, STAT_BLIND,  1, EFF_STATUS  ; 32: Blind
+    db 2,  0,   30, STAT_SILENCE,1, EFF_STATUS  ; 33: Silence
+    db 2,  0,   40, STAT2_CURSE, 0, EFF_STATUS  ; 34: Curse
+    db 2,  0,   20, STAT2_AMNESIA,0,EFF_STATUS  ; 35: Fog/Amnesia
+    db 2,  0,   30, STAT_POISON, 1, EFF_STATUS  ; 36: Venom/Poison
+    db 2,  0,   20, $01,         1, EFF_BUFF    ; 37: Slow
+    db 2,  0,   30, $02,         1, EFF_BUFF    ; 38: Fear
+    db 4,  0,   40, ELEM_MIND,   0, EFF_DRAIN   ; 39: Swap
+    db 1,  0,  50, 0,           2, EFF_HEAL    ; 40: Basuna
+    db 1,  0,  50, 0,           0, EFF_BUFF    ; 41: Peep
+    db 3,  0,  50, 0,           2, EFF_HEAL    ; 42: Stona
+    db 2, 18,   0, ELEM_NONE,   1, EFF_DMG     ; 43: Breeze
+    db 2, 16,  40, ELEM_BODY,   0, EFF_DRAIN   ; 44: Sap
+    db 3,  0,   30, STAT_PARALYZE,0,EFF_STATUS  ; 45: Stop
+    db 2,  0,  50, 0,           0, EFF_BUFF    ; 46: Anti
+    db 6,  0,  50, 0,           2, EFF_HEAL    ; 47: Revive
+    db 6, 56,   0, ELEM_DEATH,  1, EFF_DMG     ; 48: Destroy
 
 ; Verbatim NES Bank 12 Monster Table (128 x 10 B = 1,280 B)
 P4NesMonsters:: INCBIN "p4_nes_monsters.bin"

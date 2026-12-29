@@ -886,6 +886,7 @@ def main():
         pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
     write_wram3(pb, maria_base + 0x13, 15)
+    write_wram3(pb, maria_base + 0x14, 100)  # SPI=100 for exact White Magic $B52C (base_acc=0)
     write_wram3(pb, maria_base + 0x30 + 14, 11)
     write_wram3(pb, p3_splv_base + 16 + 14, 3)
     pb.memory[syms["wP4RngSeed"]] = 0x42
@@ -897,8 +898,8 @@ def main():
     for _ in range(10):
         pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, maria_base + 0x13, 15)
-    write_wram3(pb, maria_base + 0x30 + 14, 12)  # Ultima (pow=25)
+    write_wram3(pb, maria_base + 0x13, 50)  # INT=50 + base_acc=50 -> acc=100 under $B52C
+    write_wram3(pb, maria_base + 0x30 + 14, 12)  # Ultima (pow=25, base_acc=50, Black/INT)
     write_wram3(pb, p3_splv_base + 16 + 14, 1)
     pb.memory[syms["wP4RngSeed"]] = 0x42
     exp_u1 = nes_player_spell_dmg(0x42, 25, 1)
@@ -945,119 +946,103 @@ def main():
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     print(f"  [PASS] NES split EN_MDEF (#127 Emperor 2): mdef_blk={got_mdef_blk}, mdef_pct={got_mdef_pct}%, Ultima lv2={got_emp_dmg}")
 
-    # Verify armor magic-interference penalties (NES Bank 12 $B52C / $8004 byte 4)
-    EQ_HEAD, EQ_BODY, EQ_ARMS = 0x1A, 0x1B, 0x1C
-    # Test 1: Ribbon ($79, pen=0) preserves full base_acc=100
+    # Verify exact NES Bank 12 $B52C spell accuracy formula:
+    # accuracy = min(255, max(0, stat - pen) + base_acc)
+    # where stat = SPI (White) or INT (Black), pen = Head+Body+Arms+RHand+LHand,
+    # and base_acc = P4SpellDB byte 2 aligned to NES Bank 12 $85D9 byte 1.
+    EQ_HEAD, EQ_BODY, EQ_ARMS, EQ_RHAND, EQ_LHAND = 0x1A, 0x1B, 0x1C, 0x1D, 0x1E
+    INT_OFF, SPI_OFF = 0x13, 0x14
+
+    def nes_b52c_acc(stat, pen, base_acc):
+        return min(255, max(0, stat - pen) + base_acc)
+
+    def set_maria_gear(head=0, body=0, arms=0, rh=0, lh=0):
+        write_wram3(pb, maria_base + EQ_HEAD, head)
+        write_wram3(pb, maria_base + EQ_BODY, body)
+        write_wram3(pb, maria_base + EQ_ARMS, arms)
+        write_wram3(pb, maria_base + EQ_RHAND, rh)
+        write_wram3(pb, maria_base + EQ_LHAND, lh)
+
+    # 1) White spell: Holy (id=11, SPI, base_acc=0)
+    p4_run(1, 0, 0, 0, 0)
+    for _ in range(10): pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, maria_base + 0x30 + 14, 12)  # Ultima (pow=25, acc=100)
+    write_wram3(pb, maria_base + SPI_OFF, 60)
+    write_wram3(pb, maria_base + 0x30 + 14, 11)
     write_wram3(pb, p3_splv_base + 16 + 14, 2)
-    write_wram3(pb, maria_base + EQ_HEAD, 0x79)  # Ribbon: pen=0
-    write_wram3(pb, maria_base + EQ_BODY, 0x00)
-    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
+    set_maria_gear(head=0x71, body=0x7C)  # Iron Helm(8) + Iron Armor(20) = 28
     pb.memory[syms["wP4RngSeed"]] = 0x42
-    d_rib, _, _, _ = p4_run(4, 1, 12, 0, 0)
-    assert pb.memory[syms["wP4SpAcc"]] == 100 and d_rib == exp_emp_dmg, (
-        f"Ribbon pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_rib}, exp={exp_emp_dmg}"
-    )
+    p4_run(4, 1, 11, 0, 0)
+    acc_white = pb.memory[syms["wP4SpAcc"]]
+    assert acc_white == nes_b52c_acc(60, 28, 0), f"White Holy $B52C mismatch: got {acc_white}, exp 32"
 
-    # Test 2: Iron Helm ($71, pen=8) + Iron Armor ($7C, pen=20) -> acc=72
-    p4_run(9, emp_id, 0, 0, 0)
-    write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, maria_base + EQ_HEAD, 0x71)  # Iron Helm: pen=8
-    write_wram3(pb, maria_base + EQ_BODY, 0x7C)  # Iron Armor: pen=20
-    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
-    pb.memory[syms["wP4RngSeed"]] = 0x42
-    exp_arm_dmg = nes_boss_spell_dmg(0x42, 25, 2, 72, exp_mdef_blk, exp_mdef_pct)
-    d_arm, _, _, _ = p4_run(4, 1, 12, 0, 0)
-    assert pb.memory[syms["wP4SpAcc"]] == 72 and d_arm == exp_arm_dmg, (
-        f"Iron armor pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_arm}, exp={exp_arm_dmg}"
-    )
-
-    # Test 3: Genji Armor ($95, pen=100) clamps eff_acc to 0 & lowers damage on low-MDEF target (Formation 0)
-    p4_run(1, 0, 0, 0, 0)  # Formation 0: Leg Eater (low MDEF so atk_hits > mdef_blocks)
-    for _ in range(10):
-        pb.tick()
-    write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, p3_splv_base + 16 + 14, 3)
-    write_wram3(pb, maria_base + EQ_HEAD, 0x79)  # Ribbon: pen=0 -> acc=100
-    write_wram3(pb, maria_base + EQ_BODY, 0x00)
-    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
-    pb.memory[syms["wP4RngSeed"]] = 0x42
-    d_rib_f0, _, _, _ = p4_run(4, 1, 12, 0, 0)
-    acc_rib_f0 = pb.memory[syms["wP4SpAcc"]]
-
+    # 2) Black spell: Fire (id=6, INT, base_acc=0) + Maria starting Bow($68=70) & Clothes($7A=2)
     p4_run(1, 0, 0, 0, 0)
-    for _ in range(10):
-        pb.tick()
+    for _ in range(10): pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, maria_base + EQ_HEAD, 0x71)  # 8 + 100 = 108 -> clamped 0
-    write_wram3(pb, maria_base + EQ_BODY, 0x95)  # Genji Armor: pen=100
-    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
+    write_wram3(pb, maria_base + INT_OFF, 10)
+    write_wram3(pb, maria_base + 0x30 + 14, 6)
+    write_wram3(pb, p3_splv_base + 16 + 14, 2)
+    set_maria_gear(body=0x7A, rh=0x68)  # Clothes(2) + Bow(70) = 72
     pb.memory[syms["wP4RngSeed"]] = 0x42
-    d_genji, _, _, _ = p4_run(4, 1, 12, 0, 0)
-    assert acc_rib_f0 == 100 and pb.memory[syms["wP4SpAcc"]] == 0 and d_genji < d_rib_f0, (
-        f"Genji armor pen mismatch: rib=({acc_rib_f0},{d_rib_f0}), genji=({pb.memory[syms['wP4SpAcc']]},{d_genji})"
-    )
-    d_rib = d_rib_f0
+    p4_run(4, 1, 6, 0, 0)
+    acc_maria_fire = pb.memory[syms["wP4SpAcc"]]
+    assert acc_maria_fire == nes_b52c_acc(10, 72, 0), f"Maria Fire Bow+Clothes $B52C mismatch: got {acc_maria_fire}, exp 0"
 
-    # Restore Maria equipment & spell slot
-    write_wram3(pb, maria_base + EQ_HEAD, 0x00)
-    write_wram3(pb, maria_base + EQ_BODY, 0x00)
-    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
-    write_wram3(pb, maria_base + 0x30 + 14, 0)
-    write_wram3(pb, p3_splv_base + 16 + 14, 0)
-    print(f"  [PASS] Armor magic interference (NES Bank 12 $B52C/$8004[4]): Ribbon(0)->100%/{d_rib}, Iron(28)->72%/{d_arm}, Genji(108->0%)->0%/{d_genji}")
-    # Verify weapon/shield magic-interference penalties (NES Bank 12 $B52C / $80FE[5])
-    EQ_RHAND, EQ_LHAND = 0x1D, 0x1E
-    # 1) Masamune ($60, pen=0) preserves full base_acc=100
+    # 3) Status spell: Sleep (id=29, INT, base_acc=50) with Bow+Clothes -> floor 0 + 50 = 50
     p4_run(1, 0, 0, 0, 0)
-    for _ in range(10):
-        pb.tick()
+    for _ in range(10): pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + INT_OFF, 10)
+    write_wram3(pb, maria_base + 0x30 + 14, 29)
+    write_wram3(pb, p3_splv_base + 16 + 14, 1)
+    set_maria_gear(body=0x7A, rh=0x68)  # pen=72
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    p4_run(4, 1, 29, 0, 0)
+    acc_status = pb.memory[syms["wP4SpAcc"]]
+    assert acc_status == nes_b52c_acc(10, 72, 50), f"Status Sleep $B52C mismatch: got {acc_status}, exp 50"
+
+    # 4) Black spell unarmed: Ultima (id=12, INT=80, Ribbon=0, base_acc=50) -> 130
+    p4_run(1, 0, 0, 0, 0)
+    for _ in range(10): pb.tick()
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + INT_OFF, 80)
     write_wram3(pb, maria_base + 0x30 + 14, 12)
     write_wram3(pb, p3_splv_base + 16 + 14, 3)
-    write_wram3(pb, maria_base + EQ_RHAND, 0x60)  # Masamune: pen=0
-    write_wram3(pb, maria_base + EQ_LHAND, 0x00)
+    set_maria_gear(head=0x79)  # Ribbon: pen=0
     pb.memory[syms["wP4RngSeed"]] = 0x42
-    d_masa, _, _, _ = p4_run(4, 1, 12, 0, 0)
-    assert pb.memory[syms["wP4SpAcc"]] == 100 and d_masa == d_rib_f0, (
-        f"Masamune pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_masa}, exp={d_rib_f0}"
-    )
+    d_unarm, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    acc_ultima_rib = pb.memory[syms["wP4SpAcc"]]
+    assert acc_ultima_rib == nes_b52c_acc(80, 0, 50), f"Ultima Ribbon $B52C mismatch: got {acc_ultima_rib}, exp 130"
 
-    # 2) Iron Helm ($71, 8) + Buckler ($31, 70) -> acc=22
+    # 5) Heavy-armor caster clamped at stat-penalty floor:
+    #    Iron Helm(8) + Genji Armor(100) + Buckler(70) = 178 > INT=80 -> max(0, 80-178)+50 = 50
     p4_run(1, 0, 0, 0, 0)
-    for _ in range(10):
-        pb.tick()
+    for _ in range(10): pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, maria_base + EQ_HEAD, 0x71)   # pen=8
-    write_wram3(pb, maria_base + EQ_RHAND, 0x31)  # Buckler: pen=70
-    write_wram3(pb, maria_base + EQ_LHAND, 0x00)
+    write_wram3(pb, maria_base + INT_OFF, 80)
+    set_maria_gear(head=0x71, body=0x95, rh=0x31)  # 8 + 100 + 70 = 178
     pb.memory[syms["wP4RngSeed"]] = 0x42
-    d_buck, _, _, _ = p4_run(4, 1, 12, 0, 0)
-    assert pb.memory[syms["wP4SpAcc"]] == 22, (
-        f"Helm+Buckler pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, exp=22"
-    )
+    d_heavy, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    acc_heavy = pb.memory[syms["wP4SpAcc"]]
+    assert acc_heavy == nes_b52c_acc(80, 178, 50), f"Heavy-armor floor $B52C mismatch: got {acc_heavy}, exp 50"
 
-    # 3) Buckler ($31, 70) + Axe ($61, 40) -> 110 clamped 0, lower damage than Masamune
+    # 6) Masamune ($60, pen=0) preserves full Black Magic accuracy
     p4_run(1, 0, 0, 0, 0)
-    for _ in range(10):
-        pb.tick()
+    for _ in range(10): pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, maria_base + EQ_HEAD, 0x00)
-    write_wram3(pb, maria_base + EQ_RHAND, 0x31)  # Buckler: pen=70
-    write_wram3(pb, maria_base + EQ_LHAND, 0x61)  # Axe: pen=40 -> 110 clamped 0
+    write_wram3(pb, maria_base + INT_OFF, 80)
+    write_wram3(pb, maria_base + 0x30 + 14, 6)  # Fire (base_acc=0)
+    set_maria_gear(rh=0x60)  # Masamune: pen=0 -> acc=80
     pb.memory[syms["wP4RngSeed"]] = 0x42
-    d_shaxe, _, _, _ = p4_run(4, 1, 12, 0, 0)
-    assert pb.memory[syms["wP4SpAcc"]] == 0 and d_shaxe < d_masa, (
-        f"Buckler+Axe pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_shaxe}, masa={d_masa}"
-    )
+    p4_run(4, 1, 6, 0, 0)
+    acc_masa = pb.memory[syms["wP4SpAcc"]]
+    assert acc_masa == nes_b52c_acc(80, 0, 0), f"Masamune Fire $B52C mismatch: got {acc_masa}, exp 80"
 
-    # Restore hand & spell slots
-    write_wram3(pb, maria_base + EQ_RHAND, 0x00)
-    write_wram3(pb, maria_base + EQ_LHAND, 0x00)
+    set_maria_gear()
     write_wram3(pb, maria_base + 0x30 + 14, 0)
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
-    print(f"  [PASS] Weapon/shield magic interference (NES Bank 12 $B52C/$80FE[5]): Masamune(0)->100%/{d_masa}, Helm+Buckler(78)->22%/{d_buck}, Buckler+Axe(110->0%)->0%/{d_shaxe}")
+    print(f"  [PASS] Exact NES Bank 12 $B52C accuracy: White/Holy(60-28+0)={acc_white}, Maria/Fire(10-72+0)={acc_maria_fire}, Status/Sleep(10-72+50)={acc_status}, Ultima/Ribbon(80-0+50)={acc_ultima_rib}/{d_unarm}, HeavyFloor(80-178+50)={acc_heavy}/{d_heavy}, Masamune/Fire={acc_masa}")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
