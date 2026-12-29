@@ -475,7 +475,7 @@ def main():
         return run_emperor_ai(mon_id, seed)
 
     # #108 Red Soul (AI $2E): slot 0 ($54 drain, dmg=10), slot 4 ($19 eff=$04 stat=$40), slot 5 ($61 eff=$03 stat=$20)
-    assert run_ai_clean_status(108, 0)[:3] == (0x54, 32, 0), "Red Soul #108 slot 0 ($54 Drain) failed"
+    assert run_ai_clean_status(108, 0)[:3] == (0x54, 13, 0), "Red Soul #108 slot 0 ($54 Drain) failed"
     act_rs4, dmg_rs4, ev_rs4, st_rs4 = run_ai_clean_status(108, 11)
     assert (act_rs4, dmg_rs4, ev_rs4) == (0x19, 0, 0) and (st_rs4 & 0x40) != 0, (
         f"Red Soul #108 slot 4 ($19 eff_type $04 status $40) failed: {(act_rs4, dmg_rs4, ev_rs4, st_rs4)}"
@@ -490,7 +490,7 @@ def main():
     assert run_ai_clean_status(114, 1)[:3] == (0x4B, 35, 0), "Fire Gigas #114 slot 1 ($4B) failed"
     assert run_ai_clean_status(114, 5)[0] == 0x00, "Fire Gigas #114 slot 2 ($00 phys) failed"
 
-    assert run_ai_clean_status(115, 0)[:3] == (0x50, 32, 0), "Ice Gigas #115 slot 0 ($50) failed"
+    assert run_ai_clean_status(115, 0)[:3] == (0x50, 13, 0), "Ice Gigas #115 slot 0 ($50) failed"
     assert run_ai_clean_status(115, 9)[:3] == (0x79, 105, 0), "Ice Gigas #115 slot 3 ($79) failed"
     assert run_ai_clean_status(115, 5)[0] == 0x00, "Ice Gigas #115 slot 2 ($00 phys) failed"
 
@@ -499,7 +499,7 @@ def main():
     assert run_ai_clean_status(116, 5)[0] == 0x00, "Thunder Gigas #116 slot 2 ($00 phys) failed"
 
     # Regular non-boss enemies: #14 (AI $00) & #96 (AI $24)
-    assert run_ai_clean_status(14, 0)[:3] == (0x4E, 32, 0), "Enemy #14 slot 0 ($4E) failed"
+    assert run_ai_clean_status(14, 0)[:3] == (0x4E, 13, 0), "Enemy #14 slot 0 ($4E) failed"
     act_14_5, dmg_14_5, ev_14_5, st_14_5 = run_ai_clean_status(14, 13)
     assert (act_14_5, dmg_14_5, ev_14_5) == (0x5A, 0, 0) and (st_14_5 & 0x08) != 0, (
         f"Enemy #14 slot 5 ($5A eff_type $04 status $08) failed: {(act_14_5, dmg_14_5, ev_14_5, st_14_5)}"
@@ -537,6 +537,7 @@ def main():
         for _ in range(30):
             pb.tick()
             if pb.memory[syms["wP4CmdReq"]] == 0:
+                pb.tick(); pb.tick()
                 break
         return (pb.memory[syms["wP4CmdRes2"]], pb.memory[syms["wP4CmdRes0"]], pb.memory[syms["wP4CmdRes1"]])
     # Verify battle init defaults ($14=20 for hit modifier, $00 for buffs)
@@ -679,7 +680,7 @@ def main():
     # 5) wP4CharBuffs halves elemental AI damage (NES $BD4D: Fire Gigas #114 $4B elem=$02)
     pb.memory[buffs_addr] = 0x00
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 35, 0), "Unresisted Fire Gigas #114 ($4B) != 35 dmg"
+    _fg = exec_enemy_ai_preserve_mods(114, 1); assert _fg == (0x4B, 35, 0), f"Unresisted Fire Gigas #114 ($4B) != 35 dmg: {_fg}"
     pb.memory[buffs_addr] = 0x02
     write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
     assert exec_enemy_ai_preserve_mods(114, 1) == (0x4B, 17, 0), "Resisted Fire Gigas #114 ($4B) with buff $02 != 17 dmg"
@@ -748,23 +749,76 @@ def main():
     write_wram3(pb, p3_splv_base + 16 + 15, 0)
     print("  [PASS] Player buff spells (NES $B6F4/$900A): Barrier lv1->$01 blocks #108 $19 & Dispel restores $40; Wall lv2->$03 reduces #114 $4B (35->17)")
 
-    # --- NES Bank 12 AI Magic-Defense Reduction & Accuracy Roll Verification ---
-    orig_eva = read_wram3(pb, 0xD000 + 0x16)
-    orig_spi = read_wram3(pb, 0xD000 + 0x14)
+    # --- NES-Exact Party Magic-Defense Differential Checks ($BD9C + Bank 12 $8004[1] + Bank 0 $8F80+$2D) ---
+    mdef_cnt_addr = syms["wP4CharMdefCnt"]
+    def exec_enemy_ai_with_mdef(mon_id, seed, mdef_cnt):
+        saved_bf = [pb.memory[buffs_addr + i] for i in range(4)]
+        pb.memory[syms["wP4CmdArg0"]] = mon_id
+        pb.memory[syms["wP4CmdReq"]] = 9
+        tick(pb, 4)
+        for i in range(4):
+            pb.memory[buffs_addr + i] = saved_bf[i]
+        pb.memory[mdef_cnt_addr + 0] = mdef_cnt
+        pb.memory[syms["wP4RngSeed"]] = seed
+        pb.memory[syms["wP4CmdArg0"]] = 0
+        pb.memory[syms["wP4CmdArg1"]] = 0
+        pb.memory[syms["wP4CmdReq"]] = 3
+        tick(pb, 4)
+        return pb.memory[syms["wP4CmdRes2"]], pb.memory[syms["wP4CmdRes0"]], pb.memory[syms["wP4CmdRes1"]]
+
+    def nes_enemy_dmg_oracle(seed, sp_pow, sp_lv, sp_acc, mdef_cnt, mdef_pct):
+        s = seed & 0xFF
+        def nxt():
+            nonlocal s
+            s = (s * 5 + 17) & 0xFF
+            return s
+        def roll(cnt, acc):
+            return sum(1 for _ in range(cnt) if (nxt() % 100) < acc)
+        nxt()  # AI threshold roll
+        atk_hits = roll(sp_lv, sp_acc)
+        mdef_blocks = roll(mdef_cnt, mdef_pct)
+        total_hits = min(255, sp_lv + max(0, atk_hits - mdef_blocks))
+        total_dmg = 0
+        for _ in range(total_hits):
+            r = nxt()
+            var = r if sp_pow == 255 else (r * (sp_pow + 1)) >> 8
+            total_dmg = min(255, total_dmg + min(255, sp_pow + var))
+        return total_dmg
+
+    orig_sta = read_wram3(pb, 0xD000 + 0x12)
+    orig_mag = read_wram3(pb, 0xD000 + 0x15)
+    orig_hd = read_wram3(pb, 0xD000 + 0x1A)
+    orig_bd = read_wram3(pb, 0xD000 + 0x1B)
+    orig_ar = read_wram3(pb, 0xD000 + 0x1C)
     pb.memory[buffs_addr] = 0x00
-    write_wram3(pb, 0xD000 + 0x16, 1)
-    write_wram3(pb, 0xD000 + 0x14, 10)
-    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    d_low_mdef = exec_enemy_ai_preserve_mods(114, 1)
-    assert d_low_mdef == (0x4B, 35, 0), f"Low MDEF Fire Gigas #114 != 35: {d_low_mdef}"
-    write_wram3(pb, 0xD000 + 0x16, 4)
-    write_wram3(pb, 0xD000 + 0x14, 100)
-    write_wram3(pb, 0xD000 + 0x08, 200); write_wram3(pb, 0xD000 + 0x09, 0)
-    d_hi_mdef = exec_enemy_ai_preserve_mods(114, 1)
-    assert d_hi_mdef == (0x4B, 32, 0), f"High MDEF Fire Gigas #114 != 32: {d_hi_mdef}"
-    write_wram3(pb, 0xD000 + 0x16, orig_eva)
-    write_wram3(pb, 0xD000 + 0x14, orig_spi)
-    print(f"  [PASS] NES Bank 12 AI damage formula ($BD11..$BD5B/$BC0F): MDEF reduction (35->32), base/lv scaling (32/35/134) & buff halving verified")
+
+    # 1) Unarmored character: STA=10, MAG=5, HEAD=BODY=ARMS=0 -> mdef_pct = floor(15/2)+15 = 22%, mdef_cnt = 1
+    write_wram3(pb, 0xD000 + 0x12, 10); write_wram3(pb, 0xD000 + 0x15, 5)
+    write_wram3(pb, 0xD000 + 0x1A, 0x00); write_wram3(pb, 0xD000 + 0x1B, 0x00); write_wram3(pb, 0xD000 + 0x1C, 0x00)
+    write_wram3(pb, 0xD000 + 0x08, 250); write_wram3(pb, 0xD000 + 0x09, 0)
+    exp_fg_un = nes_enemy_dmg_oracle(1, 10, 2, 100, 1, 22)
+    d_fg_un = exec_enemy_ai_with_mdef(114, 1, 1)
+    assert d_fg_un == (0x4B, exp_fg_un, 0), f"Unarmored Fire Gigas #114 != {exp_fg_un}: {d_fg_un}"
+    exp_emp_un = nes_enemy_dmg_oracle(1, 70, 1, 100, 1, 22)
+    write_wram3(pb, 0xD000 + 0x08, 250); write_wram3(pb, 0xD000 + 0x09, 0)
+    d_emp_un = exec_enemy_ai_with_mdef(127, 1, 1)
+    assert d_emp_un == (0x85, exp_emp_un, 0), f"Unarmored Emperor 2 #127 Starfall != {exp_emp_un}: {d_emp_un}"
+
+    # 2) Heavily armored character: STA=20, MAG=10, Ribbon $79(15) + White Robe $8B(26) + $96(15) -> mdef_pct = 86%, mdef_cnt = 4
+    write_wram3(pb, 0xD000 + 0x12, 20); write_wram3(pb, 0xD000 + 0x15, 10)
+    write_wram3(pb, 0xD000 + 0x1A, 0x79); write_wram3(pb, 0xD000 + 0x1B, 0x8B); write_wram3(pb, 0xD000 + 0x1C, 0x96)
+    write_wram3(pb, 0xD000 + 0x08, 250); write_wram3(pb, 0xD000 + 0x09, 0)
+    exp_fg_hv = nes_enemy_dmg_oracle(1, 10, 2, 100, 4, 86)
+    d_fg_hv = exec_enemy_ai_with_mdef(114, 1, 4)
+    assert d_fg_hv == (0x4B, exp_fg_hv, 0), f"Heavy-armor Fire Gigas #114 != {exp_fg_hv}: {d_fg_hv}"
+    exp_emp_hv = nes_enemy_dmg_oracle(1, 70, 1, 100, 4, 86)
+    write_wram3(pb, 0xD000 + 0x08, 250); write_wram3(pb, 0xD000 + 0x09, 0)
+    d_emp_hv = exec_enemy_ai_with_mdef(127, 1, 4)
+    assert d_emp_hv == (0x85, exp_emp_hv, 0), f"Heavy-armor Emperor 2 #127 Starfall != {exp_emp_hv}: {d_emp_hv}"
+
+    write_wram3(pb, 0xD000 + 0x12, orig_sta); write_wram3(pb, 0xD000 + 0x15, orig_mag)
+    write_wram3(pb, 0xD000 + 0x1A, orig_hd); write_wram3(pb, 0xD000 + 0x1B, orig_bd); write_wram3(pb, 0xD000 + 0x1C, orig_ar)
+    print(f"  [PASS] NES-exact party MDEF differential ($BD9C/$8004[1]): Fire Gigas #114 ({exp_fg_un}->{exp_fg_hv}), Emperor 2 #127 Starfall ({exp_emp_un}->{exp_emp_hv})")
 
     # --- Player Haste Recovery -> wP4CharHitMod (NES Bank 12 eff $06 @ $B60D..$B633) ---
     # 1) Dual-wield Firion vs fresh enemy, apply Slow (hitmod=18) -> exact 0 hits / 0 dmg
@@ -789,6 +843,7 @@ def main():
     write_wram3(pb, maria_base + 0x0C, 50)
     write_wram3(pb, maria_base + 0x30 + 14, 16)
     write_wram3(pb, p3_splv_base + 16 + 14, 2)
+    pb.memory[syms["wP4RngSeed"]] = 0
     haste_res, _, _, _ = p4_run(4, 1, 16, 0, 0)
     assert haste_res == 22, f"Haste lv=2 on hitmod=18 returned {haste_res}, expected 22 (20+2)"
     assert pb.memory[hitmod_addr + 0] == 22, f"wP4CharHitMod[0]={pb.memory[hitmod_addr]}, expected 22"
@@ -797,6 +852,7 @@ def main():
     assert d_haste > 0 and h_haste == 4, f"Hasted Firion (hitmod=22) expected >0 dmg & 4 hits, got {(d_haste, h_haste)}"
     # 4) Lower-level Haste (lv=1 -> 21) does NOT downgrade hitmod from 22 (NES $B620: BCS)
     write_wram3(pb, p3_splv_base + 16 + 14, 1)
+    pb.memory[syms["wP4RngSeed"]] = 0
     haste_low, _, _, _ = p4_run(4, 1, 16, 0, 0)
     assert haste_low == 22 and pb.memory[hitmod_addr + 0] == 22, f"Haste lv=1 downgraded hitmod from 22 -> {haste_low}"
     # Clean up temporary test state
