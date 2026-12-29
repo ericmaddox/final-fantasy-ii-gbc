@@ -1912,18 +1912,12 @@ HandleLiveProgressionNPC:
     ret
 
 .cidPoftToAltair:
-    ; Poft Cid Airship: warps player back to Altair open grass (91, 118)
-    ld a, SFX_CONFIRM
-    call PlaySFX
-    ld a, 91
-    ld [wReturnX], a
-    ld a, 118
-    ld [wReturnY], a
-    ld a, STATE_OVERWORLD
-    ld [wGameState], a
-    ld a, 1
-    ld [wOwNeedInit], a
-    ret
+    ; Poft Cid Airship charter (NES Bank 14 $86ED..$86FC / $8AA7..$8B2F):
+    ; Defaults to dest 0 = Paloom (173, 60) for 100G, or free once Airship is unlocked.
+    xor a
+    ld [wP5CmdArg0], a
+    ld a, 11
+    jp P5DispatchCmd
 
 .evFynnScott:
     ld a, 3 ; EV_GUARD_RING (Gated: Wild Rose -> Scott's Ring)

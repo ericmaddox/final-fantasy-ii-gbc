@@ -131,13 +131,14 @@ def main():
     # ------------------------------------------------------------------
     # 4. All 5 Vehicles: Boarding, Terrain Allowed/Blocked, Disembark & SRAM v2 Persistence
     # ------------------------------------------------------------------
-    # prop0 bits: bit0=Land($01), bit1=River($02), bit2=Ocean($04), bit3=AirshipLand($08), $00=Mountain
+    # Real NES Bank 0 $8000 OwMetaProp0 polarity: bit=1 means BLOCKED!
+    #   $06=Plain grass, $0B=Ocean, $0D=River, $0E=Forest, $1E=Snow, $0F=Mountain
     veh_cases = [
-        (1, "Canoe",     0x02, 0x04),  # River OK, Ocean blocked
-        (2, "Ship",      0x04, 0x01),  # Ocean OK, Land blocked
-        (3, "Snowcraft", 0x01, 0x04),  # Snow/Land OK, Ocean blocked
-        (4, "Chocobo",   0x01, 0x00),  # Land OK, Mountain blocked
-        (5, "Airship",   0x00, None),  # Flies over Mountains & Ocean!
+        (1, "Canoe",     0x0D, 0x0B),  # River OK, Ocean blocked
+        (2, "Ship",      0x0B, 0x06),  # Ocean OK, Land blocked
+        (3, "Snowcraft", 0x1E, 0x0B),  # Snow OK, Ocean blocked
+        (4, "Chocobo",   0x06, 0x0F),  # Grass OK, Mountain blocked
+        (5, "Airship",   0x0F, None),  # Flies over Mountains & Ocean!
     ]
     for vid, name, allow_p0, block_p0 in veh_cases:
         p5_cmd(pyboy, syms, 3, vid, 80 + vid, 110 + vid)
@@ -146,13 +147,13 @@ def main():
         if block_p0 is not None:
             assert p5_cmd(pyboy, syms, 4, vid, block_p0)[0] == 0, f"{name} failed blocked terrain"
         if vid == 5:
-            # Airship landing restricted: blocked on mountain ($00) and forest ($01 without bit3), allowed on flat plains ($09)!
-            assert p5_cmd(pyboy, syms, 5, 0x01, 91, 118)[0] == 1, "Airship landed on non-landing tile!"
-            assert p5_cmd(pyboy, syms, 5, 0x09, 91, 118)[0] == 0, "Airship failed to land on plains!"
+            # Airship landing restricted: blocked on mountain ($0F) and forest ($0E), allowed on plain grass ($06)!
+            assert p5_cmd(pyboy, syms, 5, 0x0E, 91, 118)[0] == 1, "Airship landed on non-landing tile!"
+            assert p5_cmd(pyboy, syms, 5, 0x06, 91, 118)[0] == 0, "Airship failed to land on plains!"
             assert read_wram3(pyboy, 0xD1E6) == 91 and read_wram3(pyboy, 0xD1E7) == 118
         else:
-            assert p5_cmd(pyboy, syms, 5, 0x00, 91, 118)[0] == 1, f"{name} disembarked onto mountain!"
-            assert p5_cmd(pyboy, syms, 5, 0x01, 91, 118)[0] == 0, f"{name} failed disembark onto land!"
+            assert p5_cmd(pyboy, syms, 5, 0x0F, 91, 118)[0] == 1, f"{name} disembarked onto mountain!"
+            assert p5_cmd(pyboy, syms, 5, 0x06, 91, 118)[0] == 0, f"{name} failed disembark onto land!"
         assert pyboy.memory[syms["wP5Vehicle"]] == 0
     print("  [PASS] All 5 vehicles (Canoe, Ship, Snowcraft, Chocobo, Airship): board/traverse/block/disembark & SRAM v2 dock verified")
 

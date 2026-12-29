@@ -21,10 +21,11 @@ SECTION "P5OverworldSystems", ROMX, BANK[25]
 ;     8 = P5ExecTeleport       (-> res0=0 exited to OW)
 ;     9 = P5EnterFromOverworld (arg0=ent_id 0..31 -> res0=map_id, res1=sx, res2=sy)
 ;    10 = P5GetRngByte         (arg0=idx 0..255 -> res0=NesRngTable[idx])
+;    11 = P5CidCharter         (arg0=dest 0..3 -> res0=0 ok / 1 refused, res1=dx, res2=dy)
 ; ---------------------------------------------------------------------------
 P5DispatchCmdImpl::
     dec a
-    cp 10
+    cp 11
     ret nc
     add a
     ld hl, .tbl
@@ -49,6 +50,7 @@ P5DispatchCmdImpl::
     dw P5ExecTeleportImpl
     dw P5EnterFromOverworldImpl
     dw P5GetRngByteImpl
+    dw P5CidCharterImpl
 
 ; ---------------------------------------------------------------------------
 ; P5NextRng - reads exact NES Bank 15 $F900 permutation table & advances index
@@ -131,8 +133,23 @@ P5StepEncounterCheckImpl:
     add hl, bc ; *5
     ld de, P5ZoneTable
     add hl, de
-    ld a, [hl+] ; A = danger rate
+    ld a, [hl+] ; A = danger rate (Foot zone default)
     ld b, a
+
+    ; Per-vehicle encounter rate override (NES Bank 0 $90F6..$90F9 / Bank 15 $C515..$C53A):
+    ;   Canoe ($04 = 4/256), Ship ($02 = 2/256), Chocobo ($00), Airship (skipped above)
+    ld a, [wP5Vehicle]
+    cp P5VEH_CANOE
+    jr nz, .chkShipEnc
+    ld a, [P5VehEncRates + 2] ; $04 (NES B0 $90F8)
+    ld b, a
+    jr .encRateReady
+.chkShipEnc:
+    cp P5VEH_SHIP
+    jr nz, .encRateReady
+    ld a, [P5VehEncRates + 3] ; $02 (NES B0 $90F9)
+    ld b, a
+.encRateReady:
 
     ; Roll NES RNG table
     call P5NextRng
@@ -199,27 +216,42 @@ P5VehicleBoardImpl:
 ; 4. P5VehicleCanTraverseImpl (arg0=veh 0..5, arg1=prop0 -> res0=1 allowed / 0 blocked)
 ; ---------------------------------------------------------------------------
 P5VehicleCanTraverseImpl:
+    ; Exact NES Bank 0 $8000 / Bank 15 $C4FA..$C501 polarity: bit=1 means BLOCKED!
     ld a, [wP5CmdArg0]
     cp P5VEH_AIRSHIP
-    jr z, .allow ; Airship flies over ALL terrain!
+    jr z, .allow ; Airship flies over ALL terrain (Bank 15 $C511)
     cp P5VEH_SHIP
     jr z, .chkShip
     cp P5VEH_CANOE
     jr z, .chkCanoe
-    ; Foot, Snowcraft, Chocobo -> require Land (prop0 bit 0)
+    cp P5VEH_CHOCOBO
+    jr z, .chkChocobo
+    ; Foot (0) and Snowcraft (3): allowed when bit 0 == 0 (grass $06, forest $0E, snow $1E)
     ld a, [wP5CmdArg1]
-    and $01
-    jr nz, .allow
+    bit 0, a
+    jr z, .allow
+    jr .block
+.chkChocobo:
+    ; Chocobo (4): Foot terrain (bit 0 == 0) AND cannot enter towns/castles (Bank 15 $C733..$C742 bit 7 == 0)
+    ld a, [wP5CmdArg1]
+    bit 7, a
+    jr nz, .block
+    bit 0, a
+    jr z, .allow
     jr .block
 .chkCanoe:
+    ; Canoe (1): allowed on river (bit 1 == 0, $0D) OR land (bit 0 == 0, auto-disembark)
     ld a, [wP5CmdArg1]
-    and $03 ; Land or River/Lake (bits 0..1)
-    jr nz, .allow
+    bit 1, a
+    jr z, .allow
+    bit 0, a
+    jr z, .allow
     jr .block
 .chkShip:
+    ; Ship (2): allowed on ocean (bit 2 == 0, $0B)
     ld a, [wP5CmdArg1]
-    and $04 ; Ocean/Coast (bit 2)
-    jr nz, .allow
+    bit 2, a
+    jr z, .allow
 .block:
     xor a
     ld [wP5CmdRes0], a
@@ -238,16 +270,16 @@ P5VehicleDisembarkImpl:
     jr z, .ok ; already on foot
     cp P5VEH_AIRSHIP
     jr z, .chkAirLand
-    ; Ship / Canoe / Snowcraft / Chocobo -> disembark onto land (prop0 bit 0)
+    ; Ship / Canoe / Snowcraft / Chocobo -> disembark onto land (NES Bank 0 prop0 bit 0 == 0)
     ld a, [wP5CmdArg0]
-    and $01
-    jr z, .blocked
+    bit 0, a
+    jr nz, .blocked
     jr .doDisembark
 .chkAirLand:
-    ; Airship landing restricted to flat plains/grass (NES Bank 0 OwMetaProp0 bit 3!)
+    ; Airship landing restricted to plain grass (NES Bank 0 prop0 bit 3 == 0 and bit 0 == 0 -> $06)
     ld a, [wP5CmdArg0]
-    and $08
-    jr z, .blocked
+    and $09
+    jr nz, .blocked
 .doDisembark:
     ; Persist docked vehicle coordinates into WRAM3 / SRAM v2 before switching to foot!
     ld a, [wP5Vehicle]
@@ -405,6 +437,88 @@ P5EnterFromOverworldImpl:
 ; ---------------------------------------------------------------------------
 ; Exact NES Bank 15 $F900 256-Byte RNG Permutation Table & 64-Zone Encounter Table
 ; ---------------------------------------------------------------------------
+
+; ---------------------------------------------------------------------------
+; 11. P5CidCharterImpl (arg0 = dest 0..3 -> res0=0 ok / 1 refused, res1=dx, res2=dy)
+;     Exact NES Bank 14 $86ED..$86FC table & $8AA7..$8B2F charter flow:
+;       0: Paloom (173, 60) 100G, 1: Salamand (124, 35) 200G,
+;       2: Bafsk (108, 44) 300G, 3: Kashuan Keep (199, 112) 400G
+;     Free (0G) once Cid's Airship is permanently unlocked (P7_WORLD_FLAGS bit 2).
+; ---------------------------------------------------------------------------
+P5CidCharterImpl:
+    ld a, [wP5CmdArg0]
+    and $03
+    add a
+    add a ; *4
+    ld c, a
+    ld b, 0
+    ld hl, P5CidAirshipTable
+    add hl, bc
+    ld a, [hl+]
+    ld d, a ; dest_x
+    ld a, [hl+]
+    ld e, a ; dest_y
+    ld a, [hl+]
+    ld c, a ; fare_lo
+    ld a, [hl]
+    ld b, a ; fare_hi
+
+    ; Free if Cid's Airship permanently unlocked (P7_WORLD_FLAGS bit 2)
+    ld hl, P7_WORLD_FLAGS
+    call ReadWRAM3HL
+    bit 2, a
+    jr nz, .cidLaunch
+
+    ; 16-bit Gil check: wGil >= fare (Bank 14 $8AF4 -> $9081)
+    ld a, [wGil + 1]
+    cp b
+    jr c, .cidRefuse
+    jr nz, .cidPay
+    ld a, [wGil]
+    cp c
+    jr c, .cidRefuse
+.cidPay:
+    ld a, [wGil]
+    sub c
+    ld [wGil], a
+    ld a, [wGil + 1]
+    sbc b
+    ld [wGil + 1], a
+.cidLaunch:
+    push de
+    ; Save Poft Airship dock (148, 58) verbatim from NES Bank 0 $8FFC..$8FFD
+    ld hl, P5_DOCK_AIR_X
+    ld a, 148
+    call WriteWRAM3HL
+    inc hl
+    ld a, 58
+    call WriteWRAM3HL
+    pop de
+
+    ld a, d
+    ld [wReturnX], a
+    ld [wP5CmdRes1], a
+    ld a, e
+    ld [wReturnY], a
+    ld [wP5CmdRes2], a
+    ld a, STATE_OVERWORLD
+    ld [wGameState], a
+    ld a, 1
+    ld [wOwNeedInit], a
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    xor a
+    ld [wP5CmdRes0], a ; 0 = launched
+    ret
+.cidRefuse:
+    ld a, SFX_CANCEL
+    call PlaySFX
+    ld a, 1
+    ld [wP5CmdRes0], a ; 1 = insufficient Gil
+    ret
+
+P5CidAirshipTable:: INCBIN "cid_airship.bin"      ; 16 B verbatim from Bank 14 $86ED..$86FC
+P5VehEncRates::     INCBIN "ow_veh_enc_rates.bin" ; 4 B verbatim from Bank 0 $90F6..$90F9
 NesRngTable::   INCBIN "nes_rng_256.bin" ; 256 B verbatim from Bank 15 $F900
 
 P5OwEntX:       INCBIN "ow_ent_x.bin"    ; 32 B (Bank 0 $B400)
