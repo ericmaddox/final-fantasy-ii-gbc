@@ -781,7 +781,11 @@ def main():
     pb.memory[hitmod_addr + 0] = 18
     d_slow, _, h_slow, _ = p4_run(2, 0, 0, 0, 0)
     assert (d_slow, h_slow) == (0, 0), f"Slowed Firion (hitmod=18) expected 0 dmg / 0 hits, got {(d_slow, h_slow)}"
-    # 2) Give Maria (char 1) Haste (GBC id 16) in slot 14 with spell_lv=2, MP>=3
+    # 2) Give Maria (char 1) Haste (GBC id 16) in slot 14 with spell_lv=2, MP>=3 (unarmed so acc=100)
+    maria_orig_rh = read_wram3(pb, maria_base + 0x1D)
+    maria_orig_lh = read_wram3(pb, maria_base + 0x1E)
+    write_wram3(pb, maria_base + 0x1D, 0x00)
+    write_wram3(pb, maria_base + 0x1E, 0x00)
     write_wram3(pb, maria_base + 0x0C, 50)
     write_wram3(pb, maria_base + 0x30 + 14, 16)
     write_wram3(pb, p3_splv_base + 16 + 14, 2)
@@ -1003,6 +1007,57 @@ def main():
     write_wram3(pb, maria_base + 0x30 + 14, 0)
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     print(f"  [PASS] Armor magic interference (NES Bank 12 $B52C/$8004[4]): Ribbon(0)->100%/{d_rib}, Iron(28)->72%/{d_arm}, Genji(108->0%)->0%/{d_genji}")
+    # Verify weapon/shield magic-interference penalties (NES Bank 12 $B52C / $80FE[5])
+    EQ_RHAND, EQ_LHAND = 0x1D, 0x1E
+    # 1) Masamune ($60, pen=0) preserves full base_acc=100
+    p4_run(1, 0, 0, 0, 0)
+    for _ in range(10):
+        pb.tick()
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + 0x30 + 14, 12)
+    write_wram3(pb, p3_splv_base + 16 + 14, 3)
+    write_wram3(pb, maria_base + EQ_RHAND, 0x60)  # Masamune: pen=0
+    write_wram3(pb, maria_base + EQ_LHAND, 0x00)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_masa, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert pb.memory[syms["wP4SpAcc"]] == 100 and d_masa == d_rib_f0, (
+        f"Masamune pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_masa}, exp={d_rib_f0}"
+    )
+
+    # 2) Iron Helm ($71, 8) + Buckler ($31, 70) -> acc=22
+    p4_run(1, 0, 0, 0, 0)
+    for _ in range(10):
+        pb.tick()
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + EQ_HEAD, 0x71)   # pen=8
+    write_wram3(pb, maria_base + EQ_RHAND, 0x31)  # Buckler: pen=70
+    write_wram3(pb, maria_base + EQ_LHAND, 0x00)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_buck, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert pb.memory[syms["wP4SpAcc"]] == 22, (
+        f"Helm+Buckler pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, exp=22"
+    )
+
+    # 3) Buckler ($31, 70) + Axe ($61, 40) -> 110 clamped 0, lower damage than Masamune
+    p4_run(1, 0, 0, 0, 0)
+    for _ in range(10):
+        pb.tick()
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + EQ_HEAD, 0x00)
+    write_wram3(pb, maria_base + EQ_RHAND, 0x31)  # Buckler: pen=70
+    write_wram3(pb, maria_base + EQ_LHAND, 0x61)  # Axe: pen=40 -> 110 clamped 0
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_shaxe, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert pb.memory[syms["wP4SpAcc"]] == 0 and d_shaxe < d_masa, (
+        f"Buckler+Axe pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_shaxe}, masa={d_masa}"
+    )
+
+    # Restore hand & spell slots
+    write_wram3(pb, maria_base + EQ_RHAND, 0x00)
+    write_wram3(pb, maria_base + EQ_LHAND, 0x00)
+    write_wram3(pb, maria_base + 0x30 + 14, 0)
+    write_wram3(pb, p3_splv_base + 16 + 14, 0)
+    print(f"  [PASS] Weapon/shield magic interference (NES Bank 12 $B52C/$80FE[5]): Masamune(0)->100%/{d_masa}, Helm+Buckler(78)->22%/{d_buck}, Buckler+Axe(110->0%)->0%/{d_shaxe}")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")

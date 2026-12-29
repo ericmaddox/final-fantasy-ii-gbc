@@ -727,6 +727,39 @@ P4NesArmorMagicPen:
     db  24,  40,  60,  80, 100, 100,   0,   2 ; $90..$97
     db   0 ; $98..$98
 
+; Return NES Bank 12 weapon/shield magic interference penalty for ID A ($31..$6E -> 0..100, else 0).
+GetWeaponMagicPenFromID:
+    cp $31
+    jr c, .zero
+    cp $6F
+    jr nc, .zero
+    sub $31
+    push hl
+    ld hl, P4NesWeaponMagicPen
+    add l
+    ld l, a
+    jr nc, .wmpNc
+    inc h
+.wmpNc:
+    ld a, [hl]
+    pop hl
+    ret
+.zero:
+    xor a
+    ret
+
+; Exact NES Bank 12 weapon/shield magic interference penalties (b12[$00FE + (id-$31)*9 + 5])
+; for IDs $31..$6E (62 bytes). Shields $31..$39=70, Masamune $60=0, Bows $68..$6E=70.
+P4NesWeaponMagicPen:
+    db  70,  70,  70,  70,  70,  70,  70,  70 ; $31..$38
+    db  70,   5,   5,   5,   5,   5,   5,   5 ; $39..$40
+    db   5,  20,  20,  20,   5,  20,   5,   5 ; $41..$48
+    db   5,  40,  40,  40,  40,  40,  40,  40 ; $49..$50
+    db  40,  40,  50,  50,  50,  50,  50,  50 ; $51..$58
+    db 100,  50,  50,  50,  50,  50,  30,   0 ; $59..$60
+    db  50,  50,  50,  50,  50,  50,  50,  70 ; $61..$68
+    db  70,  70,  70,  70,  70,  70 ; $69..$6E
+
 ; ---------------------------------------------------------------------------
 ; 3. P4EnemyAttackCharImpl (arg0=enemy, arg1=char -> res0=dmg, res1=evaded)
 ; ---------------------------------------------------------------------------
@@ -1030,10 +1063,10 @@ P4CastBattleSpellImpl::
     ld [hl], b
     pop de
 
-    ; Apply armor magic-interference penalty (NES Bank 12 $B52C / $8004 byte 4):
-    ; Sum Head ($1A), Body ($1B), Arms ($1C) penalties (clamped 255) and subtract
-    ; from wP4SpAcc (clamped 0). Unarmored / Ribbon ($79=0) keeps base wP4SpAcc.
-    call .applyArmorMagicPen
+    ; Apply equipment magic-interference penalty (NES Bank 12 $B52C / $8004[4] + $80FE[5]):
+    ; Sum Head ($1A), Body ($1B), Arms ($1C), RHand ($1D), LHand ($1E) penalties
+    ; (clamped 255) and subtract from wP4SpAcc (clamped 0).
+    call .applyEquipMagicPen
 
     ; Dispatch by effect type
     ld a, [wP4SpEff]
@@ -1049,7 +1082,7 @@ P4CastBattleSpellImpl::
     jp z, .doSpellDrain
     jp .doSpellStatus
 
-.applyArmorMagicPen:
+.applyEquipMagicPen:
     push bc
     ld b, 0
     ld hl, P3C_EQ_HEAD
@@ -1078,6 +1111,24 @@ P4CastBattleSpellImpl::
     jr nc, .amp3
     ld a, 255
 .amp3:
+    ld b, a
+    ld hl, P3C_EQ_RHAND
+    add hl, de
+    call ReadWRAM3HL
+    call GetWeaponMagicPenFromID
+    add b
+    jr nc, .amp4
+    ld a, 255
+.amp4:
+    ld b, a
+    ld hl, P3C_EQ_LHAND
+    add hl, de
+    call ReadWRAM3HL
+    call GetWeaponMagicPenFromID
+    add b
+    jr nc, .amp5
+    ld a, 255
+.amp5:
     ld b, a
     ld a, [wP4SpAcc]
     sub b
