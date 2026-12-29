@@ -228,8 +228,8 @@ def main():
     cmd(pb, syms, 4, 1, 4)
     pb.memory[syms["wP4GrAtkCnt"]] = 45
     pre_fl = snap(pb, 0)
-    pb.memory[syms["wP4RngSeed"]] = find_seed_for(lambda s: next_rng(s) < 59)
-    fled, _, _, _ = cmd(pb, syms, 4, 6)
+    pb.memory[syms["wP4RngSeed"]] = find_seed_for(lambda s: (next_rng(s) % 101) < 10)
+    fled, _, _, _ = cmd(pb, syms, 4, 6, 0)
     assert fled == 1
     post_fl = snap(pb, 0)
     assert post_fl == pre_fl, f"Fleeing granted growth! {pre_fl} -> {post_fl}"
