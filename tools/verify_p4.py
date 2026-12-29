@@ -238,6 +238,7 @@ def main():
     # 3. AoE Spell with NES Multi-Target 0.5x Penalty across 8-Enemy Swarm
     # ------------------------------------------------------------------
     # 4 Goblins (MDEF=1) + 4 Hornets (MDEF=2). Fire AoE: per-hit pow = 10>>1 = 5
+    # Verify Maria's starting Clothes ($7A=2) + Bow ($68=70) reduce Fire acc 100 -> 28.
     p4_cmd(pyboy, syms, 1, 1)  # Formation 1: 8-Enemy Swarm
     pyboy.memory[syms["wP4RngSeed"]] = 0x55
     s_aoe = 0x55
@@ -245,18 +246,20 @@ def main():
     exp_total = 0
     for ei in range(8):
         md = 1 if ei < 4 else 2
-        ed, s_aoe = nes_spell_dmg(s_aoe, 5, 1, 100, md)
+        ed, s_aoe = nes_spell_dmg(s_aoe, 5, 1, 28, md)
         if ei == 0:
             exp_first = ed
         exp_total = min(255, exp_total + ed)
     first_dmg, total_dmg, _, _ = p4_cmd(pyboy, syms, 4, 1, 6, 0, 1)  # AoE=1!
+    assert pyboy.memory[syms["wP4SpAcc"]] == 28, f"Maria gear pen mismatch: acc={pyboy.memory[syms['wP4SpAcc']]}, exp=28"
     assert (first_dmg, total_dmg) == (exp_first, exp_total), f"AoE Fire mismatch: {(first_dmg, total_dmg)} != {(exp_first, exp_total)}"
     print(f"  [PASS] AoE Fire vs 8-Enemy Swarm: exact 0.5x NES split (first={exp_first}, total={exp_total} across 8 enemies)")
 
     # ------------------------------------------------------------------
     # 4. Status Infliction (Poison & Sleep), Poison Tick & Sleep Expiry
     # ------------------------------------------------------------------
-    s_hit_st = find_seed_for(lambda s: (next_rng(s) & 0x7F) < 80)
+    # Sleep base_acc=85 - Maria gear penalty (Clothes 2 + Bow 70 = 72) = 13
+    s_hit_st = find_seed_for(lambda s: (next_rng(s) & 0x7F) < 13)
     p4_cmd(pyboy, syms, 1, 2)  # Zombie (HP=60)
     write_wram3(pyboy, 0xD000 + 64 + 0x0C, 50)  # Restore Maria MP for testing
     pyboy.memory[syms["wP4RngSeed"]] = s_hit_st
