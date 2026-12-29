@@ -40,8 +40,8 @@
 - **P0 — Per-map Ask/Item dialogue handlers:** Replace Altair-only `HandleTalk`/`HandleAskKeyword`/`HandleShowKeyItem` switches with per-map NES Bank 6/10 dialogue tables (`wKeyItemsLo/Hi` unified to `P7_KEY_LO/HI` in PR #15).
 - **P1 — Remaining NES FF2 battle order/encounters:** Unconditional `+1`/`+5`/`+25`/`+30` growth is replaced by NES Bank 5/12 exact formulas (this PR, ROM `9C3D277A`, battle-only WRAM0). Preemptive/ambush/back-attack and agility-sorted turn order remain open.
 - **P1 — Unify live spell formulas on NES Bank 12 table & inventory decision:** `P3SpellTable` (`0..48`) is complete in PR #20 (`07b24a0`) with `p3_nes_spells.bin` extracted verbatim for reference, while live casting still uses GBC IDs aligned to `P4SpellDB`. Unifying live formulas on the NES table remains follow-up; decide whether `32×99` stacking stays as QoL or reverts to NES's 32 non-stackable slots.
-- **P2 — Full 128-map music headers & multi-part ending:** Replace the 5-map hardcoded BGM list in `src/interior.asm` with per-map NES header music parity for all 128 maps, expand `src/ending.asm` to multi-part ending/credits (Tracks 27–29), and keep the GBC CH4 SFX-only / no-DPCM limitation documented.
-- **P2 — Unify story flag stores:** Consolidate duplicate WRAM0 (`wLearnedKeywords`, `wKeyItemsLo`, `wStoryFlags`) and WRAM3 (`P7_*`) flags. *(Snowcraft/Chocobo/Canoe/Ship/Cid Airship fare & terrain parity closed in this PR, ROM `5C746098`.)*
+- **P2 — Full 128-map music headers & multi-part ending:** Replace the 5-map hardcoded BGM list in `src/interior.asm` with per-map NES header music parity for all 128 maps and expand `src/ending.asm` to multi-part ending/credits (Tracks 27–29) — in open PR #76 (`88d6327`, pending review & merge; audio ear check remains open). Keep the GBC CH4 SFX-only / no-DPCM limitation documented.
+- **P2 — Unify story flag stores:** Consolidate duplicate WRAM0 (`wLearnedKeywords`, `wKeyItemsLo`, `wStoryFlags`) and WRAM3 (`P7_*`) flags. *(Snowcraft/Chocobo/Canoe/Ship/Cid Airship fare & terrain parity closed in PR #75, merged `c451c83`, ROM `A544DDC8`.)*
 
 ## Spot-Check Log
 - Read-only code-level 1:1 parity audit completed at `f3b41b7` (distinguishing extraction/hash checks from live gameplay parity).
@@ -55,7 +55,7 @@
 - **Flee (`Bank 12 $A7B3-$A7CC`):** `P4TryFleeImpl` (cmd 6) checks `wP4NoRun` (`$7B4B`), auto-succeeds on preemptive (`2`), and otherwise rolls `rand(0..100) < fleeing_char_agi`.
 - **WRAM/SRAM:** Battle-only WRAM0 (`wP4InitType`, `wP4NoRun`, `wP4RoundNum`, `wP4TurnIdx`, `wP4TurnOrder[12]`, `wP4TurnInit[12]`). Zero SRAM struct changes.
 - **Verification:** `tools/verify_turn_order_nes.py` (5/5 PASS), `tools/verify_p4.py` (updated flee assertion from `50+10-1=59` to NES `10` on `rng % 101`), `tools/verify_growth_nes.py` (updated flee assertion to NES `10`). Legacy `P4InitFormationImpl` keeps `wP4NoRun = 0` for the 5 synthetic wrapper formations `0..4`; `P4InitNesBossImpl` sets `wP4InitType = 0`, `wP4NoRun = 1`.
-- **Still open:** ending multi-part music (Tracks 27–29) and per-map music (all 128 maps), inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending.
+- **Still open:** ending multi-part music (Tracks 27–29) and per-map music (all 128 maps; open PR #76 `88d6327`), inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending, audio ear check.
 
 ## Keyword, Key-Item & Dialogue Handlers (PR #74)
 - **Coverage denominators (pinned NES ROM `PRG CRC32 42095c30`):**
@@ -69,3 +69,9 @@
 - **WRAM/SRAM:** `SyncP7FlagsIntoP2` / `SyncP2FlagsToP7` keep WRAM0 dialogue mirrors (`wLearnedKeywords`/`Hi`, `wKeyItemsLo`/`Hi`) synced with WRAM3 `P7_KW_LO`/`HI` and `P7_KEY_LO`/`HI` (persisted by SRAM v2). Zero SRAM struct changes.
 - **Verification:** `tools/audit_dialogue_nes.py` (baseline 55 missing → 0 missing; `--selftest` catches removed handler), `tools/verify_dialogue_handlers.py` (4/4 PASS incl. SRAM v2 save/load round-trip), `tools/verify_p2.py` (PASS; updated Guard Ask Mythril from refusal to Bank 6 `#4` and moved refusal test to Guard Ask Dreadnought).
 - **Still open:** ending multi-part music (Tracks 27–29) and per-map music (all 128 maps), inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending.
+
+## Snowcraft, Chocobo, Canoe, Ship & Cid Airship Fare Parity (PR #75, merged `c451c83`, ROM `A544DDC8`)
+- **Source Extraction (pinned NES ROM `PRG CRC32 42095c30`):** Bank 14 `$86ED..$86FC` verbatim 16-byte `cid_airship.bin` (`Paloom 100G / (173,60)`, `Salamand 200G / (124,35)`, `Bafsk 300G / (108,44)`, `Kashuan Keep 400G / (199,112)`), Bank 0 `$8FFC..$8FFD` Poft dock `(148,58)`, Bank 0 `$90F6..$90F9` verbatim `ow_veh_enc_rates.bin` (`Foot $0B / Chocobo $00 / Canoe $04 / Ship $02`).
+- **Behavior Parity:** Bank 14 `$8AF4 -> $9081` insufficient-Gil refusal, free-after-unlock (`P7_WORLD_FLAGS` bit 2), Bank 0 `$8000` / Bank 15 `$C4FA..$C541` real terrain polarity (bit=1 blocked), Bank 15 `$C733..$C742` Chocobo town-entry block, Bank 15 `$C78C..$C7A9` Airship plain-grass landing (`prop0 & $09 == 0`), Bank 15 `$C1F6..$C224` A-button Chocobo dismount. Zero SRAM struct changes.
+- **Verification:** `tools/verify_vehicles_nes.py` (`52/52` PASS), MacBook `make test-all` exit `0` incl. SameBoy gate (merged `c451c83`, ROM `A544DDC8`).
+- **Still open:** ending multi-part music (Tracks 27–29) and per-map music (all 128 maps) + clean-clone check (open PR #76, `88d6327`, pending review & merge), inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending, audio ear check, Eric's playthrough.
