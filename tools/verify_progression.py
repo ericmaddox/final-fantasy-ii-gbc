@@ -848,6 +848,32 @@ def main():
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     print(f"  [PASS] Remaining EFF_BUFF spells: Protect=+{res_prot} DEF, Shell=+{res_shell} MDEF, Blink=+{res_blink} EVA%, Berserk=+{res_berk} ATK ({d_base}->{d_berk} dmg), Aura=$03, Dispel cleared EN_BUFF")
 
+    # Verify Holy (11, NES $85D9 idx $26 pow=15), Ultima (12, idx $28 pow=25), & spell_lv scaling
+    p4_run(1, 0, 0, 0, 0)  # Formation 0: Leg Eater (MDEF=2)
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + 0x13, 15)  # INT=15
+    write_wram3(pb, maria_base + 0x30 + 14, 11)  # Holy (pow=15)
+    write_wram3(pb, p3_splv_base + 16 + 14, 1)
+    d_holy_lv1, _, _, _ = p4_run(4, 1, 11, 0, 0)  # 15 + 8 + 15 - 2 = 36
+    assert d_holy_lv1 == 36, f"Holy lv1 mismatch: got {d_holy_lv1}, expected 36"
+    p4_run(1, 0, 0, 0, 0)  # Reset formation 0 (Leg Eater has 30 HP)
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + 0x13, 15)
+    write_wram3(pb, maria_base + 0x30 + 14, 11)
+    write_wram3(pb, p3_splv_base + 16 + 14, 3)
+    d_holy_lv3, _, _, _ = p4_run(4, 1, 11, 0, 0)  # 15 + 24 + 15 - 2 = 52
+    assert d_holy_lv3 == 52, f"Holy lv3 mismatch: got {d_holy_lv3}, expected 52"
+    p4_run(1, 0, 0, 0, 0)  # Reset formation 0
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + 0x13, 15)
+    write_wram3(pb, maria_base + 0x30 + 14, 12)  # Ultima (pow=25)
+    write_wram3(pb, p3_splv_base + 16 + 14, 1)
+    d_ult_lv1, _, _, _ = p4_run(4, 1, 12, 0, 0)   # 25 + 8 + 15 - 2 = 46
+    assert d_ult_lv1 == 46, f"Ultima lv1 mismatch: got {d_ult_lv1}, expected 46"
+    write_wram3(pb, maria_base + 0x30 + 14, 0)
+    write_wram3(pb, p3_splv_base + 16 + 14, 0)
+    print(f"  [PASS] Holy/Ultima NES $85D9 powers & spell_lv scaling: Holy lv1={d_holy_lv1}/lv3={d_holy_lv3}, Ultima lv1={d_ult_lv1}")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 

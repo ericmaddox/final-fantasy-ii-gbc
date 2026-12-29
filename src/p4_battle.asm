@@ -999,9 +999,46 @@ P4CastBattleSpellImpl::
     jp .doSpellStatus
 
 .doSpellDmg:
-    ; Raw = power + 8 (lv 1) + INT
+    ; Read caster spell_lv from P3_SPLV_BASE + caster*16 + wP4ActSpellSlot[caster]
+    ld a, [wP4CmdArg0]
+    and 3
+    ld b, a             ; B = caster (0..3)
+    ld hl, wP4ActSpellSlot
+    add l
+    ld l, a
+    jr nc, .dsSsNc
+    inc h
+.dsSsNc:
+    ld c, [hl]          ; C = spell slot (0..15)
+    ld a, b
+    swap a
+    add c
+    ld hl, P3_SPLV_BASE
+    add l
+    ld l, a
+    jr nc, .dsLvNc
+    inc h
+.dsLvNc:
+    call ReadWRAM3HL    ; A = spell_lv (0..16)
+    or a
+    jr nz, .dsLvOk
+    inc a               ; min lv 1 (preserves existing lv 1 tests: 1 * 8 = 8)
+.dsLvOk:
+    cp 16
+    jr c, .dsLvCapOk
+    ld a, 16
+.dsLvCapOk:
+    ; bonus = spell_lv * 8 (8..128)
+    add a
+    add a
+    add a
+    ld b, a             ; B = spell_lv * 8
+    ; Raw = min(255, power + spell_lv * 8 + INT)
     ld a, [wP4SpPow]
-    add 8
+    add b
+    jr nc, .dsPowOk
+    ld a, 255
+.dsPowOk:
     ld b, a
     ld a, [wP4SpInt]
     add b
@@ -2040,8 +2077,8 @@ P4SpellDB:
     db 1, 10, 100, ELEM_BOLT,   1, EFF_DMG     ;  8: Thunder
     db 2, 10, 100, ELEM_POISON, 1, EFF_DMG     ;  9: Scourge
     db 5, 20, 100, ELEM_NONE,   1, EFF_DMG     ; 10: Flare
-    db 5, 44, 100, ELEM_NONE,   1, EFF_DMG     ; 11: Holy
-    db 8, 64, 100, ELEM_NONE,   1, EFF_DMG     ; 12: Ultima
+    db 5, 15, 100, ELEM_NONE,   1, EFF_DMG     ; 11: Holy (NES $85D9 idx $26, eff $01, pow=15)
+    db 8, 25, 100, ELEM_NONE,   1, EFF_DMG     ; 12: Ultima (NES $85D9 idx $28, eff $1C, pow=25)
     db 2,  0, 100, $01,         3, EFF_BUFF    ; 13: Protect
     db 2,  0, 100, $02,         3, EFF_BUFF    ; 14: Shell
     db 2,  0, 100, $04,         3, EFF_BUFF    ; 15: Blink
