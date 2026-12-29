@@ -941,6 +941,69 @@ def main():
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     print(f"  [PASS] NES split EN_MDEF (#127 Emperor 2): mdef_blk={got_mdef_blk}, mdef_pct={got_mdef_pct}%, Ultima lv2={got_emp_dmg}")
 
+    # Verify armor magic-interference penalties (NES Bank 12 $B52C / $8004 byte 4)
+    EQ_HEAD, EQ_BODY, EQ_ARMS = 0x1A, 0x1B, 0x1C
+    # Test 1: Ribbon ($79, pen=0) preserves full base_acc=100
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + 0x30 + 14, 12)  # Ultima (pow=25, acc=100)
+    write_wram3(pb, p3_splv_base + 16 + 14, 2)
+    write_wram3(pb, maria_base + EQ_HEAD, 0x79)  # Ribbon: pen=0
+    write_wram3(pb, maria_base + EQ_BODY, 0x00)
+    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_rib, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert pb.memory[syms["wP4SpAcc"]] == 100 and d_rib == exp_emp_dmg, (
+        f"Ribbon pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_rib}, exp={exp_emp_dmg}"
+    )
+
+    # Test 2: Iron Helm ($71, pen=8) + Iron Armor ($7C, pen=20) -> acc=72
+    p4_run(9, emp_id, 0, 0, 0)
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + EQ_HEAD, 0x71)  # Iron Helm: pen=8
+    write_wram3(pb, maria_base + EQ_BODY, 0x7C)  # Iron Armor: pen=20
+    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    exp_arm_dmg = nes_boss_spell_dmg(0x42, 25, 2, 72, exp_mdef_blk, exp_mdef_pct)
+    d_arm, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert pb.memory[syms["wP4SpAcc"]] == 72 and d_arm == exp_arm_dmg, (
+        f"Iron armor pen mismatch: acc={pb.memory[syms['wP4SpAcc']]}, dmg={d_arm}, exp={exp_arm_dmg}"
+    )
+
+    # Test 3: Genji Armor ($95, pen=100) clamps eff_acc to 0 & lowers damage on low-MDEF target (Formation 0)
+    p4_run(1, 0, 0, 0, 0)  # Formation 0: Leg Eater (low MDEF so atk_hits > mdef_blocks)
+    for _ in range(10):
+        pb.tick()
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, p3_splv_base + 16 + 14, 3)
+    write_wram3(pb, maria_base + EQ_HEAD, 0x79)  # Ribbon: pen=0 -> acc=100
+    write_wram3(pb, maria_base + EQ_BODY, 0x00)
+    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_rib_f0, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    acc_rib_f0 = pb.memory[syms["wP4SpAcc"]]
+
+    p4_run(1, 0, 0, 0, 0)
+    for _ in range(10):
+        pb.tick()
+    write_wram3(pb, maria_base + 0x0C, 99)
+    write_wram3(pb, maria_base + EQ_HEAD, 0x71)  # 8 + 100 = 108 -> clamped 0
+    write_wram3(pb, maria_base + EQ_BODY, 0x95)  # Genji Armor: pen=100
+    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    d_genji, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert acc_rib_f0 == 100 and pb.memory[syms["wP4SpAcc"]] == 0 and d_genji < d_rib_f0, (
+        f"Genji armor pen mismatch: rib=({acc_rib_f0},{d_rib_f0}), genji=({pb.memory[syms['wP4SpAcc']]},{d_genji})"
+    )
+    d_rib = d_rib_f0
+
+    # Restore Maria equipment & spell slot
+    write_wram3(pb, maria_base + EQ_HEAD, 0x00)
+    write_wram3(pb, maria_base + EQ_BODY, 0x00)
+    write_wram3(pb, maria_base + EQ_ARMS, 0x00)
+    write_wram3(pb, maria_base + 0x30 + 14, 0)
+    write_wram3(pb, p3_splv_base + 16 + 14, 0)
+    print(f"  [PASS] Armor magic interference (NES Bank 12 $B52C/$8004[4]): Ribbon(0)->100%/{d_rib}, Iron(28)->72%/{d_arm}, Genji(108->0%)->0%/{d_genji}")
+
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")
 
