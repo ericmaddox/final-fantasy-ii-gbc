@@ -400,6 +400,12 @@ def main():
 
     # Bank 0 $A000: 128 x 16-byte Interior Map Headers (2,048 B)
     open(os.path.join(OUT_DIR, "int_headers.bin"), "wb").write(b0[0x2000:0x2800])
+    # Bank 0 $A000..$A7FF byte $0F: NES per-map music track ID (Bank 15 $D0CE..$D0D4 -> $E0 -> Bank 13 $9E0D)
+    int_map_music = bytes(b0[0x2000 + m * 16 + 15] for m in range(128))
+    for m, tid in enumerate(int_map_music):
+        if not (1 <= tid <= 30):
+            raise RuntimeError(f"Interior map 0x{m:02X} has invalid NES music track ID {tid}")
+    open(os.path.join(OUT_DIR, "int_map_music.bin"), "wb").write(int_map_music)
 
     # Bank 0 $B000..$B3FF: per-map flags, spawn coords, room indices, tileset flags (256 B each)
     open(os.path.join(OUT_DIR, "int_map_b0.bin"), "wb").write(b0[0x3000:0x3100])

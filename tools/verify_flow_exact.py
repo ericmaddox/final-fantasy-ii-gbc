@@ -47,15 +47,15 @@ def main() -> int:
 
     errors = []
 
-    # 1. Per-map NES music verification:
-    #    Towns ($05 Altair, $06 Gatrea -> NES music $51) -> BGM_TOWN (2)
-    #    Rebel HQ ($5E)                                  -> BGM_CASTLE (10, Track 7)
-    #    Caves ($2F Semitt Falls)                        -> BGM_CAVE (11, Track 14)
+    # 1. Per-map NES music verification (exact Bank 0 $A000..$A7FF byte $0F -> raw $80 | tid):
+    #    Altair ($05), Gatrea ($06) -> NES Track 16 ($10 -> $90)
+    #    Rebel HQ ($5E)             -> NES Track 17 ($11 -> $91)
+    #    Semitt Falls ($2F)         -> NES Track 14 ($0E -> $8E)
     music_checks = [
-        ("Altair Town ($05)", 0x05, 11, 17, 2),      # BGM_TOWN
-        ("Gatrea Town ($06)", 0x06, 15, 15, 2),      # BGM_TOWN
-        ("Rebel HQ ($5E)",    0x5E, 13, 27, 10),     # BGM_CASTLE (Rebel HQ interior)
-        ("Semitt Falls ($2F)",0x2F, 13,  5, 11),     # BGM_CAVE
+        ("Altair Town ($05)", 0x05, 11, 17, 0x80 | 16),
+        ("Gatrea Town ($06)", 0x06, 15, 15, 0x80 | 16),
+        ("Rebel HQ ($5E)",    0x5E, 13, 27, 0x80 | 17),
+        ("Semitt Falls ($2F)",0x2F, 13,  5, 0x80 | 14),
     ]
     for label, mid, sx, sy, exp_bgm in music_checks:
         pb.memory[wIntMapId] = mid
