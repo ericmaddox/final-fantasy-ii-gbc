@@ -41,7 +41,7 @@
 - **P1 — Remaining NES FF2 battle order/encounters:** Unconditional `+1`/`+5`/`+25`/`+30` growth is replaced by NES Bank 5/12 exact formulas (this PR, ROM `9C3D277A`, battle-only WRAM0). Preemptive/ambush/back-attack and agility-sorted turn order remain open.
 - **P1 — Unify live spell formulas on NES Bank 12 table & inventory decision:** `P3SpellTable` (`0..48`) is complete in PR #20 (`07b24a0`) with `p3_nes_spells.bin` extracted verbatim for reference, while live casting still uses GBC IDs aligned to `P4SpellDB`. Unifying live formulas on the NES table remains follow-up; decide whether `32×99` stacking stays as QoL or reverts to NES's 32 non-stackable slots.
 - **P2 — Full 128-map music headers & multi-part ending:** Replace the 5-map hardcoded BGM list in `src/interior.asm` with per-map NES header music parity for all 128 maps, expand `src/ending.asm` to multi-part ending/credits (Tracks 27–29), and keep the GBC CH4 SFX-only / no-DPCM limitation documented.
-- **P2 — Unify story flag stores & vehicle parity:** Consolidate duplicate WRAM0 (`wLearnedKeywords`, `wKeyItemsLo`, `wStoryFlags`) and WRAM3 (`P7_*`) flags; add Snowcraft snow-terrain rules, Chocobo forest/fee mechanics, and authentic Poft Cid Airship fares.
+- **P2 — Unify story flag stores:** Consolidate duplicate WRAM0 (`wLearnedKeywords`, `wKeyItemsLo`, `wStoryFlags`) and WRAM3 (`P7_*`) flags. *(Snowcraft/Chocobo/Canoe/Ship/Cid Airship fare & terrain parity closed in this PR, ROM `5C746098`.)*
 
 ## Spot-Check Log
 - Read-only code-level 1:1 parity audit completed at `f3b41b7` (distinguishing extraction/hash checks from live gameplay parity).
@@ -55,4 +55,4 @@
 - **Flee (`Bank 12 $A7B3-$A7CC`):** `P4TryFleeImpl` (cmd 6) checks `wP4NoRun` (`$7B4B`), auto-succeeds on preemptive (`2`), and otherwise rolls `rand(0..100) < fleeing_char_agi`.
 - **WRAM/SRAM:** Battle-only WRAM0 (`wP4InitType`, `wP4NoRun`, `wP4RoundNum`, `wP4TurnIdx`, `wP4TurnOrder[12]`, `wP4TurnInit[12]`). Zero SRAM struct changes.
 - **Verification:** `tools/verify_turn_order_nes.py` (5/5 PASS), `tools/verify_p4.py` (updated flee assertion from `50+10-1=59` to NES `10` on `rng % 101`), `tools/verify_growth_nes.py` (updated flee assertion to NES `10`). Legacy `P4InitFormationImpl` keeps `wP4NoRun = 0` for the 5 synthetic wrapper formations `0..4`; `P4InitNesBossImpl` sets `wP4InitType = 0`, `wP4NoRun = 1`.
-- **Still open:** keyword/key-item/dialogue handlers, ending multi-part music (Tracks 27–29) and per-map music, Snowcraft/Chocobo/Cid fare parity, inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending.
+- **Still open:** keyword/key-item/dialogue handlers (pending PR #74 review), ending multi-part music (Tracks 27–29) and per-map music, inventory stacking (`32x99` QoL — Eric's call), joypad-only bot New Game to ending.

@@ -311,7 +311,17 @@ OverworldUpdate::
     ld a, [wDebugMode]
     or a
     jr nz, .dbgCycleVeh
-    ; Release mode: only Airship takeoff/landing on plain grass when Cid's Airship is unlocked
+    ; Release mode: A dismounts Chocobo (NES Bank 15 $C1F6..$C224)
+    ld a, [wP5Vehicle]
+    cp P5VEH_CHOCOBO
+    jr nz, .chkAirRelease
+    xor a
+    ld [wP5Vehicle], a
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    ret
+.chkAirRelease:
+    ; Only Airship takeoff/landing on plain grass when Cid's Airship is unlocked
     ld hl, P7_WORLD_FLAGS
     call ReadWRAM3HL
     bit 2, a
@@ -510,6 +520,13 @@ OverworldUpdate::
     jr z, .chkShip
     cp VEH_CANOE
     jr z, .chkCanoe
+    ; Chocobo cannot enter towns/castles/caves (NES Bank 15 $C733..$C742)
+    ld a, [wP5Vehicle]
+    cp P5VEH_CHOCOBO
+    jr nz, .chkFootCol
+    bit 7, b
+    jp nz, .blocked
+.chkFootCol:
     ; Foot: bit 0 == 0 walkable on foot
     bit 0, b
     jr z, .walkable

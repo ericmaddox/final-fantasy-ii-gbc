@@ -932,6 +932,12 @@ def main():
 
     open(os.path.join(OUT_DIR, "nes_shops.inc"), "w").write("\n".join(shop_lines) + "\n")
 
+    # Exact NES Bank 14 $86ED..$86FC: Cid's Airship 4-destination charter table (dest_x, dest_y, fare_lo, fare_hi)
+    #   0: Paloom (173, 60) 100G, 1: Salamand (124, 35) 200G, 2: Bafsk (108, 44) 300G, 3: Kashuan Keep (199, 112) 400G
+    open(os.path.join(OUT_DIR, "cid_airship.bin"), "wb").write(b14[0x06ED:0x06FD])
+    # Exact NES Bank 0 $90F6..$90F9: Overworld encounter rates [Foot=$0B, Chocobo=$00, Canoe=$04, Ship=$02]
+    open(os.path.join(OUT_DIR, "ow_veh_enc_rates.bin"), "wb").write(prg[0x10F6:0x10FA])
+
     print(f"Extracted M0-P5 assets + 17 NES Bank 14 shops to {OUT_DIR} successfully.")
 
 

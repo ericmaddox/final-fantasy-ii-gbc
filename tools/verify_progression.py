@@ -275,11 +275,16 @@ def main():
     assert pb.memory[syms["wGameState"]] == 1 and (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (148, 62), \
         "Paloom Ferry did not warp to Poft (148,62)!"
     assert pb.memory[syms["wGil"]] == 68, f"Paloom Ferry expected 68G left, got {pb.memory[syms['wGil']]}"
-    # Poft Cid -> Altair (91, 118)
+    # Poft Cid charter (NES Bank 14 $86ED): 68G refused (<100G), 100G -> Paloom (173, 60)
     place_in_interior_facing_up(pb, syms, 0x08, 15, 23)
+    tap(pb, "a", 3, 15)
+    assert pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wGil"]] == 68, "Poft Cid launched with <100G!"
+    pb.memory[syms["wGil"]] = 100
     tap(pb, "a", 3, 25)
-    assert pb.memory[syms["wGameState"]] == 1 and (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (91, 118)
-    print("  [PASS] Transport Parity: Paloom Ferry (refused <32G, 32G -> Poft 148,62) & Poft Cid (-> Altair 91,118)")
+    assert pb.memory[syms["wGameState"]] == 1 and (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (173, 60), \
+        f"Poft Cid did not warp to Paloom (173,60): ({pb.memory[syms['wPlayerX']]},{pb.memory[syms['wPlayerY']]})"
+    assert pb.memory[syms["wGil"]] == 0, f"Poft Cid expected 0G left, got {pb.memory[syms['wGil']]}"
+    print("  [PASS] Transport Parity: Paloom Ferry (refused <32G, 32G -> Poft 148,62) & Poft Cid (refused <100G, 100G -> Paloom 173,60)")
 
     # --- BEATS 5..14: Live interior triggers with BOTH sides of every gate tested ---
     # Beat 5: Semitt Falls ($2F) -> Mythril + Josef (235 HP)
