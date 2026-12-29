@@ -579,6 +579,8 @@ def main():
         for _ in range(40):
             pb.tick()
             if pb.memory[syms["wP4CmdReq"]] == 0:
+                pb.tick()
+                pb.tick()
                 break
         return (
             pb.memory[syms["wP4CmdRes0"]],
@@ -848,31 +850,59 @@ def main():
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
     print(f"  [PASS] Remaining EFF_BUFF spells: Protect=+{res_prot} DEF, Shell=+{res_shell} MDEF, Blink=+{res_blink} EVA%, Berserk=+{res_berk} ATK ({d_base}->{d_berk} dmg), Aura=$03, Dispel cleared EN_BUFF")
 
-    # Verify Holy (11, NES $85D9 idx $26 pow=15), Ultima (12, idx $28 pow=25), & spell_lv scaling
+    # Verify Holy (11, NES $85D9 idx $25 pow=15), Ultima (12, idx $27 pow=25), & exact NES Bank 12 $BD11/$BC0F spell_lv scaling
+    def nes_player_spell_dmg(seed, sp_pow, spell_lv, sp_acc=100, mdef_cnt=2):
+        s = seed
+        def step():
+            nonlocal s
+            s = (s * 5 + 17) & 0xFF
+            return s
+        atk_hits = sum(1 for _ in range(spell_lv) if (step() % 100) < sp_acc)
+        mdef_blocks = sum(1 for _ in range(mdef_cnt) if (step() % 100) < 50)
+        total_hits = min(255, spell_lv + max(0, atk_hits - mdef_blocks))
+        dmg = 0
+        for _ in range(total_hits):
+            r = step()
+            var = r if sp_pow == 255 else ((r * (sp_pow + 1)) >> 8)
+            dmg = min(255, dmg + min(255, sp_pow + var))
+        return dmg
+
     p4_run(1, 0, 0, 0, 0)  # Formation 0: Leg Eater (MDEF=2)
     write_wram3(pb, maria_base + 0x0C, 99)
-    write_wram3(pb, maria_base + 0x13, 15)  # INT=15
+    write_wram3(pb, maria_base + 0x13, 15)
     write_wram3(pb, maria_base + 0x30 + 14, 11)  # Holy (pow=15)
     write_wram3(pb, p3_splv_base + 16 + 14, 1)
-    d_holy_lv1, _, _, _ = p4_run(4, 1, 11, 0, 0)  # 15 + 8 + 15 - 2 = 36
-    assert d_holy_lv1 == 36, f"Holy lv1 mismatch: got {d_holy_lv1}, expected 36"
-    p4_run(1, 0, 0, 0, 0)  # Reset formation 0 (Leg Eater has 30 HP)
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    exp_h1 = nes_player_spell_dmg(0x42, 15, 1)
+    d_holy_lv1, _, _, _ = p4_run(4, 1, 11, 0, 0)
+    assert d_holy_lv1 == exp_h1, f"Holy lv1 mismatch: got {d_holy_lv1}, expected {exp_h1}"
+
+    p4_run(1, 0, 0, 0, 0)  # Reset formation 0
+    for _ in range(10):
+        pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
     write_wram3(pb, maria_base + 0x13, 15)
     write_wram3(pb, maria_base + 0x30 + 14, 11)
     write_wram3(pb, p3_splv_base + 16 + 14, 3)
-    d_holy_lv3, _, _, _ = p4_run(4, 1, 11, 0, 0)  # 15 + 24 + 15 - 2 = 52
-    assert d_holy_lv3 == 52, f"Holy lv3 mismatch: got {d_holy_lv3}, expected 52"
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    exp_h3 = nes_player_spell_dmg(0x42, 15, 3)
+    d_holy_lv3, _, _, _ = p4_run(4, 1, 11, 0, 0)
+    assert d_holy_lv3 == exp_h3 and d_holy_lv3 > d_holy_lv1, f"Holy lv3 mismatch: got {d_holy_lv3}, expected {exp_h3}"
+
     p4_run(1, 0, 0, 0, 0)  # Reset formation 0
+    for _ in range(10):
+        pb.tick()
     write_wram3(pb, maria_base + 0x0C, 99)
     write_wram3(pb, maria_base + 0x13, 15)
     write_wram3(pb, maria_base + 0x30 + 14, 12)  # Ultima (pow=25)
     write_wram3(pb, p3_splv_base + 16 + 14, 1)
-    d_ult_lv1, _, _, _ = p4_run(4, 1, 12, 0, 0)   # 25 + 8 + 15 - 2 = 46
-    assert d_ult_lv1 == 46, f"Ultima lv1 mismatch: got {d_ult_lv1}, expected 46"
+    pb.memory[syms["wP4RngSeed"]] = 0x42
+    exp_u1 = nes_player_spell_dmg(0x42, 25, 1)
+    d_ult_lv1, _, _, _ = p4_run(4, 1, 12, 0, 0)
+    assert d_ult_lv1 == exp_u1, f"Ultima lv1 mismatch: got {d_ult_lv1}, expected {exp_u1}"
     write_wram3(pb, maria_base + 0x30 + 14, 0)
     write_wram3(pb, p3_splv_base + 16 + 14, 0)
-    print(f"  [PASS] Holy/Ultima NES $85D9 powers & spell_lv scaling: Holy lv1={d_holy_lv1}/lv3={d_holy_lv3}, Ultima lv1={d_ult_lv1}")
+    print(f"  [PASS] Holy/Ultima NES Bank 12 $BD11/$BC0F differential: Holy lv1={d_holy_lv1}/lv3={d_holy_lv3}, Ultima lv1={d_ult_lv1}")
 
     pb.stop(save=False)
     print("\nALL 16/16 NES FF2 PROGRESSION BEATS & GATES PASSED!")

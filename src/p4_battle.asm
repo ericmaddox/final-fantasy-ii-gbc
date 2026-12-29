@@ -999,7 +999,15 @@ P4CastBattleSpellImpl::
     jp .doSpellStatus
 
 .doSpellDmg:
-    ; Read caster spell_lv from P3_SPLV_BASE + caster*16 + wP4ActSpellSlot[caster]
+    ; Exact NES Bank 12 $B54C / $BD11..$BD5B / $BC0F..$BC77 player spell-damage pipeline:
+    ;   1) spell_lv = clamp(P3_SPLV_BASE[caster*16 + slot], 1, 16)
+    ;   2) sp_pow = wP4SpPow (halved if AoE, min 1)
+    ;   3) atk_hits = 0 if resist ($BDBC), spell_lv if weak ($BDCC),
+    ;      else P4RollAiSuccesses(spell_lv, wP4SpAcc) ($BD7F)
+    ;   4) mdef_blocks = P4RollAiSuccesses(EN_MDEF, 50) ($BD9C proxy for legacy 1-byte EN_MDEF)
+    ;   5) total_hits = spell_lv + max(0, atk_hits - mdef_blocks) ($B5A1 / $BD1F..$BD2C)
+    ;   6) dmg = sum_{i=1..total_hits} (sp_pow + ((rng * (sp_pow + 1)) >> 8)), clamped 255
+    ;   7) Weak: dmg <<= 1 ($BD3F); Resist: dmg >>= 1 ($BD4D)
     ld a, [wP4CmdArg0]
     and 3
     ld b, a             ; B = caster (0..3)
@@ -1022,37 +1030,27 @@ P4CastBattleSpellImpl::
     call ReadWRAM3HL    ; A = spell_lv (0..16)
     or a
     jr nz, .dsLvOk
-    inc a               ; min lv 1 (preserves existing lv 1 tests: 1 * 8 = 8)
+    inc a               ; min lv 1
 .dsLvOk:
     cp 16
     jr c, .dsLvCapOk
     ld a, 16
 .dsLvCapOk:
-    ; bonus = spell_lv * 8 (8..128)
-    add a
-    add a
-    add a
-    ld b, a             ; B = spell_lv * 8
-    ; Raw = min(255, power + spell_lv * 8 + INT)
+    ld [wP4TmpAiLv], a
+    ld a, [wP4SpAcc]
+    ld [wP4TmpAiAcc], a
     ld a, [wP4SpPow]
-    add b
-    jr nc, .dsPowOk
-    ld a, 255
-.dsPowOk:
-    ld b, a
-    ld a, [wP4SpInt]
-    add b
-    jr nc, .rawOk
-    ld a, 255
-.rawOk:
-    ; AoE multi-target penalty: halve raw power!
     ld b, a
     ld a, [wP4CmdArg3]
     or a
     jr z, .singleDmg
-    srl b
+    srl b               ; AoE multi-target penalty: halve per-hit power (min 1)
     ld a, b
-    ld [wP4SpRaw], a
+    or a
+    jr nz, .aoePowOk
+    inc a
+.aoePowOk:
+    ld [wP4TmpAiPow], a
 
     ; Loop all enemies 0..wP4EnemyCount-1
     xor a
@@ -1087,14 +1085,18 @@ P4CastBattleSpellImpl::
 
 .singleDmg:
     ld a, b
-    ld [wP4SpRaw], a
+    or a
+    jr nz, .sPowOk
+    inc a
+.sPowOk:
+    ld [wP4TmpAiPow], a
     ld a, [wP4CmdArg2]
     call .hitOneEnemyMagic
     ld [wP4CmdRes0], a
     ld [wP4CmdRes1], a
     ret
 
-; Apply magic damage wP4SpRaw with elemental weakness (2x) / resistance (0.5x) - MDEF to enemy A
+; Apply exact NES Bank 12 $BD11..$BD5B / $BC0F..$BC77 magic damage to enemy A
 .hitOneEnemyMagic:
     call GetEnemyHL
     ld d, h
@@ -1105,35 +1107,115 @@ P4CastBattleSpellImpl::
     or [hl]
     ret z
 
-    ld a, [wP4SpRaw]
+    ; Check resistance ($BDBC) and weakness ($BDCC)
+    ld hl, EN_RESIST
+    add hl, de
+    ld a, [wP4SpElem]
+    and [hl]
+    jr nz, .dsResAtk    ; resist: atk_hits = 0
+    ld hl, EN_WEAK
+    add hl, de
+    ld a, [wP4SpElem]
+    and [hl]
+    jr nz, .dsWeakAtk   ; weak: atk_hits = spell_lv
+    push de
+    ld a, [wP4TmpAiLv]
     ld b, a
-    ; Check weakness (2x)
+    ld a, [wP4SpAcc]
+    ld [wP4TmpAiAcc], a
+    call P4RollAiSuccesses
+    pop de
+    jr .dsGotAtk
+.dsResAtk:
+    xor a
+    jr .dsGotAtk
+.dsWeakAtk:
+    ld a, [wP4TmpAiLv]
+.dsGotAtk:
+    ld [wP4TmpAiHits], a
+
+    ; mdef_blocks = P4RollAiSuccesses(EN_MDEF, 50) ($BD9C proxy)
+    push de
+    ld hl, EN_MDEF
+    add hl, de
+    ld b, [hl]
+    ld a, 50
+    ld [wP4TmpAiAcc], a
+    call P4RollAiSuccesses
+    ld c, a
+    pop de
+
+    ; total_hits = spell_lv + max(0, atk_hits - mdef_blocks) ($B5A1 / $BD1F..$BD2C)
+    ld a, [wP4TmpAiHits]
+    sub c
+    jr nc, .dsNetOk
+    xor a
+.dsNetOk:
+    ld c, a
+    ld a, [wP4TmpAiLv]
+    add c
+    jr nc, .dsTotHitsOk
+    ld a, 255
+.dsTotHitsOk:
+    ld b, a             ; B = total_hits (guaranteed >= spell_lv)
+
+    ; Accumulate per-hit damage ($BC0F..$BC77): sp_pow + ((rng * (sp_pow + 1)) >> 8)
+    xor a
+    ld c, a             ; C = total_dmg (clamped 0..255)
+.dsHitLp:
+    ld a, b
+    or a
+    jr z, .dsHitDone
+    push bc
+    push de
+    call P4NextRng
+    ld e, a
+    ld a, [wP4TmpAiPow]
+    cp 255
+    jr z, .dsVarMax
+    inc a
+    call P4Mul8x8Hi
+    jr .dsVarOk
+.dsVarMax:
+    ld a, e
+.dsVarOk:
+    ld d, a
+    ld a, [wP4TmpAiPow]
+    add d
+    jr nc, .dsOneHitOk
+    ld a, 255
+.dsOneHitOk:
+    pop de
+    pop bc
+    add c
+    jr nc, .dsSumOk
+    ld a, 255
+.dsSumOk:
+    ld c, a
+    dec b
+    jr .dsHitLp
+.dsHitDone:
+    ld b, c
+    ; Weakness ($BD3F): 2x damage
     ld hl, EN_WEAK
     add hl, de
     ld a, [wP4SpElem]
     and [hl]
     jr z, .chkRes
     sla b
-    jr nc, .subMdef
+    jr nc, .dsElemDone
     ld b, 255
-    jr .subMdef
+    jr .dsElemDone
 .chkRes:
-    ; Check resistance (0.5x)
+    ; Resistance ($BD4D): 0.5x damage
     ld hl, EN_RESIST
     add hl, de
     ld a, [wP4SpElem]
     and [hl]
-    jr z, .subMdef
+    jr z, .dsElemDone
     srl b
-.subMdef:
-    ld hl, EN_MDEF
-    add hl, de
+.dsElemDone:
     ld a, b
-    sub [hl]
-    jr c, .mMin1
-    jr nz, .mSubHp
-.mMin1:
-    ld a, 1
 .mSubHp:
     ld b, a
     ld hl, EN_HP_LO
