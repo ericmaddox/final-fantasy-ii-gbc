@@ -188,25 +188,25 @@ def main():
     # ------------------------------------------------------------------
     # 2. Elemental Weakness (Fire 2x) & Resistance (Blizzard 0.5x)
     # ------------------------------------------------------------------
-    # Maria INT=15, Fire pow=16 -> raw = 16+8+15 = 39. Zombie (Weak=Fire, MDEF=4) => 39*2 - 4 = 74!
+    # Maria INT=15, Fire NES pow=10 ($85D9 idx $01) -> raw = 10+8+15 = 33. Zombie (Weak=Fire, MDEF=4) => 33*2 - 4 = 62!
     p4_cmd(pyboy, syms, 1, 2)  # Formation 2: Zombie
     dmg, _, _, _ = p4_cmd(pyboy, syms, 4, 1, 6, 0, 0)  # Maria casts Fire (spell 6) single
-    assert dmg == 74, f"Fire weakness mismatch: got {dmg}, expected 74"
+    assert dmg == 62, f"Fire weakness mismatch: got {dmg}, expected 62"
 
-    # Maria INT=15, Blizzard pow=16 -> raw=39. Ice Flan (Resist=Ice, MDEF=4) => (39>>1) - 4 = 15!
+    # Maria INT=15, Blizzard NES pow=10 ($85D9 idx $02) -> raw=33. Ice Flan (Resist=Ice, MDEF=4) => (33>>1) - 4 = 12!
     p4_cmd(pyboy, syms, 1, 3)  # Formation 3: Ice Flan
     dmg, _, _, _ = p4_cmd(pyboy, syms, 4, 1, 7, 0, 0)  # Maria casts Blizzard (spell 7) single
-    assert dmg == 15, f"Blizzard resist mismatch: got {dmg}, expected 15"
-    print("  [PASS] Elemental magic exact: Fire vs Zombie (2x weak)=74, Blizzard vs Ice Flan (0.5x resist)=15")
+    assert dmg == 12, f"Blizzard resist mismatch: got {dmg}, expected 12"
+    print("  [PASS] Elemental magic exact (NES $85D9 pow=10): Fire vs Zombie (2x weak)=62, Blizzard vs Ice Flan (0.5x resist)=12")
 
     # ------------------------------------------------------------------
     # 3. AoE Spell with NES Multi-Target 0.5x Penalty across 8-Enemy Swarm
     # ------------------------------------------------------------------
-    # 4 Goblins (MDEF=1) + 4 Hornets (MDEF=2). Fire AoE: raw = 39>>1 = 19 -> 4*18 + 4*17 = 140!
+    # 4 Goblins (MDEF=1) + 4 Hornets (MDEF=2). Fire AoE: raw = 33>>1 = 16 -> 4*15 + 4*14 = 116!
     p4_cmd(pyboy, syms, 1, 1)  # Formation 1: 8-Enemy Swarm
     first_dmg, total_dmg, _, _ = p4_cmd(pyboy, syms, 4, 1, 6, 0, 1)  # AoE=1!
-    assert (first_dmg, total_dmg) == (18, 140), f"AoE Fire mismatch: {(first_dmg, total_dmg)}"
-    print("  [PASS] AoE Fire vs 8-Enemy Swarm: exact 0.5x split (first=18, total=140 across 8 enemies)")
+    assert (first_dmg, total_dmg) == (15, 116), f"AoE Fire mismatch: {(first_dmg, total_dmg)}"
+    print("  [PASS] AoE Fire vs 8-Enemy Swarm: exact 0.5x split (first=15, total=116 across 8 enemies)")
 
     # ------------------------------------------------------------------
     # 4. Status Infliction (Poison & Sleep), Poison Tick & Sleep Expiry

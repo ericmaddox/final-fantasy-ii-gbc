@@ -2034,11 +2034,12 @@ P4SpellDB:
     db 3,  0, 100, 0,           2, EFF_HEAL    ;  3: Esuna
     db 4,  0,  90, ELEM_DEATH,  0, EFF_INSTANT ;  4: Teleport
     db 4,  0,  90, ELEM_DEATH,  0, EFF_INSTANT ;  5: Warp
-    db 1, 16, 100, ELEM_FIRE,   1, EFF_DMG     ;  6: Fire
-    db 1, 16, 100, ELEM_ICE,    1, EFF_DMG     ;  7: Blizzard
-    db 1, 16, 100, ELEM_BOLT,   1, EFF_DMG     ;  8: Thunder
-    db 2, 20, 100, ELEM_POISON, 1, EFF_DMG     ;  9: Scourge
-    db 5, 48, 100, ELEM_NONE,   1, EFF_DMG     ; 10: Flare
+    ; Verified NES Bank 12 $85D9 power bytes (eff $01): Fire=$01(10), Blizzard=$02(10), Thunder=$03(10), Scourge=$04(10), Flare=$07(20)
+    db 1, 10, 100, ELEM_FIRE,   1, EFF_DMG     ;  6: Fire
+    db 1, 10, 100, ELEM_ICE,    1, EFF_DMG     ;  7: Blizzard
+    db 1, 10, 100, ELEM_BOLT,   1, EFF_DMG     ;  8: Thunder
+    db 2, 10, 100, ELEM_POISON, 1, EFF_DMG     ;  9: Scourge
+    db 5, 20, 100, ELEM_NONE,   1, EFF_DMG     ; 10: Flare
     db 5, 44, 100, ELEM_NONE,   1, EFF_DMG     ; 11: Holy
     db 8, 64, 100, ELEM_NONE,   1, EFF_DMG     ; 12: Ultima
     db 2,  0, 100, $01,         3, EFF_BUFF    ; 13: Protect
