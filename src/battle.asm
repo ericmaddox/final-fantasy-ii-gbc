@@ -636,6 +636,7 @@ ApplyUseBasedGrowth:
     ld a, [wGrowthFlags]
     or $01
     ld [wGrowthFlags], a
+    call P3MirrorAtkGrowth
 
 .chkMag:
     ld hl, wBattleMagCount
@@ -671,6 +672,7 @@ ApplyUseBasedGrowth:
     ld a, [wGrowthFlags]
     or $02
     ld [wGrowthFlags], a
+    call P3MirrorMagGrowth
 
 .chkHP:
     ld hl, wBattleHPLost
@@ -699,6 +701,7 @@ ApplyUseBasedGrowth:
     ld a, [wGrowthFlags]
     or $04
     ld [wGrowthFlags], a
+    call P3MirrorHpGrowth
 
 .nextChar:
     pop hl
@@ -706,6 +709,217 @@ ApplyUseBasedGrowth:
     ld a, c
     cp 4
     jp nz, .charLoop
+    ret
+
+; ---------------------------------------------------------------------------
+; ; P3Mirror*Growth - unifies overworld battle (STATE_BATTLE) growth directly
+; into WRAM Bank 3 P3_PARTY_BASE[C] so grinding raises the exact same party
+; that fights STATE_P4_BATTLE story bosses. Preserves C.
+; ---------------------------------------------------------------------------
+GetP3CharBaseBC:
+    ; Returns HL = P3_PARTY_BASE + C*64; Z set if MaxHP == 0 (uninitialized slot)
+    ld a, c
+    and 3
+    swap a
+    add a
+    add a ; C * 64
+    ld hl, P3_PARTY_BASE
+    add l
+    ld l, a
+    jr nc, .gbNc
+    inc h
+.gbNc:
+    push hl
+    ld a, l
+    add P3C_MAXHP_LO
+    ld l, a
+    jr nc, .nc1
+    inc h
+.nc1:
+    call ReadWRAM3HL
+    ld b, a
+    inc hl
+    call ReadWRAM3HL
+    or b
+    pop hl
+    ret
+
+; Helper: add A to 16-bit value at WRAM3 [HL] (lo, hi) with cap D:E (no DE clobber)
+AddWRAM3U16Cap:
+    push bc
+    ld b, a ; B = delta
+    call ReadWRAM3HL
+    add b
+    ld b, a ; B = new lo
+    inc hl
+    push af ; save carry
+    call ReadWRAM3HL
+    ld c, a
+    pop af
+    ld a, c
+    adc 0
+    ld c, a ; C = new hi
+    ; Cap at D:E if C:B > D:E
+    cp d
+    jr c, .ok
+    jr nz, .clamp
+    ld a, b
+    cp e
+    jr c, .ok
+    jr z, .ok
+.clamp:
+    ld c, d
+    ld b, e
+.ok:
+    ld a, c
+    call WriteWRAM3HL
+    dec hl
+    ld a, b
+    call WriteWRAM3HL
+    pop bc
+    ret
+
+P3MirrorAtkGrowth:
+    push bc
+    call GetP3CharBaseBC
+    jr z, .done
+    ; P3C_STR += 1 (cap 99)
+    push hl
+    ld a, l
+    add P3C_STR
+    ld l, a
+    jr nc, .nc1
+    inc h
+.nc1:
+    call ReadWRAM3HL
+    cp 99
+    jr nc, .strOk
+    inc a
+    call WriteWRAM3HL
+.strOk:
+    pop hl
+    ; P3C_ATK += 1 (cap 255)
+    ld a, l
+    add P3C_ATK
+    ld l, a
+    jr nc, .nc2
+    inc h
+.nc2:
+    call ReadWRAM3HL
+    cp 255
+    jr nc, .done
+    inc a
+    call WriteWRAM3HL
+.done:
+    pop bc
+    ret
+
+P3MirrorMagGrowth:
+    push bc
+    call GetP3CharBaseBC
+    jr z, .done
+    ; P3C_INT += 1 (cap 99)
+    push hl
+    ld a, l
+    add P3C_INT
+    ld l, a
+    jr nc, .nc1
+    inc h
+.nc1:
+    call ReadWRAM3HL
+    cp 99
+    jr nc, .intOk
+    inc a
+    call WriteWRAM3HL
+.intOk:
+    pop hl
+    ; P3C_MAXMP += 2 (cap 999 = $03E7)
+    push hl
+    ld a, l
+    add P3C_MAXMP_LO
+    ld l, a
+    jr nc, .nc2
+    inc h
+.nc2:
+    ld d, $03
+    ld e, $E7
+    ld a, 2
+    call AddWRAM3U16Cap
+    pop hl
+    ; P3C_MP += 2 (cap 999 = $03E7)
+    ld a, l
+    add P3C_MP_LO
+    ld l, a
+    jr nc, .nc3
+    inc h
+.nc3:
+    ld d, $03
+    ld e, $E7
+    ld a, 2
+    call AddWRAM3U16Cap
+.done:
+    pop bc
+    ret
+
+P3MirrorHpGrowth:
+    push bc
+    call GetP3CharBaseBC
+    jr z, .done
+    ; P3C_MAXHP += 5 (cap 9999 = $270F)
+    push hl
+    ld a, l
+    add P3C_MAXHP_LO
+    ld l, a
+    jr nc, .nc1
+    inc h
+.nc1:
+    ld d, $27
+    ld e, $0F
+    ld a, 5
+    call AddWRAM3U16Cap
+    pop hl
+    ; P3C_HP += 5 (cap 9999 = $270F)
+    push hl
+    ld a, l
+    add P3C_HP_LO
+    ld l, a
+    jr nc, .nc2
+    inc h
+.nc2:
+    ld d, $27
+    ld e, $0F
+    ld a, 5
+    call AddWRAM3U16Cap
+    pop hl
+    ; P3C_STA += 1 (cap 99)
+    push hl
+    ld a, l
+    add P3C_STA
+    ld l, a
+    jr nc, .nc3
+    inc h
+.nc3:
+    call ReadWRAM3HL
+    cp 99
+    jr nc, .staOk
+    inc a
+    call WriteWRAM3HL
+.staOk:
+    pop hl
+    ; P3C_DEF += 1 (cap 255)
+    ld a, l
+    add P3C_DEF
+    ld l, a
+    jr nc, .nc4
+    inc h
+.nc4:
+    call ReadWRAM3HL
+    cp 255
+    jr nc, .done
+    inc a
+    call WriteWRAM3HL
+.done:
+    pop bc
     ret
 
 ExitBattleToOverworld:
