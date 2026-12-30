@@ -389,6 +389,7 @@ P7SceneUpdate::
     ld [wGameState], a
     ret
 .wakeInRebelHQ:
+    call InitStarterParty
     ; Authentic NES FF2: after 4 Black Knights defeat, wake up in Altair Rebel HQ ($5E)
     ; facing Princess Hilda (13, 26), with Leon ABSENT (slot 3 = $FF) & Altair exit (91,118)!
     ld a, $FF

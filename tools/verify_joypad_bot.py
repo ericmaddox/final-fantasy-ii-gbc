@@ -5,20 +5,39 @@ HARD RULE: ZERO writes to WRAM/SRAM/registers for gameplay progression, state in
 teleports, or skipping fights. Every game action happens exclusively via PyBoy joypad inputs
 (pb.button_press / pb.button_release / pb.tick). Read-only memory inspection is used solely
 for navigation sensing and per-beat invariant assertions. (SVBK $FF70 is saved/restored only to
-read WRAM bank 3 P7 flags in PyBoy.)
+read WRAM bank 3 P3/P7 flags in PyBoy.)
 
 Screenshots are written to git-ignored build/evidence/joypad_bot/ (never committed).
+
+Usage:
+  python3 tools/verify_joypad_bot.py                  # Run against build/ff2gbc.gbc
+  python3 tools/verify_joypad_bot.py --rom <path>     # Run against alternate ROM (e.g. negative control)
+  python3 tools/verify_joypad_bot.py --no-screenshots # Skip saving PNGs
 """
+import argparse
 import hashlib
 import os
 import sys
+import time
+from collections import deque
 from pyboy import PyBoy
 
-ROM_PATH = "build/ff2gbc.gbc"
+DEFAULT_ROM = "build/ff2gbc.gbc"
 SYM_PATH = "build/ff2gbc.sym"
 OUT_DIR = "build/evidence/joypad_bot"
 
-# Canonical WRAM3 P7 addresses (src/constants.inc)
+# Canonical WRAM3 P3/P7 addresses (src/constants.inc)
+P3_PARTY_BASE = 0xD000
+P3C_SIZE = 64
+P3C_HP_LO = 0x08
+P3C_HP_HI = 0x09
+P3C_MAXHP_LO = 0x0A
+P3C_MAXHP_HI = 0x0B
+P3C_MP_LO = 0x0C
+P3C_MP_HI = 0x0D
+P3C_MAXMP_LO = 0x0E
+P3C_MAXMP_HI = 0x0F
+
 P7_FLAGS_LO = 0xD1F1
 P7_FLAGS_HI = 0xD1F2
 P7_KEY_LO = 0xD1F4
@@ -27,7 +46,6 @@ P7_KW_LO = 0xD1F6
 P7_STAGE = 0xD1FF
 P7_WORLD_FLAGS = 0xD200
 P7_ACTIVE_GUEST = 0xD201
-P3_SLOT0_HP_LO = 0xD0C0 + 2  # Firion current HP (check exact offset dynamically)
 
 
 def load_syms():
@@ -47,6 +65,22 @@ def read_wram3(pb, addr):
     val = pb.memory[addr]
     pb.memory[0xFF70] = old
     return val
+
+
+def read_party_hp_mp(pb):
+    """Read-only snapshot of HP/MaxHP and MP/MaxMP for P3 slots 0..3."""
+    old = pb.memory[0xFF70]
+    pb.memory[0xFF70] = 3
+    out = []
+    for i in range(4):
+        b = P3_PARTY_BASE + i * P3C_SIZE
+        hp = pb.memory[b + P3C_HP_LO] | (pb.memory[b + P3C_HP_HI] << 8)
+        mhp = pb.memory[b + P3C_MAXHP_LO] | (pb.memory[b + P3C_MAXHP_HI] << 8)
+        mp = pb.memory[b + P3C_MP_LO] | (pb.memory[b + P3C_MP_HI] << 8)
+        mmp = pb.memory[b + P3C_MAXMP_LO] | (pb.memory[b + P3C_MAXMP_HI] << 8)
+        out.append((hp, mhp, mp, mmp))
+    pb.memory[0xFF70] = old
+    return out
 
 
 def tick(pb, n=1):
@@ -92,6 +126,9 @@ def read_snap(pb, syms):
     kw_lo = pb.memory[syms["wLearnedKeywords"]]
     ki_lo = pb.memory[syms["wKeyItemsLo"]]
     ki_hi = pb.memory[syms["wKeyItemsHi"]]
+    potions = pb.memory[syms["wItemPotions"]]
+    party_inited = pb.memory[syms["wPartyInited"]]
+    veh = pb.memory[syms["wVehicleMode"]]
     p7_fl = read_wram3(pb, P7_FLAGS_LO)
     p7_fh = read_wram3(pb, P7_FLAGS_HI)
     p7_kw = read_wram3(pb, P7_KW_LO)
@@ -101,28 +138,48 @@ def read_snap(pb, syms):
     p7_guest = read_wram3(pb, P7_ACTIVE_GUEST)
     p7_wf = read_wram3(pb, P7_WORLD_FLAGS)
     slot3 = pb.memory[syms["wPartySlotIds"] + 3]
-    dlg = pb.memory[syms["wP2DlgMode"]] if "wP2DlgMode" in syms else 0
+    party_stats = read_party_hp_mp(pb)
+    # Also read legacy wParty HP for slots 0..2 (used by menu/battle fallback)
+    legacy_hp = []
+    wp = syms["wParty"]
+    for i in range(3):
+        legacy_hp.append(pb.memory[wp + i * 16])
     return dict(
         state=st, imap=imap, ix=ix, iy=iy, ox=ox, oy=oy, gil=gil, bgm=bgm,
-        kw_lo=kw_lo, ki_lo=ki_lo, ki_hi=ki_hi, p7_fl=p7_fl, p7_fh=p7_fh, p7_kw=p7_kw,
-        p7_ki=p7_ki, p7_ki_hi=p7_ki_hi, p7_stage=p7_stage, p7_guest=p7_guest, p7_wf=p7_wf,
-        slot3=slot3, dlg=dlg,
+        kw_lo=kw_lo, ki_lo=ki_lo, ki_hi=ki_hi, potions=potions, party_inited=party_inited,
+        veh=veh, p7_fl=p7_fl, p7_fh=p7_fh, p7_kw=p7_kw, p7_ki=p7_ki, p7_ki_hi=p7_ki_hi,
+        p7_stage=p7_stage, p7_guest=p7_guest, p7_wf=p7_wf, slot3=slot3,
+        party_stats=party_stats, legacy_hp=legacy_hp,
     )
 
 
-def save_shot(pb, beats, syms, beat_id, label):
-    os.makedirs(OUT_DIR, exist_ok=True)
+def save_shot(pb, beats, syms, beat_id, label, save_png=True):
     path = os.path.join(OUT_DIR, f"{beat_id:02d}_{label}.png")
-    pb.tick(1, True)
-    pb.screen.image.save(path)
-    sha = hashlib.sha256(open(path, "rb").read()).hexdigest()[:12]
+    sha = "skipped"
+    if save_png:
+        os.makedirs(OUT_DIR, exist_ok=True)
+        pb.tick(1, True)
+        pb.screen.image.save(path)
+        sha = hashlib.sha256(open(path, "rb").read()).hexdigest()[:12]
     snap = read_snap(pb, syms)
     beats.append((beat_id, label, path, sha, snap))
-    print(f"  [BEAT {beat_id:02d}] {label:28s} | st={snap['state']:2d} map=${snap['imap']:02X} "
-          f"int=({snap['ix']:2d},{snap['iy']:2d}) ow=({snap['ox']:3d},{snap['oy']:3d}) "
-          f"fl=${snap['p7_fl']:02X} kw=${snap['p7_kw']:02X} ki=${snap['p7_ki']:02X} "
-          f"kiH=${snap['ki_hi']:02X} g={snap['p7_guest']} gil={snap['gil']:3d} bgm=${snap['bgm']:02X} sha={sha}")
+    hp0, mhp0, mp0, mmp0 = snap["party_stats"][0]
+    hp1, _, mp1, _ = snap["party_stats"][1]
+    hp2, _, mp2, _ = snap["party_stats"][2]
+    print(
+        f"  [BEAT {beat_id:02d}] {label:26s} | st={snap['state']:2d} map=${snap['imap']:02X} "
+        f"int=({snap['ix']:2d},{snap['iy']:2d}) ow=({snap['ox']:3d},{snap['oy']:3d}) v={snap['veh']} "
+        f"fl=${snap['p7_fl']:02X} kw=${snap['p7_kw']:02X} ki=${snap['p7_ki']:02X} kiH=${snap['ki_hi']:02X} "
+        f"g={snap['p7_guest']} gil={snap['gil']:3d} hp=[{hp0},{hp1},{hp2}] mp=[{mp0},{mp1},{mp2}] "
+        f"bgm=${snap['bgm']:02X} sha={sha}"
+    )
     return snap
+
+
+def assert_alive(snap, label):
+    # Check legacy wParty HP for slots 0..2 when party is initialized (after wake)
+    if snap["party_inited"]:
+        assert any(h > 0 for h in snap["legacy_hp"]), f"Party wiped at {label}: legacy_hp={snap['legacy_hp']}"
 
 
 def walk_interior_to(pb, syms, tx, ty, max_steps=60):
@@ -155,7 +212,19 @@ def drain_dialogue(pb, syms, max_taps=25):
         tap(pb, "a", hold=3, wait=14)
 
 
-def flee_if_battle(pb, syms):
+def wait_interior_ready(pb, syms, max_frames=60):
+    """Wait for InteriorInit (LCD off -> VRAM/CHR/viewport -> LCD on -> InteriorPlayMapMusic) to finish."""
+    for _ in range(max_frames):
+        st = pb.memory[syms["wGameState"]]
+        need = pb.memory[syms["wIntNeedInit"]]
+        lcdc = pb.memory[0xFF40]
+        if st == 9 and need == 0 and (lcdc & 0x80) != 0:
+            break
+        pb.tick(1, False)
+    tick(pb, 4)
+
+
+def flee_battle(pb, syms):
     if pb.memory[syms["wGameState"]] == 4:
         tick(pb, 25)
         for _ in range(3):
@@ -165,143 +234,312 @@ def flee_if_battle(pb, syms):
     return False
 
 
-def hold_ow_to(pb, syms, direction, axis_sym, target, cmp_fn, max_ticks=260):
-    pb.button_press(direction)
-    for _ in range(max_ticks):
-        pb.tick(1, False)
-        if pb.memory[syms["wGameState"]] == 4:
-            pb.button_release(direction)
-            flee_if_battle(pb, syms)
-            pb.button_press(direction)
-        if pb.memory[syms["wGameState"]] == 9:
-            break
-        if cmp_fn(pb.memory[syms[axis_sym]], target) and pb.memory[syms["wStepTimer"]] == 0:
-            break
-    pb.button_release(direction)
-    tick(pb, 6)
+def fight_battle_menu(pb, syms, max_taps=240):
+    """Fight a real battle strictly via joypad menu inputs (A = Attack / confirm)."""
+    taps = 0
+    while pb.memory[syms["wGameState"]] == 4 and taps < max_taps:
+        tap(pb, "a", hold=3, wait=18)
+        taps += 1
+    return pb.memory[syms["wGameState"]] != 4, taps
 
 
-def main():
-    print("=== STRICT ZERO-INJECTION JOYPAD-ONLY BOT (tools/verify_joypad_bot.py) ===")
+class OverworldMap:
+    """Read-only loader for the built 256x256 overworld map & NES passability properties."""
+
+    def __init__(self):
+        self.q = [open(f"build/assets/ow_map_q{i}.bin", "rb").read() for i in range(4)]
+        self.prop0 = open("build/assets/ow_meta_prop0.bin", "rb").read()
+        self.prop1 = open("build/assets/ow_meta_prop1.bin", "rb").read()
+        self.ent_map = open("build/assets/ow_ent_map.bin", "rb").read()
+
+    def tile_at(self, x, y):
+        x &= 0xFF
+        y &= 0xFF
+        return self.q[y >> 6][(y & 63) * 256 + x]
+
+    def passable(self, x, y, allow_canoe=False, allow_ship=False):
+        p0 = self.prop0[self.tile_at(x, y)]
+        if (p0 & 1) == 0:
+            return True
+        if allow_canoe and (p0 & 2) == 0:
+            return True
+        if allow_ship and (p0 & 4) == 0:
+            return True
+        return False
+
+    def bfs_path(self, start, goal_set, allow_canoe=False, allow_ship=False):
+        if start in goal_set:
+            return [start]
+        parent = {start: None}
+        dq = deque([start])
+        while dq:
+            x, y = dq.popleft()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = (x + dx) & 0xFF, (y + dy) & 0xFF
+                if (nx, ny) not in parent and self.passable(nx, ny, allow_canoe, allow_ship):
+                    parent[(nx, ny)] = (x, y)
+                    if (nx, ny) in goal_set:
+                        path = [(nx, ny)]
+                        cur = (x, y)
+                        while cur is not None:
+                            path.append(cur)
+                            cur = parent[cur]
+                        path.reverse()
+                        return path
+                    dq.append((nx, ny))
+        return None
+
+    def find_entrance_tiles(self, ent_id):
+        out = set()
+        for y in range(256):
+            for x in range(256):
+                t = self.tile_at(x, y)
+                if (self.prop0[t] & 0x80) and self.prop1[t] == ent_id:
+                    out.add((x, y))
+        return out
+
+
+def follow_ow_path(pb, syms, owm, target_tiles, allow_canoe=False, fight_first=False, max_moves=250):
+    """Walk strictly via joypad along a read-only BFS path toward target_tiles."""
+    fought = False
+    fight_info = None
+    for _ in range(max_moves):
+        st = pb.memory[syms["wGameState"]]
+        if st == 9:
+            return True, fought, fight_info
+        if st == 4:
+            if fight_first and not fought:
+                gil_before = pb.memory[syms["wGil"]] | (pb.memory[syms["wGil"] + 1] << 8)
+                hp_before = [pb.memory[syms["wParty"] + i * 16] for i in range(3)]
+                won, taps = fight_battle_menu(pb, syms)
+                gil_after = pb.memory[syms["wGil"]] | (pb.memory[syms["wGil"] + 1] << 8)
+                hp_after = [pb.memory[syms["wParty"] + i * 16] for i in range(3)]
+                fought = won
+                fight_info = (taps, hp_before, hp_after, gil_before, gil_after)
+                if not won:
+                    return False, fought, fight_info
+            else:
+                flee_battle(pb, syms)
+            continue
+        if st != 1:
+            tick(pb, 6)
+            continue
+        cx, cy = pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]
+        path = owm.bfs_path((cx, cy), target_tiles, allow_canoe=allow_canoe)
+        if not path or len(path) < 2:
+            return False, fought, fight_info
+        nx, ny = path[1]
+        dx = (nx - cx) % 256
+        dy = (ny - cy) % 256
+        if dx == 1:
+            d = "right"
+        elif dx == 255:
+            d = "left"
+        elif dy == 1:
+            d = "down"
+        else:
+            d = "up"
+        # Hold direction for one 8-frame tile step (or until state changes)
+        pb.button_press(d)
+        for _ in range(20):
+            pb.tick(1, False)
+            if pb.memory[syms["wGameState"]] != 1:
+                break
+            if (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) == (nx, ny) and pb.memory[syms["wStepTimer"]] == 0:
+                break
+        pb.button_release(d)
+        tick(pb, 2)
+    return pb.memory[syms["wGameState"]] == 9, fought, fight_info
+
+
+def run_bot(rom_path, save_png=True):
+    t0 = time.monotonic()
+    print(f"=== STRICT ZERO-INJECTION JOYPAD-ONLY BOT (rom={rom_path}) ===")
     syms = load_syms()
+    owm = OverworldMap()
     beats = []
     errors = []
-    pb = PyBoy(ROM_PATH, window="null", sound_emulated=False)
+
+    pb = PyBoy(rom_path, window="null", sound_emulated=False)
     pb.set_emulation_speed(0)
 
-    # Beat 0: Cold boot -> Title Screen
-    tick(pb, 180)
-    s0 = save_shot(pb, beats, syms, 0, "title_screen")
-    assert s0["state"] == 0, f"Expected Title (0), got {s0['state']}"
+    try:
+        # Beat 0: Cold boot -> Title Screen
+        tick(pb, 180)
+        s0 = save_shot(pb, beats, syms, 0, "title_screen", save_png)
+        assert s0["state"] == 0, f"Expected Title (0), got {s0['state']}"
 
-    # Beat 1: Title -> START -> Naming Screen -> START x4 -> Default Party Names
-    tap(pb, "start", hold=3, wait=40)
-    s1 = save_shot(pb, beats, syms, 1, "naming_screen")
-    assert s1["state"] == 10, f"Expected Naming (10), got {s1['state']}"
-    for _ in range(4):
+        # Beat 1: Title -> START -> Naming Screen -> START x4 -> Default Party Names
+        tap(pb, "start", hold=3, wait=40)
+        s1 = save_shot(pb, beats, syms, 1, "naming_screen", save_png)
+        assert s1["state"] == 10, f"Expected Naming (10), got {s1['state']}"
+        for _ in range(4):
+            tap(pb, "start", hold=3, wait=20)
+        names = [decode_party_name(pb, syms, i) for i in range(4)]
+        assert names == ["Firion", "Maria", "Guy", "Leon"], f"Unexpected names: {names}"
+
+        # Beat 2: 4 Black Knights opening scene
+        s2 = save_shot(pb, beats, syms, 2, "black_knights_intro", save_png)
+        assert s2["state"] == 14, f"Expected P7 Scene (14), got {s2['state']}"
+
+        # Beat 3: Press A -> Wake in Altair Rebel HQ ($5E), Leon absent, Track 17 ($91),
+        #         AND starter party/Gil=100/Potions=3 MUST be initialized immediately!
+        tap(pb, "a", hold=3, wait=35)
+        s3 = save_shot(pb, beats, syms, 3, "rebel_hq_wake", save_png)
+        assert s3["state"] == 9 and s3["imap"] == 0x5E, f"Expected Rebel HQ ($5E), got st={s3['state']} map=${s3['imap']:02X}"
+        assert s3["slot3"] == 0xFF, f"Expected Leon absent (slot3=$FF), got ${s3['slot3']:02X}"
+        assert (s3["p7_fl"] & 0x01) == 0x01
+        assert s3["bgm"] == (0x80 | 17), f"Expected Rebel HQ Track 17 ($91), got ${s3['bgm']:02X}"
+        if s3["party_inited"] != 1 or s3["gil"] != 100 or s3["potions"] != 3:
+            errors.append(
+                f"DEFECT: Starter party not initialized at wake (inited={s3['party_inited']} "
+                f"gil={s3['gil']} potions={s3['potions']}; expected 1/100/3)"
+            )
+        assert_alive(s3, "rebel_hq_wake")
+
+        # Beat 4: Open Party Menu via START -> verify state=5, Gil=100 -> close with B
         tap(pb, "start", hold=3, wait=20)
-    names = [decode_party_name(pb, syms, i) for i in range(4)]
-    assert names == ["Firion", "Maria", "Guy", "Leon"], f"Unexpected names: {names}"
+        s4 = save_shot(pb, beats, syms, 4, "party_menu_open", save_png)
+        assert s4["state"] == 5 and s4["gil"] == 100, f"Expected Menu (5) gil=100, got st={s4['state']} gil={s4['gil']}"
+        tap(pb, "b", hold=3, wait=20)
+        assert pb.memory[syms["wGameState"]] == 9
 
-    # Beat 2: 4 Black Knights opening scene
-    s2 = save_shot(pb, beats, syms, 2, "black_knights_intro")
-    assert s2["state"] == 14, f"Expected P7 Scene (14), got {s2['state']}"
+        # Beat 5: Talk to Princess Hilda (13, 26) -> learn Wild Rose, BGM MUST stay $91!
+        walk_interior_to(pb, syms, 13, 27)
+        tap(pb, "up", hold=2, wait=12)
+        tap(pb, "a", hold=3, wait=18)
+        tap(pb, "a", hold=3, wait=18)  # Talk
+        drain_dialogue(pb, syms)
+        s5 = save_shot(pb, beats, syms, 5, "hilda_wild_rose", save_png)
+        assert (s5["p7_kw"] & 0x01) == 0x01 and (s5["kw_lo"] & 0x01) == 0x01
+        if s5["bgm"] != (0x80 | 17):
+            errors.append(f"DEFECT: Talking to Hilda overwrote Rebel HQ BGM ($91) with ${s5['bgm']:02X}!")
+        assert_alive(s5, "hilda_wild_rose")
 
-    # Beat 3: Press A -> Wake in Altair Rebel HQ ($5E), Leon absent, NES Track 17 ($91)
-    tap(pb, "a", hold=3, wait=35)
-    s3 = save_shot(pb, beats, syms, 3, "rebel_hq_wake")
-    assert s3["state"] == 9 and s3["imap"] == 0x5E
-    assert s3["slot3"] == 0xFF
-    assert (s3["p7_fl"] & 0x01) == 0x01
-    assert s3["bgm"] == (0x80 | 17), f"Expected Rebel HQ Track 17 ($91), got ${s3['bgm']:02X}"
+        # Beat 6: Ask Rebel Guard (16, 26) -> Wild Rose -> Scott's Ring
+        walk_interior_to(pb, syms, 16, 27)
+        tap(pb, "up", hold=2, wait=12)
+        tap(pb, "a", hold=3, wait=18)
+        tap(pb, "down", hold=2, wait=10)
+        tap(pb, "a", hold=3, wait=18)
+        tap(pb, "a", hold=3, wait=18)  # Wild Rose
+        drain_dialogue(pb, syms)
+        s6 = save_shot(pb, beats, syms, 6, "guard_scotts_ring", save_png)
+        assert (s6["p7_ki"] & 0x01) == 0x01 and (s6["ki_lo"] & 0x01) == 0x01, \
+            f"Expected Scott's Ring (bit 0), got p7_ki=${s6['p7_ki']:02X} ki_lo=${s6['ki_lo']:02X}"
+        assert_alive(s6, "guard_scotts_ring")
 
-    # Open Menu once via START -> B (initializes starter 100 Gil & 3 Potions)
-    tap(pb, "start", hold=3, wait=20)
-    s3b = save_shot(pb, beats, syms, 4, "party_menu_init")
-    assert s3b["state"] == 5 and s3b["gil"] == 100
-    tap(pb, "b", hold=3, wait=20)
-    assert pb.memory[syms["wGameState"]] == 9
+        # Beat 7: Show Scott's Ring to Minwu (11, 26) -> Minwu joins (guest=3) + Canoe unlocked
+        walk_interior_to(pb, syms, 11, 27)
+        tap(pb, "up", hold=2, wait=12)
+        tap(pb, "a", hold=3, wait=18)
+        tap(pb, "down", hold=2, wait=10)
+        tap(pb, "down", hold=2, wait=10)
+        tap(pb, "a", hold=3, wait=18)
+        tap(pb, "a", hold=3, wait=18)  # Scott's Ring
+        drain_dialogue(pb, syms)
+        s7 = save_shot(pb, beats, syms, 7, "minwu_canoe_unlock", save_png)
+        assert (s7["p7_fl"] & 0x08) == 0x08 and s7["p7_guest"] == 3 and (s7["ki_hi"] & 0x04) == 0x04
+        assert_alive(s7, "minwu_canoe_unlock")
 
-    # Beat 5: Talk to Princess Hilda (13, 26) -> learn Wild Rose, BGM MUST stay $91 (Track 17)!
-    walk_interior_to(pb, syms, 13, 27)
-    tap(pb, "up", hold=2, wait=12)
-    tap(pb, "a", hold=3, wait=18)
-    tap(pb, "a", hold=3, wait=18)  # Talk
-    drain_dialogue(pb, syms)
-    s5 = save_shot(pb, beats, syms, 5, "hilda_wild_rose")
-    assert (s5["p7_kw"] & 0x01) == 0x01 and (s5["kw_lo"] & 0x01) == 0x01
-    if s5["bgm"] != (0x80 | 17):
-        errors.append(f"REAL BUG: Talking to Hilda overwrote Rebel HQ BGM ($91) with ${s5['bgm']:02X} (re-dispatched EV_INTRO_BK!)")
+        # Beat 8: Exit Rebel HQ ($5E) south -> Altair ($05)
+        walk_interior_to(pb, syms, 13, 27)
+        for _ in range(20):
+            if pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x05:
+                break
+            tap(pb, "down", hold=4, wait=14)
+        s8 = save_shot(pb, beats, syms, 8, "altair_town", save_png)
+        assert s8["state"] == 9 and s8["imap"] == 0x05
+        assert s8["bgm"] == (0x80 | 16)
+        assert_alive(s8, "altair_town")
 
-    # Beat 6: Ask Rebel Guard (16, 26) -> Wild Rose -> Scott's Ring
-    walk_interior_to(pb, syms, 16, 27)
-    tap(pb, "up", hold=2, wait=12)
-    tap(pb, "a", hold=3, wait=18)
-    tap(pb, "down", hold=2, wait=10)
-    tap(pb, "a", hold=3, wait=18)
-    tap(pb, "a", hold=3, wait=18)  # Wild Rose
-    drain_dialogue(pb, syms)
-    s6 = save_shot(pb, beats, syms, 6, "guard_scotts_ring")
-    assert (s6["p7_ki"] & 0x01) == 0x01 and (s6["ki_lo"] & 0x01) == 0x01
-
-    # Beat 7: Show Scott's Ring to Minwu (11, 26) -> Minwu joins (guest=3) + Canoe unlocked
-    walk_interior_to(pb, syms, 11, 27)
-    tap(pb, "up", hold=2, wait=12)
-    tap(pb, "a", hold=3, wait=18)
-    tap(pb, "down", hold=2, wait=10)
-    tap(pb, "down", hold=2, wait=10)
-    tap(pb, "a", hold=3, wait=18)
-    tap(pb, "a", hold=3, wait=18)  # Scott's Ring
-    drain_dialogue(pb, syms)
-    s7 = save_shot(pb, beats, syms, 7, "minwu_canoe_unlock")
-    assert (s7["p7_fl"] & 0x08) == 0x08 and s7["p7_guest"] == 3 and (s7["ki_hi"] & 0x04) == 0x04
-
-    # Beat 8: Walk back to Rebel HQ exit doorway (x=13) and walk south -> Altair ($05)
-    walk_interior_to(pb, syms, 13, 27)
-    for _ in range(20):
-        if pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x05:
-            break
-        tap(pb, "down", hold=4, wait=14)
-    s8 = save_shot(pb, beats, syms, 8, "altair_town")
-    assert s8["state"] == 9 and s8["imap"] == 0x05, f"Expected Altair ($05), got st={s8['state']} map=${s8['imap']:02X}"
-    assert s8["bgm"] == (0x80 | 16), f"Expected Altair Track 16 ($90), got ${s8['bgm']:02X}"
-
-    # Beat 9: Walk inside Altair ($05) along West exit path -> Overworld (91, 118)
-    for d, steps in [("left", 3), ("down", 6), ("left", 3), ("up", 1), ("left", 10)]:
-        for _ in range(steps):
+        # Beat 9: Exit Altair ($05) west -> Overworld (91, 118)
+        for d, steps in [("left", 3), ("down", 6), ("left", 3), ("up", 1), ("left", 10)]:
+            for _ in range(steps):
+                if pb.memory[syms["wGameState"]] == 1:
+                    break
+                tap(pb, d, hold=4, wait=14)
             if pb.memory[syms["wGameState"]] == 1:
                 break
-            tap(pb, d, hold=4, wait=14)
-        if pb.memory[syms["wGameState"]] == 1:
-            break
-    s9 = save_shot(pb, beats, syms, 9, "overworld_exit_altair")
-    assert s9["state"] == 1 and (s9["ox"], s9["oy"]) == (91, 118), \
-        f"Expected Overworld (91,118), got st={s9['state']} map=${s9['imap']:02X} ({s9['ox']},{s9['oy']})"
+        s9 = save_shot(pb, beats, syms, 9, "overworld_exit_altair", save_png)
+        assert s9["state"] == 1 and (s9["ox"], s9["oy"]) == (91, 118)
+        assert_alive(s9, "overworld_exit_altair")
 
-    # Beat 10: Walk purely via joypad north across the Bridge (92, 111)
-    hold_ow_to(pb, syms, "left", "wPlayerX", 88, lambda v, t: v <= t, 160)
-    hold_ow_to(pb, syms, "up", "wPlayerY", 112, lambda v, t: v <= t, 160)
-    hold_ow_to(pb, syms, "right", "wPlayerX", 92, lambda v, t: v >= t, 160)
-    hold_ow_to(pb, syms, "up", "wPlayerY", 109, lambda v, t: v <= t, 160)
-    s10 = save_shot(pb, beats, syms, 10, "overworld_north_bridge")
-    assert s10["oy"] <= 110, f"Expected north of bridge (y<=110), got y={s10['oy']}"
+        # Beat 10: Walk purely by joypad north to Gatrea ($06, ent 2) — fighting first real menu battle if encountered
+        gatrea_ents = owm.find_entrance_tiles(2)
+        entered_gatrea, fought, fight_info = follow_ow_path(
+            pb, syms, owm, gatrea_ents, allow_canoe=True, fight_first=True, max_moves=140
+        )
+        if fight_info:
+            print(f"    [REAL BATTLE] Won via menu joypad in {fight_info[0]} taps: "
+                  f"hp {fight_info[1]}->{fight_info[2]}, gil {fight_info[3]}->{fight_info[4]}")
+        wait_interior_ready(pb, syms)
+        s10 = save_shot(pb, beats, syms, 10, "gatrea_town_entry", save_png)
+        assert entered_gatrea and s10["state"] == 9 and s10["imap"] == 0x06, \
+            f"Expected Gatrea ($06), got st={s10['state']} map=${s10['imap']:02X} ow=({s10['ox']},{s10['oy']})"
+        assert s10["bgm"] == (0x80 | 16), f"Expected Gatrea Track 16 ($90), got ${s10['bgm']:02X}"
+        assert_alive(s10, "gatrea_town_entry")
 
-    # Beat 11: Continue north & west to Gatrea entrance (78, 86) -> enter Gatrea ($06)
-    hold_ow_to(pb, syms, "up", "wPlayerY", 90, lambda v, t: v <= t, 360)
-    hold_ow_to(pb, syms, "left", "wPlayerX", 78, lambda v, t: v <= t, 360)
-    hold_ow_to(pb, syms, "up", "wPlayerY", 86, lambda v, t: v <= t, 260)
-    s11 = save_shot(pb, beats, syms, 11, "gatrea_approach_or_entry")
-    print(f"    Reached after Gatrea walk: st={s11['state']} map=${s11['imap']:02X} ow=({s11['ox']},{s11['oy']})")
+        # Beat 11: Exit Gatrea ($06) east -> Overworld -> walk via Canoe auto-boarding to Paloom ($07, ent 3)
+        for _ in range(20):
+            if pb.memory[syms["wGameState"]] == 1:
+                break
+            tap(pb, "right", hold=4, wait=14)
+        if pb.memory[syms["wGameState"]] != 1:
+            for _ in range(15):
+                if pb.memory[syms["wGameState"]] == 1:
+                    break
+                tap(pb, "down", hold=4, wait=14)
+        s11 = save_shot(pb, beats, syms, 11, "overworld_exit_gatrea", save_png)
+        assert s11["state"] == 1, f"Expected Overworld after Gatrea exit, got st={s11['state']} map=${s11['imap']:02X}"
 
-    pb.stop(save=False)
-    print(f"\nCaptured {len(beats)} zero-injection beat screenshots in {OUT_DIR}/")
+        paloom_ents = owm.find_entrance_tiles(3)
+        entered_paloom, fought2, fight_info2 = follow_ow_path(
+            pb, syms, owm, paloom_ents, allow_canoe=True, fight_first=(not fought), max_moves=180
+        )
+        if fight_info2:
+            print(f"    [REAL BATTLE] Won via menu joypad in {fight_info2[0]} taps: "
+                  f"hp {fight_info2[1]}->{fight_info2[2]}, gil {fight_info2[3]}->{fight_info2[4]}")
+        wait_interior_ready(pb, syms)
+        s12 = save_shot(pb, beats, syms, 12, "paloom_town_entry", save_png)
+        assert entered_paloom and s12["state"] == 9 and s12["imap"] == 0x07, \
+            f"Expected Paloom ($07), got st={s12['state']} map=${s12['imap']:02X} ow=({s12['ox']},{s12['oy']})"
+        assert s12["bgm"] == (0x80 | 16), f"Expected Paloom Track 16 ($90), got ${s12['bgm']:02X}"
+        assert_alive(s12, "paloom_town_entry")
+
+        # Reachability check (read-only) for Semitt Falls ($2F, ent 11) from current progression
+        semitt_ents = owm.find_entrance_tiles(11)
+        p_foot = owm.bfs_path((91, 118), semitt_ents, allow_canoe=False, allow_ship=False)
+        p_canoe = owm.bfs_path((91, 118), semitt_ents, allow_canoe=True, allow_ship=False)
+        p_ship = owm.bfs_path((91, 118), semitt_ents, allow_canoe=True, allow_ship=True)
+        print(
+            f"\n  [REACHABILITY PROBE] Semitt Falls ($2F, ent 11, {sorted(semitt_ents)}): "
+            f"foot={'YES' if p_foot else 'BLOCKED'} "
+            f"canoe={'YES' if p_canoe else 'BLOCKED'} "
+            f"ship={'YES' if p_ship else 'BLOCKED'} "
+            "(11-tile pocket enclosed by prop0=$0F mountain tiles in NES 42095C30 Bank 1 RLE; "
+            "note (69,88) is ent 9 -> map $0D Track 17, NOT Semitt Falls $2F)"
+        )
+    finally:
+        pb.stop(save=False)
+
+    elapsed = time.monotonic() - t0
+    print(f"\nCompleted {len(beats)}/13 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
     if errors:
         print("ERRORS FOUND:")
         for e in errors:
             print(f"  - {e}")
         return 1
-    print("ALL REACHED JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
+    print("ALL 13/13 REACHABLE ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
     return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rom", default=DEFAULT_ROM)
+    ap.add_argument("--no-screenshots", action="store_true")
+    args = ap.parse_args()
+    return run_bot(args.rom, save_png=not args.no_screenshots)
 
 
 if __name__ == "__main__":

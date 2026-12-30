@@ -780,6 +780,20 @@ SwitchROMBank::
     ret
 
 ; ---------------------------------------------------------------------------
+; InitStarterParty - Bank 0 cross-bank wrapper for Menu's EnsurePartyInited
+;   Ensures wParty, wGil=100, wItemPotions=3, wOwnedGear=$05 are initialized
+;   immediately at New Game start rather than lazily on first menu/battle open.
+; ---------------------------------------------------------------------------
+InitStarterParty::
+    ld a, [wCurrentROMBank]
+    ld [wSavedBank], a
+    ld a, BANK(EnsurePartyInited)
+    call SwitchROMBank
+    call EnsurePartyInited
+    ld a, [wSavedBank]
+    jp SwitchROMBank
+
+; ---------------------------------------------------------------------------
 ; ReadOverworldMap - Bank 0 cross-bank O(1) lookup
 ;   Input:  B = world Y (0..255), C = world X (0..255)
 ;   Output: A = metatile ID (0..127)
