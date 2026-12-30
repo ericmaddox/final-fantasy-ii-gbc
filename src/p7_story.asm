@@ -147,7 +147,7 @@ EvMinwuJoins:
 ; 5. Semitt Falls Mythril -> Minwu Leaves, Josef Joins Slot 3
 EvSemittMythril:
     ld hl, P7_KEY_LO
-    ld b, %00000010 ; Mythril
+    ld b, %00000110 ; Mythril (bit 1) + Snowcraft (bit 2, Semitt Falls B1F)
     call SetWRAM3Bit
     ld hl, P7_KW_LO
     ld b, %00000010 ; KW Mythril

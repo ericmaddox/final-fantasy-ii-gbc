@@ -354,17 +354,20 @@ class OverworldMap:
         y &= 0xFF
         return self.q[y >> 6][(y & 63) * 256 + x]
 
-    def passable(self, x, y, allow_canoe=False, allow_ship=False):
-        p0 = self.prop0[self.tile_at(x, y)]
+    def passable(self, x, y, allow_canoe=False, allow_ship=False, allow_snowcraft=False):
+        t = self.tile_at(x, y)
+        p0 = self.prop0[t]
         if (p0 & 1) == 0:
             return True
-        if allow_canoe and (p0 & 2) == 0:
-            return True
+        if (p0 & 2) == 0:
+            if t == 0x26:
+                return allow_snowcraft
+            return allow_canoe
         if allow_ship and (p0 & 4) == 0:
             return True
         return False
 
-    def bfs_path(self, start, goal_set, allow_canoe=False, allow_ship=False):
+    def bfs_path(self, start, goal_set, allow_canoe=False, allow_ship=False, allow_snowcraft=False):
         if start in goal_set:
             return [start]
         parent = {start: None}
@@ -373,7 +376,7 @@ class OverworldMap:
             x, y = dq.popleft()
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 nx, ny = (x + dx) & 0xFF, (y + dy) & 0xFF
-                if (nx, ny) not in parent and self.passable(nx, ny, allow_canoe, allow_ship):
+                if (nx, ny) not in parent and self.passable(nx, ny, allow_canoe, allow_ship, allow_snowcraft):
                     parent[(nx, ny)] = (x, y)
                     if (nx, ny) in goal_set:
                         path = [(nx, ny)]
@@ -396,7 +399,7 @@ class OverworldMap:
         return out
 
 
-def follow_ow_path(pb, syms, owm, target_tiles, allow_canoe=False, fight_first=False, max_moves=250):
+def follow_ow_path(pb, syms, owm, target_tiles, allow_canoe=False, fight_first=False, max_moves=250, allow_snowcraft=False):
     """Walk strictly via joypad along a read-only BFS path toward target_tiles."""
     fought = False
     fight_info = None
@@ -422,7 +425,7 @@ def follow_ow_path(pb, syms, owm, target_tiles, allow_canoe=False, fight_first=F
             tick(pb, 6)
             continue
         cx, cy = pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]
-        path = owm.bfs_path((cx, cy), target_tiles, allow_canoe=allow_canoe)
+        path = owm.bfs_path((cx, cy), target_tiles, allow_canoe=allow_canoe, allow_snowcraft=allow_snowcraft)
         if not path or len(path) < 2:
             return False, fought, fight_info
         nx, ny = path[1]
@@ -760,11 +763,11 @@ def run_bot(rom_path, save_png=True):
         slot3_maxhp = s18["party_stats"][3][1]
         bres = pb.memory[syms["wP4BattleResult"]]
         print(f"    [SERGEANT #15] Live menu combat: {taps_used} taps, eHP {sgt_hp0}->{min_ehp}, partyHP {party_hp_start}->{party_hp_end}, "
-              f"bres={bres}, state={s18['state']}, fl=${s18['p7_fl']:02X}, ki=${s18['p7_ki']:02X}, guest={s18['p7_guest']} (MaxHP={slot3_maxhp})")
+              f"bres={bres}, state={s18['state']}, pot={s18['potions']}, fl=${s18['p7_fl']:02X}, ki=${s18['p7_ki']:02X}, guest={s18['p7_guest']} (MaxHP={slot3_maxhp})")
         assert bres == 1, f"Expected BRES_VICTORY (1) vs Sergeant #15, got bres={bres} state={s18['state']}"
         assert s18["state"] == 9 and s18["imap"] == 0x2F, f"Expected return to Semitt Falls B1F ($2F), got st={s18['state']} map=${s18['imap']:02X}"
         assert (s18["p7_fl"] & 0x30) == 0x30, f"Expected Mythril+Josef flags ($30), got ${s18['p7_fl']:02X}"
-        assert (s18["p7_ki"] & 0x02) == 0x02, f"Expected Mythril key item (bit 1), got ${s18['p7_ki']:02X}"
+        assert (s18["p7_ki"] & 0x06) == 0x06, f"Expected Mythril (bit 1) + Snowcraft (bit 2), got ${s18['p7_ki']:02X}"
         assert s18["p7_guest"] == 4 and slot3_maxhp == 235, f"Expected Josef (guest=4, MaxHP=235), got guest={s18['p7_guest']} MaxHP={slot3_maxhp}"
         assert_alive(s18, "sergeant_victory_mythril")
         # Beat 20: Exit Semitt Falls B1F ($2F) -> $2E -> Salamand ($09) -> Overworld
@@ -796,63 +799,64 @@ def run_bot(rom_path, save_png=True):
         assert s20["state"] == 1, f"Expected return to STATE_OVERWORLD (1) after Semitt Falls, got st={s20['state']} map=${s20['imap']:02X} int=({s20['ix']},{s20['iy']})"
         assert_alive(s20, "semitt_exit_to_ow")
 
-        # Beat 21: Walk from Salamand area to Bafsk ($0A, Dreadnought Engine) on Foot!
-        bafsk_tiles = owm.find_entrance_tiles(6)
-        ok_bafsk, _, _ = follow_ow_path(pb, syms, owm, bafsk_tiles, allow_canoe=False, max_moves=180)
-        assert ok_bafsk, f"Failed to reach Bafsk ($0A) from ({pb.memory[syms['wPlayerX']]},{pb.memory[syms['wPlayerY']]})"
+        # Beat 21: Ride Foot + Canoe + Snowcraft across northern snowfield ($26) to Snow Cavern ($D7, ent=26, 177,14)
+        snow_tiles = owm.find_entrance_tiles(26)
+        assert snow_tiles, "Expected Snow Cavern ent=26 tiles on overworld"
+        has_snow = (read_wram3(pb, P7_KEY_LO) & 0x04) != 0
+        ok_snow, _, _ = follow_ow_path(pb, syms, owm, snow_tiles, allow_canoe=True, allow_snowcraft=has_snow, max_moves=350)
+        assert ok_snow, f"Failed to reach Snow Cavern ($D7, ent=26) via Snowcraft from ({pb.memory[syms['wPlayerX']]},{pb.memory[syms['wPlayerY']]})"
         wait_interior_ready(pb, syms)
-        s21 = save_shot(pb, beats, syms, 21, "bafsk_town_entry", save_png)
-        assert s21["state"] == 9 and s21["imap"] == 0x0A, f"Expected Bafsk ($0A), got st={s21['state']} map=${s21['imap']:02X}"
-        assert s21["bgm"] == (0x80 | 16), f"Expected Bafsk Track 16 ($90), got ${s21['bgm']:02X}"
-        assert_alive(s21, "bafsk_town_entry")
+        s21 = save_shot(pb, beats, syms, 21, "snow_cavern_entry", save_png)
+        assert s21["state"] == 9 and s21["imap"] == 0xD7, f"Expected Snow Cavern ($D7), got st={s21['state']} map=${s21['imap']:02X}"
+        assert_alive(s21, "snow_cavern_entry")
 
-        # Beat 22: Walk to Dreadnought NPC (npc_id=36 at 15,24) -> verify Sunfire gate refuses cleanly
-        at_baf = follow_interior_to_xy(pb, syms, nes_prg, 0x0A, (15, 25), max_steps=160)
-        assert at_baf, f"Failed to reach Bafsk NPC 36 south tile (15,25) from ({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
-        tap(pb, "up", hold=2, wait=10)
-        tap(pb, "a", hold=3, wait=15)
-        s22 = save_shot(pb, beats, syms, 22, "bafsk_dreadnought_gated", save_png)
-        fl_hi_baf = read_wram3(pb, 0xD201)
-        assert s22["state"] == 9 and (s22["p7_ki"] & 0x10) == 0, f"Expected Sunfire not owned yet, got ki=${s22['p7_ki']:02X}"
-        assert (fl_hi_baf & 0x01) == 0, f"Expected Ship still locked without Sunfire, got P7_FLAGS_HI=${fl_hi_baf:02X}"
-        assert_alive(s22, "bafsk_dreadnought_gated")
+        # Beat 22: Walk inside $D7 from (27,25) to (23,25) -> face up at Adamantoise (npc_id=34 at 23,24) -> engage!
+        at_adam = follow_interior_to_xy(pb, syms, nes_prg, 0xD7, (23, 25), max_steps=160)
+        assert at_adam, f"Failed to reach Adamantoise south tile (23,25) on $D7 from ({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
+        tap(pb, "up", hold=2, wait=12)
+        tap(pb, "a", hold=3, wait=25)
+        adam_hp0 = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
+        s22 = save_shot(pb, beats, syms, 22, "adamantoise_battle_engage", save_png)
+        assert s22["state"] == 12, f"Expected STATE_P4_BATTLE (12) vs Adamantoise, got {s22['state']}"
+        assert pb.memory[syms["wP4StoryPendingNpc"]] == 34, f"Expected pendingNpc=34, got {pb.memory[syms['wP4StoryPendingNpc']]}"
+        assert adam_hp0 == 450, f"Expected Adamantoise #11 HP=450, got {adam_hp0}"
+        assert_alive(s22, "adamantoise_battle_engage")
 
-        # Beat 23: Exit Bafsk ($0A) -> walk Foot+Canoe to Kashuan Keep ($40)
-        ok_exit_baf = follow_interior_to_xy(pb, syms, nes_prg, 0x0A, (19, 2), max_steps=160)
-        assert ok_exit_baf, "Failed to reach Bafsk exit (19,2)"
-        for d in ("up", "down", "left", "right"):
-            if pb.memory[syms["wGameState"]] == 1:
+        # Beat 23: Fight #11 Adamantoise live via joypad menu inputs (honest combat limit report)
+        # Party enters with 2 Potions and Maria/Guy KO'd from Sergeant #15 (no town Inn/Shop/Sanctuary doors linked yet).
+        a_taps = 0
+        a_min_ehp = adam_hp0
+        for _ in range(30):
+            if pb.memory[syms["wGameState"]] != 12:
                 break
-            tap(pb, d, hold=4, wait=14)
-        assert pb.memory[syms["wGameState"]] == 1, f"Expected OW exit from Bafsk, got st={pb.memory[syms['wGameState']]}"
-        kash_tiles = owm.find_entrance_tiles(13)
-        ok_kash, _, _ = follow_ow_path(pb, syms, owm, kash_tiles, allow_canoe=True, max_moves=320)
-        assert ok_kash, f"Failed to reach Kashuan Keep ($40) from ({pb.memory[syms['wPlayerX']]},{pb.memory[syms['wPlayerY']]})"
-        wait_interior_ready(pb, syms)
-        s23 = save_shot(pb, beats, syms, 23, "kashuan_keep_entry", save_png)
-        assert s23["state"] == 9 and s23["imap"] == 0x40, f"Expected Kashuan Keep ($40), got st={s23['state']} map=${s23['imap']:02X}"
-        assert_alive(s23, "kashuan_keep_entry")
-
-        # Beat 24: Walk to Sunfire Brazier (npc_id=35 at 17,24) -> verify Goddess's Bell gate refuses cleanly
-        at_kash = follow_interior_to_xy(pb, syms, nes_prg, 0x40, (17, 25), max_steps=160)
-        assert at_kash, f"Failed to reach Kashuan NPC 35 south tile (17,25) from ({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
-        tap(pb, "up", hold=2, wait=10)
-        tap(pb, "a", hold=3, wait=15)
-        s24 = save_shot(pb, beats, syms, 24, "kashuan_sunfire_gated", save_png)
-        assert s24["state"] == 9 and (s24["p7_ki"] & 0x08) == 0, f"Expected Goddess's Bell not owned (Snow Cavern island blocked), got ki=${s24['p7_ki']:02X}"
-        assert (s24["p7_fl"] & 0x3F) == 0x3F, f"Expected fl=$3F unchanged, got ${s24['p7_fl']:02X}"
-        assert_alive(s24, "kashuan_sunfire_gated")
+            cur_ehp = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
+            if cur_ehp < a_min_ehp:
+                a_min_ehp = cur_ehp
+            fhp = read_wram3(pb, P3_PARTY_BASE + P3C_HP_LO) | (read_wram3(pb, P3_PARTY_BASE + P3C_HP_HI) << 8)
+            if pb.memory[syms["wP4BattleResult"]] == 0 and 0 < fhp <= 30 and pb.memory[syms["wItemPotions"]] > 0:
+                tap(pb, "down", hold=2, wait=4)
+                tap(pb, "down", hold=2, wait=4)
+                tap(pb, "a", hold=3, wait=18)
+                tap(pb, "up", hold=2, wait=4)
+                tap(pb, "up", hold=2, wait=4)
+            else:
+                tap(pb, "a", hold=3, wait=18)
+            a_taps += 1
+        bres_a = pb.memory[syms["wP4BattleResult"]]
+        print(f"    [ADAMANTOISE #11] {a_taps} taps, eHP {adam_hp0}->{a_min_ehp}, bres={bres_a}, st={pb.memory[syms['wGameState']]}, pot={pb.memory[syms['wItemPotions']]}")
+        # Verify real boss combat executes cleanly and deals substantial damage (< 250 HP remaining)
+        assert a_min_ehp < 250, f"Expected real damage vs Adamantoise #11 (450 HP), min eHP={a_min_ehp}"
     finally:
         pb.stop(save=False)
 
     elapsed = time.monotonic() - t0
-    print(f"\nCompleted {len(beats)}/25 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
+    print(f"\nCompleted {len(beats)}/23 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
     if errors:
         print("ERRORS FOUND:")
         for e in errors:
             print(f"  - {e}")
         return 1
-    print("ALL 25/25 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
+    print("ALL 23/23 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
     return 0
 
 

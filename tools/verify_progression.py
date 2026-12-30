@@ -289,7 +289,7 @@ def main():
     # --- BEATS 5..14: Live interior triggers with BOTH sides of every gate tested ---
     # Beat 5: Semitt Falls ($2F) -> Mythril + Josef (235 HP)
     # First check Beat 6 (Snow Cavern $32) is REFUSED before Mythril!
-    place_in_interior_facing_up(pb, syms, 0x32, 17, 25)
+    place_in_interior_facing_up(pb, syms, 0xD7, 23, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_KEY_LO) & 0x08) == 0, "Snow Cavern Bell granted before Mythril!"
     place_in_interior_facing_up(pb, syms, 0x2F, 17, 25)
@@ -306,7 +306,7 @@ def main():
     place_in_interior_facing_up(pb, syms, 0x40, 17, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_KEY_LO) & 0x20) == 0, "Kashuan Sunfire granted before Goddess's Bell!"
-    place_in_interior_facing_up(pb, syms, 0x32, 17, 25)
+    place_in_interior_facing_up(pb, syms, 0xD7, 23, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_KEY_LO) & 0x08) == 0, "Beat 6 flag flipped BEFORE winning boss battle!"
     assert_story_boss_battle(pb, syms, "Beat 6 Win", 11, 450, 50, 60, exp_gil=200)
