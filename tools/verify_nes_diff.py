@@ -99,6 +99,31 @@ def main() -> int:
         nes_img = render_nes_map_png(prg, mid, cam_x, cam_y)
         pairs.append((label, nes_img, gbc_img))
 
+    # 3. Regression check: upper-half interior maps ($80..$FF, incl. Pandaemonium $E0) must NOT mask to & $7F
+    b_mus, a_mus = syms["IntMapMusic"]
+    mus_off = b_mus * 0x4000 + (a_mus - 0x4000)
+    upper_maps = (0x81, 0xB3, 0xC0, 0xCC, 0xD7, 0xE0)
+    for mid in upper_maps:
+        nes_hdr = prg[0x2000 + mid * 16 : 0x2000 + (mid + 1) * 16]
+        gbc_hdr = rom[hdr_off + mid * 16 : hdr_off + (mid + 1) * 16]
+        assert gbc_hdr == nes_hdr, f"Upper map ${mid:02X} header mismatch: GBC={gbc_hdr.hex()} NES={nes_hdr.hex()}"
+        gbc_mus = rom[mus_off + mid]
+        assert gbc_mus == nes_hdr[15], f"Upper map ${mid:02X} music mismatch: GBC={gbc_mus} NES={nes_hdr[15]}"
+    # Live PyBoy check on Pandaemonium ($E0): WRAM2 $D600..$D60F and BGM ($80|15 = $8F)
+    pb.memory[wIntMapId] = 0xE0
+    pb.memory[wIntNeedInit] = 1
+    pb.memory[wGameState] = 9
+    tick(pb, 16)
+    old_svbk = pb.memory[0xFF70]
+    pb.memory[0xFF70] = 2
+    live_e0_hdr = bytes(pb.memory[0xD600 + i] for i in range(16))
+    pb.memory[0xFF70] = old_svbk
+    nes_e0_hdr = prg[0x2000 + 0xE0 * 16 : 0x2000 + 0xE1 * 16]
+    assert live_e0_hdr == nes_e0_hdr, f"Live Pandaemonium $E0 header mismatch (masked to $60?): live={live_e0_hdr.hex()} NES={nes_e0_hdr.hex()}"
+    live_e0_bgm = pb.memory[syms["wCurrentBGM"][1]]
+    assert live_e0_bgm == (0x80 | 15), f"Live Pandaemonium $E0 BGM mismatch: got ${live_e0_bgm:02X}, expected $8F"
+    print(f"  [PASS] 3. Upper-128 maps ($81,$B3,$C0,$CC,$D7,$E0) + live Pandaemonium $E0 header/BGM (${live_e0_bgm:02X}) exact vs NES Bank 0 $A800..$AFFF")
+
     pb.stop(save=False)
 
     os.makedirs(os.path.dirname(SHEET_OUT), exist_ok=True)

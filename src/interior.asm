@@ -161,12 +161,11 @@ InteriorInit::
     ldh [rLCDC], a
 
 InteriorPlayMapMusic::
-    ; Exact NES per-map music lookup for all 128 interior maps (0..127).
-    ; NES Bank 15 $D0CE..$D0D4 reads byte $0F of Bank 0 $A000..$A7FF header, ORs $40, writes $E0;
-    ; NES Bank 13 $981A..$9876 masks AND #$3F and indexes $9E0D song header table.
+    ; Exact NES per-map music lookup for all 256 interior maps ($00..$FF).
+    ; NES Bank 15 $D0BB..$D0D4 reads byte $0F of Bank 0 $A000..$AFFF header (NO $7F mask!),
+    ; ORs $40, writes $E0; NES Bank 13 $981A..$9876 masks AND #$3F and indexes $9E0D song table.
     ; Passed to PlayBGM with bit 7 set ($80 | tid). No silent default for unmapped IDs.
     ld a, [wIntMapId]
-    and $7F
     ld e, a
     ld d, 0
     ld hl, IntMapMusic
@@ -179,9 +178,8 @@ InteriorPlayMapMusic::
 ; LoadActiveInteriorTables - copies Header, Props, Metatiles, Attrs into WRAM2
 ; ---------------------------------------------------------------------------
 LoadActiveInteriorTables:
-    ; Header: IntHeaders + (wIntMapId & $7F) * 16 -> WRAM2 $D600 (16 B)
+    ; Header: IntHeaders + wIntMapId * 16 -> WRAM2 $D600 (16 B, full $00..$FF range)
     ld a, [wIntMapId]
-    and $7F
     ld l, a
     ld h, 0
     add hl, hl
@@ -2352,8 +2350,8 @@ DrawInteriorNPCs:
 ; ---------------------------------------------------------------------------
 ; Authentic NES Bank 0 Interior Tables (Extracted 1:1 from Source ROM)
 ; ---------------------------------------------------------------------------
-IntHeaders::    INCBIN "int_headers.bin"     ; 2,048 B ($A000: 128 x 16 B)
-IntMapMusic::   INCBIN "int_map_music.bin"   ; 128 B ($A000+15: per-map NES Track ID 1..30)
+IntHeaders::    INCBIN "int_headers.bin"     ; 4,096 B ($A000..$AFFF: 256 x 16 B)
+IntMapMusic::   INCBIN "int_map_music.bin"   ; 256 B ($A000+15: per-map NES Track ID 1..30)
 IntMapB0::      INCBIN "int_map_b0.bin"      ; 256 B ($B000: wflags + spawnX)
 IntMapB1::      INCBIN "int_map_b1.bin"      ; 256 B ($B100: spawnY)
 IntMapB2::      INCBIN "int_map_b2.bin"      ; 256 B ($B200: room_byte)

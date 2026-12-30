@@ -122,7 +122,7 @@ def verify_data_parity():
 
     # 5. Interior headers (128x16) & RLE banks 4/5
     ihdr = open("build/assets/int_headers.bin", "rb").read()
-    assert len(ihdr) == 128 * 16
+    assert len(ihdr) == 256 * 16
     b4 = open("build/assets/interior_bank4.bin", "rb").read()
     b5 = open("build/assets/interior_bank5.bin", "rb").read()
     assert b4 == nes[0x10000:0x14000], "interior_bank4 mismatch vs NES Bank 4"
