@@ -1,6 +1,6 @@
 # Remaining Work & Release Readiness Checklist
 
-Base `main` SHA: `b631606ebfba0603223d9d46073b822571e33c67` (after merging PR #78 `b631606`, ROM CRC32 `8F1BFA4C`).
+Base `main` SHA: `df27a8aa06b15fdedae8026fb59476f1048f6c22` (after merging PR #79 `df27a8a`, ROM CRC32 `C8592F9F`).
 
 ## Completed & Proven by `make test-all`
 - [x] Player spell formula unification + buff multipliers (PRs #52–#60; `742747a`)
@@ -23,7 +23,7 @@ Base `main` SHA: `b631606ebfba0603223d9d46073b822571e33c67` (after merging PR #7
 
 ## Remaining Work (Open)
 - [ ] Inventory stacking deviation decision (`32×99` QoL vs NES non-stackable) — Eric's call, do not change unasked
-- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat (partial in `tools/verify_joypad_bot.py`, PR #78 merged `b631606`, extended in open PR #79: **13/13 beats `00..12` verified zero-injection in `1.4s`** incl. `InitStarterParty` `100G` wake fix, `wait_interior_ready` Beat 10 Gatrea `$90` settle fix, real overworld menu battle victory `100G -> 135G`, Gatrea `$06`, Canoe auto-boarding into Paloom `$07`; **hard blocker proven in NES `42095C30`:** Semitt Falls `$2F` `ent 11` `(171,52)` (`$80BC/$B48B`, Bank 1 RLE `y=55` `$9194`: `[168..172]=$08 x5`) is enclosed by `prop0=$0F` mountains (`foot=None, canoe=None, ship=None`); earlier PR #2 `(69,88)` is `ent 9` -> `$0D` Track 17 in `58` foot steps, NOT Semitt Falls `$2F`)
+- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat (partial in `tools/verify_joypad_bot.py`, PR #78 merged `b631606`, PR #79 merged `df27a8a`, extended in open PR #81: **17/17 beats `00..16` verified zero-injection in `5.6s`** through `Salamand $09` → `$2D` → `Semitt Falls B1F $2F` → `Semitt Falls B2F $30`, earlier Semitt blocker claim retracted; `#15 Sergeant` through `#127 Emperor 2` and Ending `27 -> 28 -> 29` still open)
 - [ ] Eric playthrough (final gate) + audio ear check
 - [ ] Remove README WIP note only at tag; tag only with Eric approval
 
