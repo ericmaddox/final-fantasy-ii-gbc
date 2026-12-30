@@ -694,7 +694,47 @@ def run_bot(rom_path, save_png=True):
         assert s16["bgm"] == 0x03, f"Expected BGM_BATTLE ($03), got ${s16['bgm']:02X}"
         assert_alive(s16, "sergeant_battle_engage")
 
-        # Beat 17: Fight Sergeant #15 strictly via joypad menu inputs (A = Fight) until real resolution
+        # Beat 18: Open Magic submenu in Sergeant #15 story battle, test B-cancel, caster cycle, scroll, and cast real Fire!
+        maria_mp_before = read_wram3(pb, P3_PARTY_BASE + 1 * P3C_SIZE + P3C_MP_LO) | (read_wram3(pb, P3_PARTY_BASE + 1 * P3C_SIZE + P3C_MP_HI) << 8)
+        assert maria_mp_before >= 1, f"Expected Maria MP >= 1 before casting Fire, got {maria_mp_before}"
+        tap(pb, "down", hold=2, wait=4)  # cursor 0 (Fight) -> 1 (Magic)
+        tap(pb, "a", hold=3, wait=8)     # open Magic submenu
+        assert pb.memory[syms["wP4SubMode"]] == 1, f"Expected wP4SubMode=1 after pressing Magic, got {pb.memory[syms['wP4SubMode']]}"
+        assert pb.memory[syms["wP4MagCaster"]] == 1, f"Expected Maria (slot 1) first living caster, got {pb.memory[syms['wP4MagCaster']]}"
+        assert pb.memory[syms["wP4MagCount"]] == 1, f"Expected Maria spell count=1, got {pb.memory[syms['wP4MagCount']]}"
+        assert pb.memory[syms["wP4MagSpells"]] == 6, f"Expected Maria spell[0]=Fire(6), got {pb.memory[syms['wP4MagSpells']]}"
+        # Test B-cancel back to command menu
+        tap(pb, "b", hold=3, wait=8)
+        assert pb.memory[syms["wP4SubMode"]] == 0, "Expected B to cancel Magic submenu back to command menu"
+        # Re-open Magic submenu and cycle Right to Minwu (slot 3) to verify 5-spell scrolling
+        tap(pb, "a", hold=3, wait=8)
+        assert pb.memory[syms["wP4SubMode"]] == 1, "Expected Magic submenu to re-open on A"
+        tap(pb, "right", hold=2, wait=8)
+        assert pb.memory[syms["wP4MagCaster"]] == 3 and pb.memory[syms["wP4MagCount"]] == 5, (
+            f"Expected Minwu (slot 3, 5 spells), got caster={pb.memory[syms['wP4MagCaster']]} count={pb.memory[syms['wP4MagCount']]}"
+        )
+        for _ in range(4):
+            tap(pb, "down", hold=2, wait=5)
+        assert pb.memory[syms["wP4MagCur"]] == 4 and pb.memory[syms["wP4MagListOff"]] == 1, (
+            f"Expected scroll to Warp (cur=4, off=1), got cur={pb.memory[syms['wP4MagCur']]} off={pb.memory[syms['wP4MagListOff']]}"
+        )
+        # Cycle Left back to Maria and cast real Fire!
+        tap(pb, "left", hold=2, wait=8)
+        assert pb.memory[syms["wP4MagCaster"]] == 1 and pb.memory[syms["wP4MagSpells"]] == 6
+        ehp_pre_fire = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
+        tap(pb, "a", hold=3, wait=18)
+        maria_mp_after = read_wram3(pb, P3_PARTY_BASE + 1 * P3C_SIZE + P3C_MP_LO) | (read_wram3(pb, P3_PARTY_BASE + 1 * P3C_SIZE + P3C_MP_HI) << 8)
+        ehp_post_fire = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
+        s18_mag = save_shot(pb, beats, syms, 18, "sergeant_magic_fire_cast", save_png)
+        print(f"    [MAGIC SUBMENU] Maria Fire: MP {maria_mp_before}->{maria_mp_after}, Sergeant HP {ehp_pre_fire}->{ehp_post_fire} (B-cancel & Minwu 5-spell scroll verified)")
+        assert pb.memory[syms["wP4SubMode"]] == 0, "Expected Magic submenu to close after casting"
+        assert maria_mp_after == maria_mp_before - 1, f"Expected Maria MP drop by 1, got {maria_mp_before}->{maria_mp_after}"
+        assert ehp_post_fire < ehp_pre_fire, f"Expected Fire to damage Sergeant #15, got HP {ehp_pre_fire}->{ehp_post_fire}"
+        assert_alive(s18_mag, "sergeant_magic_fire_cast")
+        # Return command cursor from Magic (1) back to Fight (0)
+        tap(pb, "up", hold=2, wait=4)
+
+        # Beat 19: Fight Sergeant #15 strictly via joypad menu inputs (A = Fight) until real resolution
         party_hp_start = [h[0] for h in s16["party_stats"]]
         taps_used = 0
         min_ehp = sgt_hp0
@@ -715,7 +755,7 @@ def run_bot(rom_path, save_png=True):
             else:
                 tap(pb, "a", hold=3, wait=18)
             taps_used += 1
-        s18 = save_shot(pb, beats, syms, 18, "sergeant_victory_mythril", save_png)
+        s18 = save_shot(pb, beats, syms, 19, "sergeant_victory_mythril", save_png)
         party_hp_end = [h[0] for h in s18["party_stats"]]
         slot3_maxhp = s18["party_stats"][3][1]
         bres = pb.memory[syms["wP4BattleResult"]]
@@ -731,13 +771,13 @@ def run_bot(rom_path, save_png=True):
         pb.stop(save=False)
 
     elapsed = time.monotonic() - t0
-    print(f"\nCompleted {len(beats)}/19 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
+    print(f"\nCompleted {len(beats)}/20 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
     if errors:
         print("ERRORS FOUND:")
         for e in errors:
             print(f"  - {e}")
         return 1
-    print("ALL 19/19 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
+    print("ALL 20/20 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
     return 0
 
 
