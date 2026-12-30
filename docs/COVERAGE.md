@@ -82,3 +82,9 @@
 - **Clean-Clone Check:** `tools/verify_clean_clone.sh` verified zero tracked binaries, pinned NES ROM `42095C30`, and exact ROM CRC32 `652CCC24` (`524288` B).
 - **Verification:** `tools/verify_music_nes.py` (`128/128` + `[(0,27),(638,28),(766,29)]`), MacBook `make test-all` exit `0` (ROM `652CCC24`), merged `71bfa94`.
 - **Still open:** audio ear check, joypad-only bot New Game to ending, inventory stacking (`32x99` QoL — Eric's call), Eric's playthrough, README WIP note.
+
+## Joypad-Only Bot (Partial Progress: Beats 00–11 Zero-Injection; Semitt Falls → Ending Still Open)
+- **Script:** `tools/verify_joypad_bot.py` (zero WRAM/SRAM/register/save-state injection; screenshots written to git-ignored `build/evidence/joypad_bot/`).
+- **Verified zero-injection beats (12/12, exit 0):** Cold boot Title → Naming (`START × 4`, `Firion/Maria/Guy/Leon`) → 4 Black Knights intro → Rebel HQ (`$5E`, `bgm=$91`) → Party Menu init (`100 Gil`) → Princess Hilda Talk (`Wild Rose`, `fl=$03`, `kw=$01`) → Rebel Guard Ask `Wild Rose` (`Scott's Ring`, `fl=$07`, `ki=$01`) → Minwu Show Item `Scott's Ring` (Minwu joins `guest=3`, `KEYITEM_CANOE`, `fl=$0F`, `kiH=$04`) → Altair (`$05`, `bgm=$90`) → Exit Altair West gate → Overworld `(91,118)` → North Bridge `(92,109)` → Enter Gatrea (`$06`, `ow=(78,86)`).
+- **Real bug caught & fixed:** `.syncHilda` in `src/interior.asm` unconditionally re-dispatched `EV_INTRO_BK`, resetting Firion's HP to `1` and overwriting Rebel HQ music (`$91`, Track 17) with `BGM_BOSS` (`$06`). Guarded on `P7_FLAGS_LO bit 0` (before: `bgm=$06`, after: `bgm=$91`).
+- **Still open (NOT closed):** Semitt Falls (`#15 Sergeant`) through Pandaemonium (`#127 Emperor 2`) and Ending (`27 -> 28 -> 29`) via pure joypad without state injection (requires real RPG grinding for starter party to beat all 8 story bosses). Audio ear check, `32x99` inventory stacking, Eric's playthrough, and README WIP note remain open.

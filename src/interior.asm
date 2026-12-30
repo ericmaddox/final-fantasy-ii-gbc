@@ -1815,9 +1815,15 @@ TryInteractInteriorNPC:
     jr z, .syncMinwu
     jr .openP2Dlg
 .syncHilda:
-    ; Ensure Beat 1 (Intro) + Beat 2 (Wild Rose) recorded in P7 flags
+    ; Only record Beat 1 (EV_INTRO_BK) if IntroDefeat isn't already set —
+    ; otherwise talking to Hilda resets Firion HP to 1 and overwrites Rebel HQ BGM ($91) with BGM_BOSS ($06).
+    ld hl, P7_FLAGS_LO
+    call ReadWRAM3HL
+    bit 0, a
+    jr nz, .hildaWildRose
     ld a, 1 ; EV_INTRO_BK
     call P7DispatchCmd
+.hildaWildRose:
     ld a, 2 ; EV_HILDA_WR
     call P7DispatchCmd
     jr .openP2Dlg
