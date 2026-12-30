@@ -20,6 +20,7 @@ import os
 import sys
 import time
 from collections import deque
+import verify_p1 as p1
 from pyboy import PyBoy
 
 DEFAULT_ROM = "build/ff2gbc.gbc"
@@ -222,6 +223,56 @@ def wait_interior_ready(pb, syms, max_frames=60):
             break
         pb.tick(1, False)
     tick(pb, 4)
+
+
+def follow_interior_bfs(pb, syms, nes_prg, map_id, goal, expect_map, max_steps=220):
+    """Walk strictly via joypad along a read-only NES interior collision BFS path."""
+    _, _, grid, props, _ = p1.expected_nes_room_and_grid(nes_prg, map_id)
+    blocked = set()
+
+    def bfs(start):
+        par = {start: None}
+        dq = deque([start])
+        while dq:
+            x, y = dq.popleft()
+            if (x, y) == goal:
+                path = []
+                cur = goal
+                while cur is not None:
+                    path.append(cur)
+                    cur = par[cur]
+                return path[::-1]
+            for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < 32 and 0 <= ny < 32 and (nx, ny) not in par and (nx, ny) not in blocked:
+                    t = grid[ny * 32 + nx]
+                    if (props[t * 2] & 1) == 0 or (nx, ny) == goal:
+                        par[(nx, ny)] = (x, y)
+                        dq.append((nx, ny))
+        return None
+
+    for _ in range(max_steps):
+        if pb.memory[syms["wIntMapId"]] == expect_map:
+            return True
+        if pb.memory[syms["wGameState"]] == 4:
+            flee_battle(pb, syms)
+            continue
+        cx, cy = pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]
+        path = bfs((cx, cy))
+        if not path or len(path) < 2:
+            return False
+        nx, ny = path[1]
+        d = "right" if nx > cx else ("left" if nx < cx else ("down" if ny > cy else "up"))
+        tap(pb, d, hold=4, wait=16)
+        if pb.memory[syms["wIntMapId"]] == expect_map:
+            return True
+        if (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]) == (cx, cy):
+            tap(pb, d, hold=4, wait=16)
+            if pb.memory[syms["wIntMapId"]] == expect_map:
+                return True
+            if (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]) == (cx, cy):
+                blocked.add((nx, ny))
+    return pb.memory[syms["wIntMapId"]] == expect_map
 
 
 def flee_battle(pb, syms):
@@ -507,30 +558,59 @@ def run_bot(rom_path, save_png=True):
         assert s12["bgm"] == (0x80 | 16), f"Expected Paloom Track 16 ($90), got ${s12['bgm']:02X}"
         assert_alive(s12, "paloom_town_entry")
 
-        # Reachability check (read-only) for Semitt Falls ($2F, ent 11) from current progression
-        semitt_ents = owm.find_entrance_tiles(11)
-        p_foot = owm.bfs_path((91, 118), semitt_ents, allow_canoe=False, allow_ship=False)
-        p_canoe = owm.bfs_path((91, 118), semitt_ents, allow_canoe=True, allow_ship=False)
-        p_ship = owm.bfs_path((91, 118), semitt_ents, allow_canoe=True, allow_ship=True)
-        print(
-            f"\n  [REACHABILITY PROBE] Semitt Falls ($2F, ent 11, {sorted(semitt_ents)}): "
-            f"foot={'YES' if p_foot else 'BLOCKED'} "
-            f"canoe={'YES' if p_canoe else 'BLOCKED'} "
-            f"ship={'YES' if p_ship else 'BLOCKED'} "
-            "(11-tile pocket enclosed by prop0=$0F mountain tiles in NES 42095C30 Bank 1 RLE; "
-            "note (69,88) is ent 9 -> map $0D Track 17, NOT Semitt Falls $2F)"
-        )
+        # Beat 13: Exit Paloom ($07) west -> Overworld -> Canoe/Foot to Salamand ($09, ent 5)
+        for _ in range(10):
+            if pb.memory[syms["wGameState"]] == 1:
+                break
+            tap(pb, "left", hold=4, wait=14)
+        assert pb.memory[syms["wGameState"]] == 1, "Expected Overworld after Paloom exit"
+        sal_ents = owm.find_entrance_tiles(5)
+        entered_sal, _, _ = follow_ow_path(pb, syms, owm, sal_ents, allow_canoe=True, fight_first=False, max_moves=500)
+        assert entered_sal, "Failed to reach Salamand ($09, ent 5) via zero-injection joypad"
+        wait_interior_ready(pb, syms)
+        s13 = save_shot(pb, beats, syms, 13, "salamand_town_entry", save_png)
+        assert s13["state"] == 9 and s13["imap"] == 0x09, f"Expected Salamand ($09), got ${s13['imap']:02X}"
+        assert s13["bgm"] == (0x80 | 16), f"Expected Salamand Track 16 ($90), got ${s13['bgm']:02X}"
+        assert_alive(s13, "salamand_town_entry")
+
+        # Beat 14: Salamand ($09) -> warp (3, 28) -> Semitt Falls tunnel ($2D, Track 14/$8E)
+        nes_prg = open(p1.NES_ROM, "rb").read()[16:]
+        hit_2d = follow_interior_bfs(pb, syms, nes_prg, 0x09, (3, 28), 0x2D, max_steps=160)
+        assert hit_2d, "Failed to warp from Salamand ($09) (3,28) to Semitt Falls tunnel ($2D)"
+        wait_interior_ready(pb, syms)
+        s14 = save_shot(pb, beats, syms, 14, "semitt_tunnel_2d", save_png)
+        assert s14["state"] == 9 and s14["imap"] == 0x2D, f"Expected $2D, got ${s14['imap']:02X}"
+        assert s14["bgm"] == (0x80 | 14), f"Expected Cave Track 14 ($8E), got ${s14['bgm']:02X}"
+        assert_alive(s14, "semitt_tunnel_2d")
+
+        # Beat 15: Tunnel ($2D) -> warp (13, 26) -> Semitt Falls B1F ($2F, Track 14/$8E)
+        hit_2f = follow_interior_bfs(pb, syms, nes_prg, 0x2D, (13, 26), 0x2F, max_steps=200)
+        assert hit_2f, "Failed to warp from $2D (13,26) to Semitt Falls B1F ($2F)"
+        wait_interior_ready(pb, syms)
+        s15 = save_shot(pb, beats, syms, 15, "semitt_falls_b1f", save_png)
+        assert s15["state"] == 9 and s15["imap"] == 0x2F, f"Expected Semitt Falls B1F ($2F), got ${s15['imap']:02X}"
+        assert s15["bgm"] == (0x80 | 14), f"Expected Cave Track 14 ($8E), got ${s15['bgm']:02X}"
+        assert_alive(s15, "semitt_falls_b1f")
+
+        # Beat 16: Semitt Falls B1F ($2F) -> warp (13, 5) -> Semitt Falls B2F ($30, Track 14/$8E)
+        hit_30 = follow_interior_bfs(pb, syms, nes_prg, 0x2F, (13, 5), 0x30, max_steps=250)
+        assert hit_30, "Failed to warp from Semitt Falls B1F ($2F) (13,5) to B2F ($30)"
+        wait_interior_ready(pb, syms)
+        s16 = save_shot(pb, beats, syms, 16, "semitt_falls_b2f", save_png)
+        assert s16["state"] == 9 and s16["imap"] == 0x30, f"Expected Semitt Falls B2F ($30), got ${s16['imap']:02X}"
+        assert s16["bgm"] == (0x80 | 14), f"Expected Cave Track 14 ($8E), got ${s16['bgm']:02X}"
+        assert_alive(s16, "semitt_falls_b2f")
     finally:
         pb.stop(save=False)
 
     elapsed = time.monotonic() - t0
-    print(f"\nCompleted {len(beats)}/13 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
+    print(f"\nCompleted {len(beats)}/17 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
     if errors:
         print("ERRORS FOUND:")
         for e in errors:
             print(f"  - {e}")
         return 1
-    print("ALL 13/13 REACHABLE ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
+    print("ALL 17/17 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
     return 0
 
 
