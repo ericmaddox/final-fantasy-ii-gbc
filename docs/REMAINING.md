@@ -1,6 +1,6 @@
 # Remaining Work & Release Readiness Checklist
 
-Base `main` SHA: `71bfa947e7291130784cb8be4409b5ab9afecbd3` (after merging PR #76 `71bfa94`, ROM CRC32 `652CCC24`).
+Base `main` SHA: `b631606ebfba0603223d9d46073b822571e33c67` (after merging PR #78 `b631606`, ROM CRC32 `8F1BFA4C`).
 
 ## Completed & Proven by `make test-all`
 - [x] Player spell formula unification + buff multipliers (PRs #52–#60; `742747a`)
@@ -23,7 +23,7 @@ Base `main` SHA: `71bfa947e7291130784cb8be4409b5ab9afecbd3` (after merging PR #7
 
 ## Remaining Work (Open)
 - [ ] Inventory stacking deviation decision (`32×99` QoL vs NES non-stackable) — Eric's call, do not change unasked
-- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat (partial in `tools/verify_joypad_bot.py`, open PR: Beats 00–11 verified zero-injection from power-on -> Naming -> Black Knights -> Rebel HQ -> Hilda `Wild Rose` -> Guard `Scott's Ring` -> Minwu/Canoe -> Altair -> Overworld -> North Bridge -> Gatrea; Semitt Falls through Emperor 2/Ending still open — requires real RPG grinding for the 8 story bosses without state injection)
+- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat (partial in `tools/verify_joypad_bot.py`, PR #78 merged `b631606`, extended in open PR #79: **13/13 beats `00..12` verified zero-injection in `1.4s`** incl. `InitStarterParty` `100G` wake fix, real overworld menu battle victory `100G -> 135G`, Gatrea `$06`, Canoe auto-boarding into Paloom `$07`; **hard blocker:** Semitt Falls `$2F` `ent 11` `(171,52)` sits inside an 11-tile pocket enclosed by `prop0=$0F` mountain tiles in verbatim NES overworld, unreachable on foot/canoe/ship/snowcraft/chocobo before Airship unlock at Mysidia `$0B`)
 - [ ] Eric playthrough (final gate) + audio ear check
 - [ ] Remove README WIP note only at tag; tag only with Eric approval
 
