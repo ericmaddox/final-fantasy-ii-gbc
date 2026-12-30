@@ -215,6 +215,11 @@ P4BattleUIInit::
 
     xor a
     ld [wP4UICur], a
+    ld [wP4SubMode], a
+    ld [wP4MagCaster], a
+    ld [wP4MagCur], a
+    ld [wP4MagCount], a
+    ld [wP4MagListOff], a
 
     ld hl, wOAMBuffer
     ld bc, 160
@@ -470,6 +475,9 @@ P4BattleUIUpdate::
     ret
 
 .normalCmd:
+    ld a, [wP4SubMode]
+    or a
+    jp nz, P4MagicSubmenuUpdate
     ; Command cursor navigation (0=Fight, 1=Magic, 2=Item, 3=Flee)
     bit 6, b ; Up
     jr nz, .up
@@ -499,11 +507,11 @@ P4BattleUIUpdate::
     call PlaySFX
     ld a, [wP4UICur]
     cp 3
-    jr z, .cmdFlee
+    jr z, P4CmdFlee
     cp 2
-    jr z, .cmdItem
+    jr z, P4CmdItem
     cp 1
-    jr z, .cmdFight ; Magic menu deferred; fallback to Fight so joypad never softlocks
+    jp z, P4OpenMagicMenu
 .cmdFight:
     ; Execute living party slots 0..3 attacking enemy 0
     xor a
@@ -523,15 +531,15 @@ P4BattleUIUpdate::
     ld b, a
     ld a, [wP4Enemies + 2]
     or b
-    jr z, .allEnemiesDown
+    jr z, P4AllEnemiesDown
 .atkNext:
     pop af
     inc a
     cp 4
     jr nz, .atkLp
-    jr .enemyTurn
+    jr P4EnemyTurn
 
-.allEnemiesDown:
+P4AllEnemiesDown:
     pop af
     ld a, 7 ; P4FinalizeVictory
     call P4DispatchCmd
@@ -541,7 +549,7 @@ P4BattleUIUpdate::
     ld [wP4BannerDirty], a
     ret
 
-.cmdItem:
+P4CmdItem:
     ; Use a Potion (wItemPotions > 0) to heal first injured living party member by +50 HP
     ld a, [wItemPotions]
     or a
@@ -562,22 +570,22 @@ P4BattleUIUpdate::
     ld hl, P3_PARTY_BASE + P3C_HP_LO
     ld a, c
     call WriteWRAM3HL
-    jr .enemyTurn
+    jr P4EnemyTurn
 .itemCancel:
     ld a, SFX_CANCEL
     jp PlaySFX
 
-.cmdFlee:
+P4CmdFlee:
     ld a, 6 ; P4TryFlee
     call P4DispatchCmd
     ld a, [wP4CmdRes0]
     or a
-    jr z, .enemyTurn
+    jr z, P4EnemyTurn
     ld a, 1
     ld [wP4BannerDirty], a
     ret
 
-.enemyTurn:
+P4EnemyTurn:
     ; Pick living party member rotating from wFrameCounter & 3
     ld a, [wFrameCounter]
     and 3
@@ -701,6 +709,9 @@ RenderP4BattleScreen:
     jp DrawP4PartyAndCursorOAM
 
 .drawCmds:
+    ld a, [wP4SubMode]
+    or a
+    jp nz, DrawP4MagicSubmenu
     ld hl, StrP4Fight
     ld de, _SCRN0 + 32 * 13 + 3
     call WriteStrP4
@@ -1034,7 +1045,17 @@ DrawP4PartyAndCursorOAM:
     ld a, [wP4BannerMode]
     or a
     ret nz
+    ld a, [wP4SubMode]
+    or a
+    jr z, .cmdCurRow
+    ld a, [wP4MagListOff]
+    ld b, a
+    ld a, [wP4MagCur]
+    sub b
+    jr .curRowReady
+.cmdCurRow:
     ld a, [wP4UICur]
+.curRowReady:
     add 13
     add a
     add a
@@ -1155,6 +1176,453 @@ WriteStrP4:
     inc de
     jr WriteStrP4
 
+
+; ---------------------------------------------------------------------------
+; P4 Magic Submenu: real joypad-navigable spell list (uses P3_PARTY_BASE & P4DispatchCmd=4)
+; ---------------------------------------------------------------------------
+P4LoadCasterSpells:
+    ; Populates wP4MagSpells[0..wP4MagCount-1] for slot A (0..3).
+    ; Returns A = wP4MagCount (Z if empty or slot dead).
+    push bc
+    push de
+    push hl
+    call IsP3SlotAlive
+    jr z, .empty
+    ; Compute HL = P3_PARTY_BASE + slot*64 + P3C_SPELLS
+    ld a, [wP4MagCaster]
+    and 3
+    swap a
+    add a
+    add a
+    add P3C_SPELLS
+    ld hl, P3_PARTY_BASE
+    add l
+    ld l, a
+    jr nc, .hlOk
+    inc h
+.hlOk:
+    ld de, wP4MagSpells
+    ld b, 16
+    ld c, 0
+.spLp:
+    call ReadWRAM3HL
+    inc hl
+    or a
+    jr z, .spSkip
+    ld [de], a
+    inc de
+    inc c
+.spSkip:
+    dec b
+    jr nz, .spLp
+    ld a, c
+    ld [wP4MagCount], a
+    or a
+    jr .done
+.empty:
+    xor a
+    ld [wP4MagCount], a
+.done:
+    pop hl
+    pop de
+    pop bc
+    ret
+
+P4OpenMagicMenu:
+    ; Pick first living party slot 0..3 with >= 1 learned spell
+    ld c, 0
+.findLp:
+    ld a, c
+    ld [wP4MagCaster], a
+    call P4LoadCasterSpells
+    jr nz, .found
+    inc c
+    ld a, c
+    cp 4
+    jr nz, .findLp
+    ; No living caster has spells -> SFX_CANCEL, stay on command menu
+    ld a, SFX_CANCEL
+    jp PlaySFX
+.found:
+    xor a
+    ld [wP4MagCur], a
+    ld [wP4MagListOff], a
+    ld a, 1
+    ld [wP4SubMode], a
+    ld [wP4BannerDirty], a
+    ret
+
+P4CycleMagicCaster:
+    ; Direction in E (+1 or -1)
+    ld b, 4
+.cycLp:
+    ld a, [wP4MagCaster]
+    add e
+    and 3
+    ld [wP4MagCaster], a
+    call P4LoadCasterSpells
+    jr nz, .ok
+    dec b
+    jr nz, .cycLp
+    ret
+.ok:
+    xor a
+    ld [wP4MagCur], a
+    ld [wP4MagListOff], a
+    ld a, 1
+    ld [wP4BannerDirty], a
+    ld a, SFX_CURSOR
+    jp PlaySFX
+
+P4MagicSubmenuUpdate:
+    ; B = cancel back to command menu
+    bit 1, b
+    jr z, .notB
+    xor a
+    ld [wP4SubMode], a
+    ld a, 1
+    ld [wP4BannerDirty], a
+    ld a, SFX_CANCEL
+    jp PlaySFX
+.notB:
+    ; Left / Right = cycle living caster with learned spells
+    bit 5, b ; Left
+    jr z, .notLeft
+    ld e, -1
+    jp P4CycleMagicCaster
+.notLeft:
+    bit 4, b ; Right
+    jr z, .notRight
+    ld e, 1
+    jp P4CycleMagicCaster
+.notRight:
+    ; Up / Down = move cursor in wP4MagSpells[0..wP4MagCount-1]
+    bit 6, b ; Up
+    jr z, .notUp
+    ld a, [wP4MagCount]
+    or a
+    ret z
+    ld c, a
+    ld a, [wP4MagCur]
+    or a
+    jr nz, .upDec
+    ld a, c
+.upDec:
+    dec a
+    ld [wP4MagCur], a
+    call P4AdjustMagScroll
+    ld a, 1
+    ld [wP4BannerDirty], a
+    ld a, SFX_CURSOR
+    jp PlaySFX
+.notUp:
+    bit 7, b ; Down
+    jr z, .notDown
+    ld a, [wP4MagCount]
+    or a
+    ret z
+    ld c, a
+    ld a, [wP4MagCur]
+    inc a
+    cp c
+    jr c, .dnOk
+    xor a
+.dnOk:
+    ld [wP4MagCur], a
+    call P4AdjustMagScroll
+    ld a, 1
+    ld [wP4BannerDirty], a
+    ld a, SFX_CURSOR
+    jp PlaySFX
+.notDown:
+    ; A = cast selected spell via P4DispatchCmd(4)
+    bit 0, b
+    ret z
+    ld a, [wP4MagCount]
+    or a
+    ret z
+    ; Compute spell_id = wP4MagSpells[wP4MagCur]
+    ld a, [wP4MagCur]
+    ld hl, wP4MagSpells
+    add l
+    ld l, a
+    jr nc, .spNc
+    inc h
+.spNc:
+    ld a, [hl]
+    ld [wP4CmdArg1], a ; spell_id
+    ; Save caster's previous MP (16-bit) to detect insufficient MP / Silence without wasting turn
+    call P4ReadCasterMP
+    ld a, l
+    ld [wP4MagPrevMPLo], a
+    ld a, h
+    ld [wP4MagPrevMPHi], a
+
+    ld a, [wP4MagCaster]
+    ld [wP4CmdArg0], a
+    ; Choose target: self/ally for Cure/Life/Esuna/Protect/Shell/Blink/Wall; enemy 0 otherwise
+    ld a, [wP4CmdArg1]
+    cp 4 ; Cure(1), Life(2), Esuna(3)
+    jr c, .targetAlly
+    cp 13
+    jr c, .targetEnemy
+    cp 17 ; Protect(13)..Wall(16)
+    jr c, .targetAlly
+.targetEnemy:
+    xor a
+    jr .setTarget
+.targetAlly:
+    ld a, [wP4MagCaster]
+.setTarget:
+    ld [wP4CmdArg2], a
+    xor a
+    ld [wP4CmdArg3], a ; single-target
+    ld a, 4 ; P4CastBattleSpell
+    call P4DispatchCmd
+
+    ; Verify MP actually decreased (not blocked by insufficient MP or Silence/KO)
+    call P4ReadCasterMP
+    ld a, [wP4MagPrevMPLo]
+    cp l
+    jr nz, .castSucceeded
+    ld a, [wP4MagPrevMPHi]
+    cp h
+    jr nz, .castSucceeded
+    ; Failed (insufficient MP / status) -> stay in Magic submenu without losing turn
+    ld a, SFX_CANCEL
+    jp PlaySFX
+
+.castSucceeded:
+    ld a, SFX_CONFIRM
+    call PlaySFX
+    xor a
+    ld [wP4SubMode], a
+    ; Check if enemy 0 defeated (EN_HP_LO=1, EN_HP_HI=2)
+    ld a, [wP4Enemies + 1]
+    ld b, a
+    ld a, [wP4Enemies + 2]
+    or b
+    jp z, P4AllEnemiesDown
+    jp P4EnemyTurn
+
+P4AdjustMagScroll:
+    ld a, [wP4MagCur]
+    ld b, a
+    ld a, [wP4MagListOff]
+    cp b
+    jr c, .chkBot
+    ld a, b
+    ld [wP4MagListOff], a
+    ret
+.chkBot:
+    add 3
+    cp b
+    ret nc
+    ld a, b
+    sub 3
+    ld [wP4MagListOff], a
+    ret
+
+P4ReadCasterMP:
+    ; Returns caster's 16-bit MP in HL
+    ld a, [wP4MagCaster]
+    and 3
+    swap a
+    add a
+    add a
+    add P3C_MP_LO
+    ld hl, P3_PARTY_BASE
+    add l
+    ld l, a
+    jr nc, .mpNc
+    inc h
+.mpNc:
+    call ReadWRAM3HL
+    ld e, a
+    inc hl
+    call ReadWRAM3HL
+    ld h, a
+    ld l, e
+    ret
+
+DrawP4MagicSubmenu:
+    ; Draw up to 4 visible spells on rows 13..16, col 3
+    ld c, 0
+.rowLp:
+    ld a, [wP4MagListOff]
+    add c
+    ld b, a
+    ld a, [wP4MagCount]
+    cp b
+    jr z, .rowDone
+    jr c, .rowDone
+    ; HL = wP4MagSpells + idx
+    ld a, b
+    ld hl, wP4MagSpells
+    add l
+    ld l, a
+    jr nc, .snNc
+    inc h
+.snNc:
+    ld a, [hl] ; spell_id
+    ; Look up name string (1..12 mapped, fallback "Spell")
+    cp 13
+    jr c, .knownSp
+    ld hl, StrP4SpUnknown
+    jr .gotStr
+.knownSp:
+    add a
+    ld hl, P4SpellNamePtrs
+    add l
+    ld l, a
+    jr nc, .ptNc
+    inc h
+.ptNc:
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+.gotStr:
+    ; DE = _SCRN0 + (13 + c)*32 + 3
+    push bc
+    push hl
+    ld a, c
+    add 13
+    ld l, a
+    ld h, 0
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    add hl, hl
+    ld de, _SCRN0 + 3
+    add hl, de
+    ld d, h
+    ld e, l
+    pop hl
+    call WriteStrP4
+    pop bc
+    inc c
+    ld a, c
+    cp 4
+    jr nz, .rowLp
+.rowDone:
+    ; Right column: Caster name (row 13, col 12)
+    ld a, [wP4MagCaster]
+    cp 3
+    jr z, .guestNm
+    add a
+    ld hl, P4CoreNamePtrs
+    add l
+    ld l, a
+    jr nc, .cnNc
+    inc h
+.cnNc:
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+    jr .drawNm
+.guestNm:
+    call GetP4ActiveGuestId
+    sub 3
+    add a
+    ld hl, P4GuestNamePtrs
+    add l
+    ld l, a
+    jr nc, .gnmNc
+    inc h
+.gnmNc:
+    ld a, [hl+]
+    ld h, [hl]
+    ld l, a
+.drawNm:
+    ld de, _SCRN0 + 32 * 13 + 12
+    call WriteStrP4
+
+    ; MP label + 3-digit value (row 14, col 12)
+    ld hl, StrP4MPLbl
+    ld de, _SCRN0 + 32 * 14 + 12
+    call WriteStrP4
+    call P4ReadCasterMP
+    ld a, l
+    ld de, _SCRN0 + 32 * 14 + 15
+    call WriteP4Dec3
+
+    ; B:Back hint (row 16, col 12)
+    ld hl, StrP4BackHint
+    ld de, _SCRN0 + 32 * 16 + 12
+    call WriteStrP4
+    jp DrawP4PartyAndCursorOAM
+
+WriteP4Dec3:
+    ; A = 0..255 -> write 3 digits (p4font '0'=$10) at DE
+    ld c, 0
+.hLp:
+    cp 100
+    jr c, .hDone
+    sub 100
+    inc c
+    jr .hLp
+.hDone:
+    ld b, a
+    ld a, c
+    add $10
+    ld [de], a
+    inc de
+    ld a, b
+    ld c, 0
+.tLp:
+    cp 10
+    jr c, .tDone
+    sub 10
+    inc c
+    jr .tLp
+.tDone:
+    ld b, a
+    ld a, c
+    add $10
+    ld [de], a
+    inc de
+    ld a, b
+    add $10
+    ld [de], a
+    ret
+
+P4CoreNamePtrs:
+    dw StrP4Party1
+    dw StrP4Party2
+    dw StrP4Party3
+
+P4SpellNamePtrs:
+    dw StrP4SpUnknown
+    dw StrP4SpCure
+    dw StrP4SpLife
+    dw StrP4SpEsuna
+    dw StrP4SpTele
+    dw StrP4SpWarp
+    dw StrP4SpFire
+    dw StrP4SpBliz
+    dw StrP4SpThun
+    dw StrP4SpScrg
+    dw StrP4SpFlare
+    dw StrP4SpHoly
+    dw StrP4SpUltima
+
+StrP4SpUnknown: db "Spell", 0
+StrP4SpCure:    db "Cure", 0
+StrP4SpLife:    db "Life", 0
+StrP4SpEsuna:   db "Esuna", 0
+StrP4SpTele:    db "Teleport", 0
+StrP4SpWarp:    db "Warp", 0
+StrP4SpFire:    db "Fire", 0
+StrP4SpBliz:    db "Blizzard", 0
+StrP4SpThun:    db "Thunder", 0
+StrP4SpScrg:    db "Scourge", 0
+StrP4SpFlare:   db "Flare", 0
+StrP4SpHoly:    db "Holy", 0
+StrP4SpUltima:  db "Ultima", 0
+StrP4MPLbl:     db "MP ", 0
+StrP4BackHint:  db "B:Back", 0
+
 StrP4Fight:     db "Fight", 0
 StrP4Magic:     db "Magic", 0
 StrP4Item:      db "Item", 0
@@ -1182,3 +1650,11 @@ wP4DrCnt:       db
 wP4DrIdx:       db
 wP4DrTile:      db
 wP4DrPal:       db
+wP4SubMode::    db ; 0=Cmds, 1=Magic submenu
+wP4MagCaster::  db ; active caster slot 0..3
+wP4MagCur::     db ; cursor index 0..wP4MagCount-1
+wP4MagCount::   db ; number of non-empty learned spells for caster
+wP4MagListOff:: db ; scroll offset into wP4MagSpells
+wP4MagPrevMPLo: db
+wP4MagPrevMPHi: db
+wP4MagSpells::  ds 16
