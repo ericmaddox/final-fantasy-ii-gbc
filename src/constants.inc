@@ -343,6 +343,8 @@ DEF BGM_CASTLE      EQU 10 ; NES Track 7  (Castle / Palace)
 DEF BGM_CAVE        EQU 11 ; NES Track 14 (Cave / Semitt Falls)
 DEF BGM_PANDA       EQU 12 ; NES Track 19 (Pandaemonium)
 DEF BGM_ENDING      EQU 13 ; NES Track 27 (Finale / Ending)
+DEF END_TRACK1_FRAMES EQU 638 ; NES Track 27 max(ch_frames) from p6_music_manifest.json
+DEF END_TRACK2_FRAMES EQU 128 ; NES Track 28 max(ch_frames) from p6_music_manifest.json
 DEF BGM_GAMEOVER    EQU 14 ; NES Track 10 (Game Over / Requiem)
 DEF BGM_NONE        EQU $FF
 
