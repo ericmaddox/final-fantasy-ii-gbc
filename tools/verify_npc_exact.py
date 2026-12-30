@@ -147,6 +147,45 @@ def main() -> int:
     print("  [PASS] 3. Sanctuary ($2C): Priest $DF at exact NES Slot $11 coordinate (9, 15)")
     print("  [PASS] 4. Townsfolk dialogue mapping: distinct per-NPC IDs in Altair/Gatrea/Paloom/Poft")
     print(f"  [PASS] 5. Story-state NPC visibility: Minwu OAM {oam_before} -> {oam_after} after joining")
+    # 6. Story NPCs 30..39 MUST be reachable from their map's entrance spawn (no wall-embedded softlocks!)
+    from collections import deque
+    import verify_p1 as p1
+    nes_prg = open(p1.NES_ROM, 'rb').read()[16:]
+    b0 = nes_prg[:0x4000]
+    ow_ent_map = b0[0x3480:0x34A0]
+    ow_ent_x = b0[0x3400:0x3420]
+    ow_ent_y = b0[0x3440:0x3460]
+    b0_sx = b0[0x3000:0x3100]
+    b1_sy = b0[0x3100:0x3200]
+    checked_story = 0
+    for mid, npcs in gbc_npcs.items():
+        if mid >= 128:
+            continue
+        story_npcs = [n for n in npcs if 30 <= n["npc_id"] <= 39]
+        if not story_npcs:
+            continue
+        _, _, grid, props, _ = p1.expected_nes_room_and_grid(nes_prg, mid)
+        spawns = [(ow_ent_x[i], ow_ent_y[i]) for i in range(32) if ow_ent_map[i] == mid]
+        sx, sy = spawns[0] if spawns else (b0_sx[mid] & 0x1F, b1_sy[mid] & 0x1F)
+        vis = {(sx, sy)}
+        dq = deque([(sx, sy)])
+        while dq:
+            cx, cy = dq.popleft()
+            for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                nx, ny = cx + dx, cy + dy
+                if 0 <= nx < 32 and 0 <= ny < 32 and (nx, ny) not in vis:
+                    if (props[grid[ny * 32 + nx] * 2] & 1) == 0:
+                        vis.add((nx, ny))
+                        dq.append((nx, ny))
+        for n in story_npcs:
+            nx, ny = n["x"], n["y"]
+            adj = [(nx + dx, ny + dy) for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0))]
+            assert any(p in vis for p in adj), (
+                f"Story NPC {n['npc_id']} on map ${mid:02X} at ({nx},{ny}) has NO reachable adjacent tile from spawn ({sx},{sy})!"
+            )
+            checked_story += 1
+    assert checked_story == 10, f"Expected 10 story NPCs (30..39), checked {checked_story}"
+    print(f"  [PASS] 6. Story NPC reachability: {checked_story}/10 NPCs (30..39) reachable from map entrance spawns")
     print("=== ENFORCEMENT 2 PASSED (0 MISMATCHES) ===")
     return 0
 
