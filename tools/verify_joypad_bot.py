@@ -212,6 +212,18 @@ def drain_dialogue(pb, syms, max_taps=25):
         tap(pb, "a", hold=3, wait=14)
 
 
+def wait_interior_ready(pb, syms, max_frames=60):
+    """Wait for InteriorInit (LCD off -> VRAM/CHR/viewport -> LCD on -> InteriorPlayMapMusic) to finish."""
+    for _ in range(max_frames):
+        st = pb.memory[syms["wGameState"]]
+        need = pb.memory[syms["wIntNeedInit"]]
+        lcdc = pb.memory[0xFF40]
+        if st == 9 and need == 0 and (lcdc & 0x80) != 0:
+            break
+        pb.tick(1, False)
+    tick(pb, 4)
+
+
 def flee_battle(pb, syms):
     if pb.memory[syms["wGameState"]] == 4:
         tick(pb, 25)
@@ -458,13 +470,13 @@ def run_bot(rom_path, save_png=True):
         entered_gatrea, fought, fight_info = follow_ow_path(
             pb, syms, owm, gatrea_ents, allow_canoe=True, fight_first=True, max_moves=140
         )
-        tick(pb, 8)
-        s10 = save_shot(pb, beats, syms, 10, "gatrea_town_entry", save_png)
-        assert entered_gatrea and s10["state"] == 9 and s10["imap"] == 0x06, \
-            f"Expected Gatrea ($06), got st={s10['state']} map=${s10['imap']:02X} ow=({s10['ox']},{s10['oy']})"
         if fight_info:
             print(f"    [REAL BATTLE] Won via menu joypad in {fight_info[0]} taps: "
                   f"hp {fight_info[1]}->{fight_info[2]}, gil {fight_info[3]}->{fight_info[4]}")
+        wait_interior_ready(pb, syms)
+        s10 = save_shot(pb, beats, syms, 10, "gatrea_town_entry", save_png)
+        assert entered_gatrea and s10["state"] == 9 and s10["imap"] == 0x06, \
+            f"Expected Gatrea ($06), got st={s10['state']} map=${s10['imap']:02X} ow=({s10['ox']},{s10['oy']})"
         assert s10["bgm"] == (0x80 | 16), f"Expected Gatrea Track 16 ($90), got ${s10['bgm']:02X}"
         assert_alive(s10, "gatrea_town_entry")
 
@@ -485,14 +497,14 @@ def run_bot(rom_path, save_png=True):
         entered_paloom, fought2, fight_info2 = follow_ow_path(
             pb, syms, owm, paloom_ents, allow_canoe=True, fight_first=(not fought), max_moves=180
         )
-        tick(pb, 8)
+        if fight_info2:
+            print(f"    [REAL BATTLE] Won via menu joypad in {fight_info2[0]} taps: "
+                  f"hp {fight_info2[1]}->{fight_info2[2]}, gil {fight_info2[3]}->{fight_info2[4]}")
+        wait_interior_ready(pb, syms)
         s12 = save_shot(pb, beats, syms, 12, "paloom_town_entry", save_png)
         assert entered_paloom and s12["state"] == 9 and s12["imap"] == 0x07, \
             f"Expected Paloom ($07), got st={s12['state']} map=${s12['imap']:02X} ow=({s12['ox']},{s12['oy']})"
         assert s12["bgm"] == (0x80 | 16), f"Expected Paloom Track 16 ($90), got ${s12['bgm']:02X}"
-        if fight_info2:
-            print(f"    [REAL BATTLE] Won via menu joypad in {fight_info2[0]} taps: "
-                  f"hp {fight_info2[1]}->{fight_info2[2]}, gil {fight_info2[3]}->{fight_info2[4]}")
         assert_alive(s12, "paloom_town_entry")
 
         # Reachability check (read-only) for Semitt Falls ($2F, ent 11) from current progression
@@ -505,8 +517,8 @@ def run_bot(rom_path, save_png=True):
             f"foot={'YES' if p_foot else 'BLOCKED'} "
             f"canoe={'YES' if p_canoe else 'BLOCKED'} "
             f"ship={'YES' if p_ship else 'BLOCKED'} "
-            "(11-tile pocket enclosed by prop0=$0F mountain tiles in verbatim NES overworld; "
-            "Airship not unlocked until Mysidia $0B)"
+            "(11-tile pocket enclosed by prop0=$0F mountain tiles in NES 42095C30 Bank 1 RLE; "
+            "note (69,88) is ent 9 -> map $0D Track 17, NOT Semitt Falls $2F)"
         )
     finally:
         pb.stop(save=False)
