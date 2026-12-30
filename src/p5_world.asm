@@ -226,9 +226,19 @@ P5VehicleCanTraverseImpl:
     jr z, .chkCanoe
     cp P5VEH_CHOCOBO
     jr z, .chkChocobo
-    ; Foot (0) and Snowcraft (3): allowed when bit 0 == 0 (grass $06, forest $0E, snow $1E)
+    cp P5VEH_SNOWCRAFT
+    jr z, .chkSnowcraft
+    ; Foot (0): allowed when bit 0 == 0 (grass $06, forest $0E, land $1E)
     ld a, [wP5CmdArg1]
     bit 0, a
+    jr z, .allow
+    jr .block
+.chkSnowcraft:
+    ; Snowcraft (3): allowed on land (bit 0 == 0) OR snowfield (bit 1 == 0, tile $26 prop0=$0D)
+    ld a, [wP5CmdArg1]
+    bit 0, a
+    jr z, .allow
+    bit 1, a
     jr z, .allow
     jr .block
 .chkChocobo:

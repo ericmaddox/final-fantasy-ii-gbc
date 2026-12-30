@@ -498,6 +498,7 @@ OverworldUpdate::
 
     push de
     call ReadOverworldMap ; A = target metatile ID
+    ld c, a ; save target metatile ID ($26 = snowfield)
     ld hl, OwMetaProp0
     add l
     ld l, a
@@ -530,9 +531,13 @@ OverworldUpdate::
     ; Foot: bit 0 == 0 walkable on foot
     bit 0, b
     jr z, .walkable
-    ; Blocked on foot: check if river tile (bit 1 == 0) AND player owns Canoe -> auto-board!
+    ; Blocked on foot: check bit 1 == 0 (prop0=$0D: snowfield $26 vs blue river tiles)
     bit 1, b
     jp nz, .blocked
+    ld a, c
+    cp $26
+    jr z, .tryBoardSnowcraft
+.tryBoardCanoe:
     ld a, [wKeyItemsHi]
     and KEYITEM_CANOE_HI
     jr nz, .autoBoardCanoe
@@ -543,18 +548,38 @@ OverworldUpdate::
 .autoBoardCanoe:
     ld a, VEH_CANOE
     ld [wVehicleMode], a
+    ld a, P5VEH_CANOE
+    ld [wP5Vehicle], a
+    jr .walkable
+.tryBoardSnowcraft:
+    ld a, [wKeyItemsLo]
+    and KEYITEM_SNOWCRAFT
+    jr nz, .autoBoardSnowcraft
+    ld hl, P7_KEY_LO
+    call ReadWRAM3HL
+    bit 2, a ; KEYITEM_SNOWCRAFT
+    jp z, .blocked
+.autoBoardSnowcraft:
+    ld a, VEH_CANOE
+    ld [wVehicleMode], a
+    ld a, P5VEH_SNOWCRAFT
+    ld [wP5Vehicle], a
     jr .walkable
 .chkCanoe:
-    ; On Canoe: if stepping onto open land (bit 0 == 0), auto-disembark to Foot!
+    ; On Canoe/Snowcraft: if stepping onto open land (bit 0 == 0), auto-disembark to Foot!
     bit 0, b
-    jr nz, .chkCanoeRiver
+    jr nz, .chkCanoeOrSnow
     ld a, VEH_FOOT
     ld [wVehicleMode], a
+    ld [wP5Vehicle], a
     jr .walkable
-.chkCanoeRiver:
+.chkCanoeOrSnow:
     bit 1, b
     jp nz, .blocked
-    jr .walkable
+    ld a, c
+    cp $26
+    jr z, .tryBoardSnowcraft
+    jr .tryBoardCanoe
 .chkShip:
     bit 2, b
     jp nz, .blocked

@@ -159,8 +159,6 @@ def main() -> int:
     b1_sy = b0[0x3100:0x3200]
     checked_story = 0
     for mid, npcs in gbc_npcs.items():
-        if mid >= 128:
-            continue
         story_npcs = [n for n in npcs if 30 <= n["npc_id"] <= 39]
         if not story_npcs:
             continue

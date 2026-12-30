@@ -475,7 +475,7 @@ def main():
             "    db $08, 15, 19, 31, $14, 2 ; Poft:   Cid (Airship service -> Altair (91,118); reachable from (29,26))",
             "    db $0C, 15, 24, 32, $10, 1 ; Fynn:   Scott (Gated: Wild Rose -> Scott's Ring)",
             "    db $2F, 17, 24, 33, $14, 2 ; Semitt Falls B1F: Mythril / Sergeant (Josef joins; reachable from (13,28))",
-            "    db $32, 17, 24, 34, $14, 2 ; Snow Cavern:  Goddess's Bell / Borghen (Gordon joins; reachable from (29,3))",
+            "    db $D7, 23, 24, 34, $14, 2 ; Snow Cavern ($D7, ent 26 at 177,14): Goddess's Bell / Adamantoise (Gordon joins; reachable from (27,25))",
             "    db $40, 17, 24, 35, $18, 1 ; Kashuan Keep: Sunfire Brazier (Gated: Goddess's Bell; reachable from (13,29))",
             "    db $0A, 15, 24, 36, $14, 2 ; Bafsk/Dreadnought: Engine (Gated: Sunfire -> Leila+Ship)",
             "    db $58, 13, 22, 37, $18, 1 ; Deist:  Wyvern (Gated: Ship -> Crystal Rod + Ricard; reachable from (9,29))",
