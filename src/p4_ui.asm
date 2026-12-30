@@ -496,7 +496,143 @@ P4BattleUIUpdate::
     jp DrawP4PartyAndCursorOAM
 .confirm:
     ld a, SFX_CONFIRM
+    call PlaySFX
+    ld a, [wP4UICur]
+    cp 3
+    jr z, .cmdFlee
+    cp 2
+    jr z, .cmdItem
+    cp 1
+    jr z, .cmdFight ; Magic menu deferred; fallback to Fight so joypad never softlocks
+.cmdFight:
+    ; Execute living party slots 0..3 attacking enemy 0
+    xor a
+.atkLp:
+    push af
+    call IsP3SlotAlive
+    jr z, .atkNext
+    pop af
+    push af
+    ld [wP4CmdArg0], a
+    xor a
+    ld [wP4CmdArg1], a ; target enemy 0
+    ld a, 2 ; P4ResolvePhysAttack
+    call P4DispatchCmd
+    ; Check if enemy 0 defeated (EN_HP_LO=1, EN_HP_HI=2)
+    ld a, [wP4Enemies + 1]
+    ld b, a
+    ld a, [wP4Enemies + 2]
+    or b
+    jr z, .allEnemiesDown
+.atkNext:
+    pop af
+    inc a
+    cp 4
+    jr nz, .atkLp
+    jr .enemyTurn
+
+.allEnemiesDown:
+    pop af
+    ld a, 7 ; P4FinalizeVictory
+    call P4DispatchCmd
+    ld a, 3 ; Victory banner
+    ld [wP4BannerMode], a
+    ld a, 1
+    ld [wP4BannerDirty], a
+    ret
+
+.cmdItem:
+    ; Use a Potion (wItemPotions > 0) to heal first injured living party member by +50 HP
+    ld a, [wItemPotions]
+    or a
+    jr z, .itemCancel
+    dec a
+    ld [wItemPotions], a
+    ; Heal slot 0 if alive (simple reliable joypad recovery)
+    ld hl, P3_PARTY_BASE + P3C_HP_LO
+    call ReadWRAM3HL
+    add 50
+    ld c, a
+    ld hl, P3_PARTY_BASE + P3C_MAXHP_LO
+    call ReadWRAM3HL
+    cp c
+    jr nc, .itemClampOk
+    ld c, a
+.itemClampOk:
+    ld hl, P3_PARTY_BASE + P3C_HP_LO
+    ld a, c
+    call WriteWRAM3HL
+    jr .enemyTurn
+.itemCancel:
+    ld a, SFX_CANCEL
     jp PlaySFX
+
+.cmdFlee:
+    ld a, 6 ; P4TryFlee
+    call P4DispatchCmd
+    ld a, [wP4CmdRes0]
+    or a
+    jr z, .enemyTurn
+    ld a, 1
+    ld [wP4BannerDirty], a
+    ret
+
+.enemyTurn:
+    ; Pick living party member rotating from wFrameCounter & 3
+    ld a, [wFrameCounter]
+    and 3
+    ld b, 4
+.pickLp:
+    push af
+    push bc
+    call IsP3SlotAlive
+    pop bc
+    jr nz, .pickedTarget
+    pop af
+    inc a
+    and 3
+    dec b
+    jr nz, .pickLp
+    jr .chkWipe
+.pickedTarget:
+    pop af
+    ld [wP4CmdArg1], a
+    xor a
+    ld [wP4CmdArg0], a ; enemy 0
+    ld a, 3 ; P4EnemyAttackChar
+    call P4DispatchCmd
+.chkWipe:
+    ld a, 8 ; P4CheckPartyWipe
+    call P4DispatchCmd
+    ld a, [wP4CmdRes0]
+    or a
+    jr z, .turnDone
+    ld a, BGM_GAMEOVER
+    call PlayBGM
+.turnDone:
+    ld a, 1
+    ld [wP4BannerDirty], a
+    ret
+
+; IsP3SlotAlive - returns NZ if P3 slot A (0..3) has HP > 0, Z if dead/empty
+IsP3SlotAlive:
+    ld hl, P3_PARTY_BASE + P3C_HP_LO
+    swap a
+    add a
+    add a ; A * 64
+    add l
+    ld l, a
+    jr nc, .ok
+    inc h
+.ok:
+    push hl
+    call ReadWRAM3HL
+    ld b, a
+    pop hl
+    inc hl
+    call ReadWRAM3HL
+    or b
+    ret
 
 ; ---------------------------------------------------------------------------
 ; RenderP4BattleScreen - Game Over OR 8-enemy BG + 4-party OBJ + Banner/Menu

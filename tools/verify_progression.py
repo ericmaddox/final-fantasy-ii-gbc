@@ -267,7 +267,7 @@ def main():
     # --- PALOOM FERRY (32G -> Poft) & POFT CID (-> Altair) ---
     pb.memory[syms["wGil"]] = 10
     pb.memory[syms["wGil"] + 1] = 0
-    place_in_interior_facing_up(pb, syms, 0x07, 15, 26)
+    place_in_interior_facing_up(pb, syms, 0x07, 17, 26)
     tap(pb, "a", 3, 15)
     assert pb.memory[syms["wGameState"]] == 9, "Paloom Ferry sailed with <32G!"
     pb.memory[syms["wGil"]] = 100
@@ -276,7 +276,7 @@ def main():
         "Paloom Ferry did not warp to Poft (148,62)!"
     assert pb.memory[syms["wGil"]] == 68, f"Paloom Ferry expected 68G left, got {pb.memory[syms['wGil']]}"
     # Poft Cid charter (NES Bank 14 $86ED): 68G refused (<100G), 100G -> Paloom (173, 60)
-    place_in_interior_facing_up(pb, syms, 0x08, 15, 23)
+    place_in_interior_facing_up(pb, syms, 0x08, 15, 20)
     tap(pb, "a", 3, 15)
     assert pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wGil"]] == 68, "Poft Cid launched with <100G!"
     pb.memory[syms["wGil"]] = 100
@@ -289,10 +289,10 @@ def main():
     # --- BEATS 5..14: Live interior triggers with BOTH sides of every gate tested ---
     # Beat 5: Semitt Falls ($2F) -> Mythril + Josef (235 HP)
     # First check Beat 6 (Snow Cavern $32) is REFUSED before Mythril!
-    place_in_interior_facing_up(pb, syms, 0x32, 15, 25)
+    place_in_interior_facing_up(pb, syms, 0x32, 17, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_KEY_LO) & 0x08) == 0, "Snow Cavern Bell granted before Mythril!"
-    place_in_interior_facing_up(pb, syms, 0x2F, 15, 25)
+    place_in_interior_facing_up(pb, syms, 0x2F, 17, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_FLAGS_LO) & 0x10) == 0, "Beat 5 flag flipped BEFORE winning boss battle!"
     assert_story_boss_battle(pb, syms, "Beat 5 Flee", 15, 300, 40, 35, test_flee=True)
@@ -303,10 +303,10 @@ def main():
     print("  [PASS] Beat 5 (Semitt Falls NES #15 300HP/300G boss -> flee blocked, win -> Mythril + Josef 235HP)")
 
     # Beat 6: Snow Cavern ($32) -> Goddess's Bell + Gordon (64 HP)
-    place_in_interior_facing_up(pb, syms, 0x40, 15, 25)
+    place_in_interior_facing_up(pb, syms, 0x40, 17, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_KEY_LO) & 0x20) == 0, "Kashuan Sunfire granted before Goddess's Bell!"
-    place_in_interior_facing_up(pb, syms, 0x32, 15, 25)
+    place_in_interior_facing_up(pb, syms, 0x32, 17, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_KEY_LO) & 0x08) == 0, "Beat 6 flag flipped BEFORE winning boss battle!"
     assert_story_boss_battle(pb, syms, "Beat 6 Win", 11, 450, 50, 60, exp_gil=200)
@@ -317,7 +317,7 @@ def main():
     place_in_interior_facing_up(pb, syms, 0x0A, 15, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x01) == 0, "Dreadnought destroyed before Sunfire!"
-    place_in_interior_facing_up(pb, syms, 0x40, 15, 25)
+    place_in_interior_facing_up(pb, syms, 0x40, 17, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_KEY_LO) & 0x20) == 0, "Beat 7 flag flipped BEFORE winning boss battle!"
     assert_story_boss_battle(pb, syms, "Beat 7 Flee", 108, 540, 40, 35, test_flee=True)
@@ -328,7 +328,7 @@ def main():
     print("  [PASS] Beat 7 (Kashuan Keep NES #108 540HP/1000G Red Soul -> flee blocked, win -> Sunfire)")
 
     # Beats 8-9: Bafsk / Dreadnought ($0A) -> Dreadnought destroyed + Leila (150 HP) + Ship!
-    place_in_interior_facing_up(pb, syms, 0x58, 15, 25)
+    place_in_interior_facing_up(pb, syms, 0x58, 13, 23)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x02) == 0, "Deist Wyvern triggered before Ship!"
     place_in_interior_facing_up(pb, syms, 0x0A, 15, 25)
@@ -340,7 +340,7 @@ def main():
     place_in_interior_facing_up(pb, syms, 0x0B, 15, 25)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x04) == 0, "Mysidia Ultima granted before Crystal Rod!"
-    place_in_interior_facing_up(pb, syms, 0x58, 15, 25)
+    place_in_interior_facing_up(pb, syms, 0x58, 13, 23)
     tap(pb, "a", 3, 15)
     assert (read_wram3(pb, P7_FLAGS_HI) & 0x02) != 0 and read_slot3_maxhp(pb) == 549
     print("  [PASS] Beat 10 (Deist Wyvern -> Crystal Rod + Ricard 549HP)")

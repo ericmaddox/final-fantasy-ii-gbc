@@ -275,6 +275,52 @@ def follow_interior_bfs(pb, syms, nes_prg, map_id, goal, expect_map, max_steps=2
     return pb.memory[syms["wIntMapId"]] == expect_map
 
 
+def follow_interior_to_xy(pb, syms, nes_prg, map_id, goal, max_steps=200):
+    """Walk strictly via joypad along a read-only NES interior collision BFS path to (x, y)."""
+    _, _, grid, props, _ = p1.expected_nes_room_and_grid(nes_prg, map_id)
+    blocked = set()
+
+    def bfs(start):
+        par = {start: None}
+        dq = deque([start])
+        while dq:
+            x, y = dq.popleft()
+            if (x, y) == goal:
+                path = []
+                cur = goal
+                while cur is not None:
+                    path.append(cur)
+                    cur = par[cur]
+                return path[::-1]
+            for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < 32 and 0 <= ny < 32 and (nx, ny) not in par and (nx, ny) not in blocked:
+                    t = grid[ny * 32 + nx]
+                    if (props[t * 2] & 1) == 0:
+                        par[(nx, ny)] = (x, y)
+                        dq.append((nx, ny))
+        return None
+
+    for _ in range(max_steps):
+        if pb.memory[syms["wGameState"]] == 4:
+            flee_battle(pb, syms)
+            continue
+        cx, cy = pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]
+        if (cx, cy) == goal:
+            return True
+        path = bfs((cx, cy))
+        if not path or len(path) < 2:
+            return False
+        nx, ny = path[1]
+        d = "right" if nx > cx else ("left" if nx < cx else ("down" if ny > cy else "up"))
+        tap(pb, d, hold=4, wait=16)
+        if (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]) == (cx, cy):
+            tap(pb, d, hold=4, wait=16)
+            if (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]) == (cx, cy):
+                blocked.add((nx, ny))
+    return (pb.memory[syms["wIntX"]], pb.memory[syms["wIntY"]]) == goal
+
+
 def flee_battle(pb, syms):
     if pb.memory[syms["wGameState"]] == 4:
         tick(pb, 25)
@@ -592,25 +638,51 @@ def run_bot(rom_path, save_png=True):
         assert s15["bgm"] == (0x80 | 14), f"Expected Cave Track 14 ($8E), got ${s15['bgm']:02X}"
         assert_alive(s15, "semitt_falls_b1f")
 
-        # Beat 16: Semitt Falls B1F ($2F) -> warp (13, 5) -> Semitt Falls B2F ($30, Track 14/$8E)
-        hit_30 = follow_interior_bfs(pb, syms, nes_prg, 0x2F, (13, 5), 0x30, max_steps=250)
-        assert hit_30, "Failed to warp from Semitt Falls B1F ($2F) (13,5) to B2F ($30)"
-        wait_interior_ready(pb, syms)
-        s16 = save_shot(pb, beats, syms, 16, "semitt_falls_b2f", save_png)
-        assert s16["state"] == 9 and s16["imap"] == 0x30, f"Expected Semitt Falls B2F ($30), got ${s16['imap']:02X}"
-        assert s16["bgm"] == (0x80 | 14), f"Expected Cave Track 14 ($8E), got ${s16['bgm']:02X}"
-        assert_alive(s16, "semitt_falls_b2f")
+        # Beat 16: Semitt Falls B1F ($2F) -> walk to Sergeant #15 (17, 24) -> engage real boss battle!
+        at_sgt = follow_interior_to_xy(pb, syms, nes_prg, 0x2F, (17, 25), max_steps=200)
+        assert at_sgt, f"Failed to reach Sergeant south tile (17,25) on $2F (at {pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
+        tap(pb, "up", hold=2, wait=12)
+        tap(pb, "a", hold=3, wait=25)
+        en_addr = syms["wP4Enemies"]
+        sgt_hp0 = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
+        s16 = save_shot(pb, beats, syms, 16, "sergeant_battle_engage", save_png)
+        assert s16["state"] == 12, f"Expected STATE_P4_BATTLE (12), got {s16['state']}"
+        assert pb.memory[syms["wP4StoryPendingNpc"]] == 33, f"Expected pendingNpc=33, got {pb.memory[syms['wP4StoryPendingNpc']]}"
+        assert sgt_hp0 == 300, f"Expected Sergeant #15 HP=300, got {sgt_hp0}"
+        assert s16["bgm"] == 0x03, f"Expected BGM_BATTLE ($03), got ${s16['bgm']:02X}"
+        assert_alive(s16, "sergeant_battle_engage")
+
+        # Beat 17: Fight Sergeant #15 strictly via joypad menu inputs (A = Fight) until real resolution
+        party_hp_start = [h[0] for h in s16["party_stats"]]
+        taps_used = 0
+        min_ehp = sgt_hp0
+        for _ in range(40):
+            if pb.memory[syms["wGameState"]] != 12:
+                break
+            cur_ehp = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
+            if cur_ehp < min_ehp:
+                min_ehp = cur_ehp
+            tap(pb, "a", hold=3, wait=18)
+            taps_used += 1
+        s17 = save_shot(pb, beats, syms, 17, "sergeant_live_combat", save_png)
+        party_hp_end = [h[0] for h in s17["party_stats"]]
+        bres = pb.memory[syms["wP4BattleResult"]]
+        print(f"    [SERGEANT #15] Live menu combat: {taps_used} taps, eHP {sgt_hp0}->{min_ehp}, partyHP {party_hp_start}->{party_hp_end}, bres={bres}, state={s17['state']}")
+        # Verify real combat actually executed (NOT softlocked on SFX_CONFIRM!)
+        assert (min_ehp < sgt_hp0) or (party_hp_end != party_hp_start), \
+            f"SOFTLOCK: Sergeant #15 combat did not mutate HP after {taps_used} A-taps!"
+        assert bres in (1, 3), f"Expected battle resolution (1=victory or 3=gameover), got bres={bres} state={s17['state']}"
     finally:
         pb.stop(save=False)
 
     elapsed = time.monotonic() - t0
-    print(f"\nCompleted {len(beats)}/17 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
+    print(f"\nCompleted {len(beats)}/18 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
     if errors:
         print("ERRORS FOUND:")
         for e in errors:
             print(f"  - {e}")
         return 1
-    print("ALL 17/17 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
+    print("ALL 18/18 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
     return 0
 
 

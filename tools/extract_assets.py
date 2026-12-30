@@ -471,14 +471,14 @@ def main():
         # Full NES Progression Story NPCs / Bosses / Transports (live joypad triggers)
         lines.extend([
             "    ; Full NES Progression Story NPCs / Bosses / Transports",
-            "    db $07, 15, 25, 30, $14, 2 ; Paloom: Ferry Captain (32G -> Poft (148,62))",
-            "    db $08, 15, 22, 31, $14, 2 ; Poft:   Cid (Airship service -> Altair (91,118))",
+            "    db $07, 17, 25, 30, $14, 2 ; Paloom: Ferry Captain (32G -> Poft (148,62); reachable from (2,23))",
+            "    db $08, 15, 19, 31, $14, 2 ; Poft:   Cid (Airship service -> Altair (91,118); reachable from (29,26))",
             "    db $0C, 15, 24, 32, $10, 1 ; Fynn:   Scott (Gated: Wild Rose -> Scott's Ring)",
-            "    db $2F, 15, 24, 33, $14, 2 ; Semitt Falls: Mythril / Sergeant (Josef joins)",
-            "    db $32, 15, 24, 34, $14, 2 ; Snow Cavern:  Goddess's Bell / Borghen (Gordon joins)",
-            "    db $40, 15, 24, 35, $18, 1 ; Kashuan Keep: Sunfire Brazier (Gated: Goddess's Bell)",
+            "    db $2F, 17, 24, 33, $14, 2 ; Semitt Falls B1F: Mythril / Sergeant (Josef joins; reachable from (13,28))",
+            "    db $32, 17, 24, 34, $14, 2 ; Snow Cavern:  Goddess's Bell / Borghen (Gordon joins; reachable from (29,3))",
+            "    db $40, 17, 24, 35, $18, 1 ; Kashuan Keep: Sunfire Brazier (Gated: Goddess's Bell; reachable from (13,29))",
             "    db $0A, 15, 24, 36, $14, 2 ; Bafsk/Dreadnought: Engine (Gated: Sunfire -> Leila+Ship)",
-            "    db $58, 15, 24, 37, $18, 1 ; Deist:  Wyvern (Gated: Ship -> Crystal Rod + Ricard)",
+            "    db $58, 13, 22, 37, $18, 1 ; Deist:  Wyvern (Gated: Ship -> Crystal Rod + Ricard; reachable from (9,29))",
             "    db $0B, 15, 24, 38, $18, 1 ; Mysidia: Ultima Tome (Gated: Crystal Rod -> Airship)",
             "    db $41, 15, 24, 39, $14, 2 ; Fynn Castle / Cyclone: Emperor 1 (Leon joins)",
             "    db $E0, 15, 24, 40, $14, 2 ; Pandaemonium: Emperor Final (-> Full Ending & Credits)",
@@ -489,7 +489,7 @@ def main():
         lines.append("    ; Extracted NES Bank 0 $B500 Rebel HQ ($5E) & Town NPCs (distinct per-NPC dialogues)")
         occupied = {
             (0x5E, 13, 26), (0x5E, 16, 26), (0x5E, 11, 26),
-            (0x05, 11, 16), (0x07, 15, 25), (0x08, 15, 22),
+            (0x05, 11, 16), (0x07, 17, 25), (0x08, 15, 19),
         }
         for mid, tname in [
             (0x5E, "Rebel HQ"),
