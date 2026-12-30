@@ -43,6 +43,19 @@ def press(pyboy, btn: str, hold: int = 3, wait: int = 8):
         pyboy.tick()
 
 
+
+def read_wram3(pyboy, addr: int) -> int:
+    old = pyboy.memory[0xFF70]
+    pyboy.memory[0xFF70] = 3
+    val = pyboy.memory[addr]
+    pyboy.memory[0xFF70] = old
+    return val
+
+
+def read_wram3_u16(pyboy, addr: int) -> int:
+    return read_wram3(pyboy, addr) | (read_wram3(pyboy, addr + 1) << 8)
+
+
 def main():
     syms = load_symbols(SYM_PATH)
     pyboy = PyBoy(ROM_PATH, window="null", cgb=True)
@@ -118,6 +131,27 @@ def main():
     print(f"       Firion: MaxHP 30->{fir_maxhp}, STR 8->{fir_str}, VIT 6->{fir_vit}, WpnXP 0->{fir_wxp}")
     print(f"       Maria : MaxMP 15->{mar_maxmp}, INT 10->{mar_int}, MagXP 0->{mar_mxp}")
     print(f"       Guy   : STR 10->{guy_str}, WpnXP 0->{guy_wxp}")
+
+    # Regression check: overworld battle growth must mirror into WRAM3 P3_PARTY_BASE
+    P3_BASE = 0xD000
+    f_p3_maxhp = read_wram3_u16(pyboy, P3_BASE + 0x0A)
+    f_p3_str = read_wram3(pyboy, P3_BASE + 0x10)
+    f_p3_sta = read_wram3(pyboy, P3_BASE + 0x12)
+    f_p3_def = read_wram3(pyboy, P3_BASE + 0x18)
+    f_p3_atk = read_wram3(pyboy, P3_BASE + 0x19)
+    assert (f_p3_maxhp, f_p3_str, f_p3_sta, f_p3_def, f_p3_atk) == (35, 11, 11, 9, 14), (
+        f"P3 WRAM3 Firion mirror mismatch: {(f_p3_maxhp, f_p3_str, f_p3_sta, f_p3_def, f_p3_atk)}"
+    )
+    m_p3_maxmp = read_wram3_u16(pyboy, P3_BASE + 64 + 0x0E)
+    m_p3_int = read_wram3(pyboy, P3_BASE + 64 + 0x13)
+    g_p3_str = read_wram3(pyboy, P3_BASE + 128 + 0x10)
+    g_p3_atk = read_wram3(pyboy, P3_BASE + 128 + 0x19)
+    assert (m_p3_maxmp, m_p3_int) == (7, 16), f"P3 WRAM3 Maria mirror mismatch: {(m_p3_maxmp, m_p3_int)}"
+    assert (g_p3_str, g_p3_atk) == (16, 18), f"P3 WRAM3 Guy mirror mismatch: {(g_p3_str, g_p3_atk)}"
+    print(f"[PASS] WRAM3 P3_PARTY_BASE growth mirror verified:")
+    print(f"       Firion P3: MaxHP={f_p3_maxhp}, STR={f_p3_str}, STA={f_p3_sta}, DEF={f_p3_def}, ATK={f_p3_atk}")
+    print(f"       Maria  P3: MaxMP={m_p3_maxmp}, INT={m_p3_int}")
+    print(f"       Guy    P3: STR={g_p3_str}, ATK={g_p3_atk}")
 
     # Advance to Stat Up banner & capture screenshot
     press(pyboy, "a")

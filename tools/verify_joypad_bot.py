@@ -562,7 +562,49 @@ def run_bot(rom_path, save_png=True):
         assert s9["state"] == 1 and (s9["ox"], s9["oy"]) == (91, 118)
         assert_alive(s9, "overworld_exit_altair")
 
-        # Beat 10: Walk purely by joypad north to Gatrea ($06, ent 2) — fighting first real menu battle if encountered
+        # Beat 10: Authentic overworld grass grind outside Altair (91,118..122) to raise P3_PARTY_BASE!
+        tg = time.monotonic()
+        grind_battles = 0
+        grind_steps = 0
+        g_dir = "down"
+        f_str_before = read_wram3(pb, P3_PARTY_BASE + 0x10)
+        f_mhp_before = read_wram3(pb, P3_PARTY_BASE + P3C_MAXHP_LO) | (read_wram3(pb, P3_PARTY_BASE + P3C_MAXHP_HI) << 8)
+        while grind_battles < 89 and grind_steps < 3200:
+            st = pb.memory[syms["wGameState"]]
+            if st == 4:
+                won, _ = fight_battle_menu(pb, syms)
+                if won:
+                    grind_battles += 1
+                continue
+            if st != 1:
+                tick(pb, 6)
+                continue
+            ox, oy = pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]
+            if oy >= 122:
+                g_dir = "up"
+            elif oy <= 118:
+                g_dir = "down"
+            pb.button_press(g_dir)
+            for _ in range(16):
+                pb.tick(1, False)
+                if pb.memory[syms["wGameState"]] != 1:
+                    break
+                if (pb.memory[syms["wPlayerX"]], pb.memory[syms["wPlayerY"]]) != (ox, oy) and pb.memory[syms["wStepTimer"]] == 0:
+                    grind_steps += 1
+                    break
+            pb.button_release(g_dir)
+            tick(pb, 2)
+        grind_elapsed = time.monotonic() - tg
+        f_str_after = read_wram3(pb, P3_PARTY_BASE + 0x10)
+        f_mhp_after = read_wram3(pb, P3_PARTY_BASE + P3C_MAXHP_LO) | (read_wram3(pb, P3_PARTY_BASE + P3C_MAXHP_HI) << 8)
+        print(f"    [OVERWORLD GRIND] Altair grass (91,118..122): {grind_battles} battles / {grind_steps} steps in {grind_elapsed:.1f}s "
+              f"| Firion P3 STR {f_str_before}->{f_str_after}, MaxHP {f_mhp_before}->{f_mhp_after}")
+        s10g = save_shot(pb, beats, syms, 10, "altair_grass_grind", save_png)
+        assert grind_battles >= 89, f"Only completed {grind_battles}/89 overworld grind battles"
+        assert f_str_after > f_str_before and f_mhp_after > f_mhp_before,             f"Overworld battle growth did NOT unify into P3_PARTY_BASE! STR {f_str_before}->{f_str_after}, MaxHP {f_mhp_before}->{f_mhp_after}"
+        assert_alive(s10g, "altair_grass_grind")
+
+        # Beat 11: Walk purely by joypad north to Gatrea ($06, ent 2) — fighting first real menu battle if encountered
         gatrea_ents = owm.find_entrance_tiles(2)
         entered_gatrea, fought, fight_info = follow_ow_path(
             pb, syms, owm, gatrea_ents, allow_canoe=True, fight_first=True, max_moves=140
@@ -571,7 +613,7 @@ def run_bot(rom_path, save_png=True):
             print(f"    [REAL BATTLE] Won via menu joypad in {fight_info[0]} taps: "
                   f"hp {fight_info[1]}->{fight_info[2]}, gil {fight_info[3]}->{fight_info[4]}")
         wait_interior_ready(pb, syms)
-        s10 = save_shot(pb, beats, syms, 10, "gatrea_town_entry", save_png)
+        s10 = save_shot(pb, beats, syms, 11, "gatrea_town_entry", save_png)
         assert entered_gatrea and s10["state"] == 9 and s10["imap"] == 0x06, \
             f"Expected Gatrea ($06), got st={s10['state']} map=${s10['imap']:02X} ow=({s10['ox']},{s10['oy']})"
         assert s10["bgm"] == (0x80 | 16), f"Expected Gatrea Track 16 ($90), got ${s10['bgm']:02X}"
@@ -587,7 +629,7 @@ def run_bot(rom_path, save_png=True):
                 if pb.memory[syms["wGameState"]] == 1:
                     break
                 tap(pb, "down", hold=4, wait=14)
-        s11 = save_shot(pb, beats, syms, 11, "overworld_exit_gatrea", save_png)
+        s11 = save_shot(pb, beats, syms, 12, "overworld_exit_gatrea", save_png)
         assert s11["state"] == 1, f"Expected Overworld after Gatrea exit, got st={s11['state']} map=${s11['imap']:02X}"
 
         paloom_ents = owm.find_entrance_tiles(3)
@@ -598,7 +640,7 @@ def run_bot(rom_path, save_png=True):
             print(f"    [REAL BATTLE] Won via menu joypad in {fight_info2[0]} taps: "
                   f"hp {fight_info2[1]}->{fight_info2[2]}, gil {fight_info2[3]}->{fight_info2[4]}")
         wait_interior_ready(pb, syms)
-        s12 = save_shot(pb, beats, syms, 12, "paloom_town_entry", save_png)
+        s12 = save_shot(pb, beats, syms, 13, "paloom_town_entry", save_png)
         assert entered_paloom and s12["state"] == 9 and s12["imap"] == 0x07, \
             f"Expected Paloom ($07), got st={s12['state']} map=${s12['imap']:02X} ow=({s12['ox']},{s12['oy']})"
         assert s12["bgm"] == (0x80 | 16), f"Expected Paloom Track 16 ($90), got ${s12['bgm']:02X}"
@@ -614,7 +656,7 @@ def run_bot(rom_path, save_png=True):
         entered_sal, _, _ = follow_ow_path(pb, syms, owm, sal_ents, allow_canoe=True, fight_first=False, max_moves=500)
         assert entered_sal, "Failed to reach Salamand ($09, ent 5) via zero-injection joypad"
         wait_interior_ready(pb, syms)
-        s13 = save_shot(pb, beats, syms, 13, "salamand_town_entry", save_png)
+        s13 = save_shot(pb, beats, syms, 14, "salamand_town_entry", save_png)
         assert s13["state"] == 9 and s13["imap"] == 0x09, f"Expected Salamand ($09), got ${s13['imap']:02X}"
         assert s13["bgm"] == (0x80 | 16), f"Expected Salamand Track 16 ($90), got ${s13['bgm']:02X}"
         assert_alive(s13, "salamand_town_entry")
@@ -624,7 +666,7 @@ def run_bot(rom_path, save_png=True):
         hit_2d = follow_interior_bfs(pb, syms, nes_prg, 0x09, (3, 28), 0x2D, max_steps=160)
         assert hit_2d, "Failed to warp from Salamand ($09) (3,28) to Semitt Falls tunnel ($2D)"
         wait_interior_ready(pb, syms)
-        s14 = save_shot(pb, beats, syms, 14, "semitt_tunnel_2d", save_png)
+        s14 = save_shot(pb, beats, syms, 15, "semitt_tunnel_2d", save_png)
         assert s14["state"] == 9 and s14["imap"] == 0x2D, f"Expected $2D, got ${s14['imap']:02X}"
         assert s14["bgm"] == (0x80 | 14), f"Expected Cave Track 14 ($8E), got ${s14['bgm']:02X}"
         assert_alive(s14, "semitt_tunnel_2d")
@@ -633,7 +675,7 @@ def run_bot(rom_path, save_png=True):
         hit_2f = follow_interior_bfs(pb, syms, nes_prg, 0x2D, (13, 26), 0x2F, max_steps=200)
         assert hit_2f, "Failed to warp from $2D (13,26) to Semitt Falls B1F ($2F)"
         wait_interior_ready(pb, syms)
-        s15 = save_shot(pb, beats, syms, 15, "semitt_falls_b1f", save_png)
+        s15 = save_shot(pb, beats, syms, 16, "semitt_falls_b1f", save_png)
         assert s15["state"] == 9 and s15["imap"] == 0x2F, f"Expected Semitt Falls B1F ($2F), got ${s15['imap']:02X}"
         assert s15["bgm"] == (0x80 | 14), f"Expected Cave Track 14 ($8E), got ${s15['bgm']:02X}"
         assert_alive(s15, "semitt_falls_b1f")
@@ -645,7 +687,7 @@ def run_bot(rom_path, save_png=True):
         tap(pb, "a", hold=3, wait=25)
         en_addr = syms["wP4Enemies"]
         sgt_hp0 = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
-        s16 = save_shot(pb, beats, syms, 16, "sergeant_battle_engage", save_png)
+        s16 = save_shot(pb, beats, syms, 17, "sergeant_battle_engage", save_png)
         assert s16["state"] == 12, f"Expected STATE_P4_BATTLE (12), got {s16['state']}"
         assert pb.memory[syms["wP4StoryPendingNpc"]] == 33, f"Expected pendingNpc=33, got {pb.memory[syms['wP4StoryPendingNpc']]}"
         assert sgt_hp0 == 300, f"Expected Sergeant #15 HP=300, got {sgt_hp0}"
@@ -662,27 +704,40 @@ def run_bot(rom_path, save_png=True):
             cur_ehp = pb.memory[en_addr + 1] | (pb.memory[en_addr + 2] << 8)
             if cur_ehp < min_ehp:
                 min_ehp = cur_ehp
-            tap(pb, "a", hold=3, wait=18)
+            fhp = read_wram3(pb, P3_PARTY_BASE + P3C_HP_LO) | (read_wram3(pb, P3_PARTY_BASE + P3C_HP_HI) << 8)
+            if pb.memory[syms["wP4BattleResult"]] == 0 and 0 < fhp <= 25 and pb.memory[syms["wItemPotions"]] > 0:
+                # Select Item (cursor 2) via joypad to drink a Potion (+50 HP), then reset cursor to Fight (0)
+                tap(pb, "down", hold=2, wait=4)
+                tap(pb, "down", hold=2, wait=4)
+                tap(pb, "a", hold=3, wait=18)
+                tap(pb, "up", hold=2, wait=4)
+                tap(pb, "up", hold=2, wait=4)
+            else:
+                tap(pb, "a", hold=3, wait=18)
             taps_used += 1
-        s17 = save_shot(pb, beats, syms, 17, "sergeant_live_combat", save_png)
-        party_hp_end = [h[0] for h in s17["party_stats"]]
+        s18 = save_shot(pb, beats, syms, 18, "sergeant_victory_mythril", save_png)
+        party_hp_end = [h[0] for h in s18["party_stats"]]
+        slot3_maxhp = s18["party_stats"][3][1]
         bres = pb.memory[syms["wP4BattleResult"]]
-        print(f"    [SERGEANT #15] Live menu combat: {taps_used} taps, eHP {sgt_hp0}->{min_ehp}, partyHP {party_hp_start}->{party_hp_end}, bres={bres}, state={s17['state']}")
-        # Verify real combat actually executed (NOT softlocked on SFX_CONFIRM!)
-        assert (min_ehp < sgt_hp0) or (party_hp_end != party_hp_start), \
-            f"SOFTLOCK: Sergeant #15 combat did not mutate HP after {taps_used} A-taps!"
-        assert bres in (1, 3), f"Expected battle resolution (1=victory or 3=gameover), got bres={bres} state={s17['state']}"
+        print(f"    [SERGEANT #15] Live menu combat: {taps_used} taps, eHP {sgt_hp0}->{min_ehp}, partyHP {party_hp_start}->{party_hp_end}, "
+              f"bres={bres}, state={s18['state']}, fl=${s18['p7_fl']:02X}, ki=${s18['p7_ki']:02X}, guest={s18['p7_guest']} (MaxHP={slot3_maxhp})")
+        assert bres == 1, f"Expected BRES_VICTORY (1) vs Sergeant #15, got bres={bres} state={s18['state']}"
+        assert s18["state"] == 9 and s18["imap"] == 0x2F, f"Expected return to Semitt Falls B1F ($2F), got st={s18['state']} map=${s18['imap']:02X}"
+        assert (s18["p7_fl"] & 0x30) == 0x30, f"Expected Mythril+Josef flags ($30), got ${s18['p7_fl']:02X}"
+        assert (s18["p7_ki"] & 0x02) == 0x02, f"Expected Mythril key item (bit 1), got ${s18['p7_ki']:02X}"
+        assert s18["p7_guest"] == 4 and slot3_maxhp == 235, f"Expected Josef (guest=4, MaxHP=235), got guest={s18['p7_guest']} MaxHP={slot3_maxhp}"
+        assert_alive(s18, "sergeant_victory_mythril")
     finally:
         pb.stop(save=False)
 
     elapsed = time.monotonic() - t0
-    print(f"\nCompleted {len(beats)}/18 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
+    print(f"\nCompleted {len(beats)}/19 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
     if errors:
         print("ERRORS FOUND:")
         for e in errors:
             print(f"  - {e}")
         return 1
-    print("ALL 18/18 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
+    print("ALL 19/19 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
     return 0
 
 
