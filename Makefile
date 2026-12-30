@@ -177,7 +177,10 @@ test-winnability: $(ROM)
 test-fuzz: $(ROM)
 	$(PYTHON) tools/verify_fuzz.py
 
-test-fast: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-p8 test-text test-play test-shops test-parity test-progression test-human test-overworld test-world test-nes-diff test-npc-exact test-collision-exact test-dialogue-exact test-flow-exact test-music-nes test-coverage test-winnability test-gates
+test-joypad-bot: $(ROM)
+	$(PYTHON) tools/verify_joypad_bot.py
+
+test-fast: test-m1 test-m2 test-m3 test-m4 test-m5 test-m6 test-m7 test-m8a test-m8b test-m8c test-p1 test-p2 test-p3 test-p4 test-p5 test-p6 test-p7 test-p8 test-text test-play test-shops test-parity test-progression test-human test-overworld test-world test-nes-diff test-npc-exact test-collision-exact test-dialogue-exact test-flow-exact test-music-nes test-coverage test-winnability test-joypad-bot test-gates
 
 test-all: test-fast test-fuzz
 

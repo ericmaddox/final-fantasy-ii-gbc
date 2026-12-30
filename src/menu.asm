@@ -33,7 +33,7 @@ MenuInitPartyTable:
     db 40, 40,  5,  5, 10,  4,  8,  1,  0,  1,  0,  0, 0, 0, 0, 0 ; Guy
     db 35, 35, 10, 10,  9,  7,  7,  1,  0,  1,  0,  0, 0, 0, 0, 0 ; Leon
 
-EnsurePartyInited:
+EnsurePartyInited::
     ld a, [wPartyInited]
     or a
     jr nz, .checkInv
