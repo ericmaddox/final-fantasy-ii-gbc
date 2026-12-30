@@ -23,7 +23,7 @@ Base `main` SHA: `b631606ebfba0603223d9d46073b822571e33c67` (after merging PR #7
 
 ## Remaining Work (Open)
 - [ ] Inventory stacking deviation decision (`32×99` QoL vs NES non-stackable) — Eric's call, do not change unasked
-- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat (partial in `tools/verify_joypad_bot.py`, PR #78 merged `b631606`, extended in open PR #79: **13/13 beats `00..12` verified zero-injection in `1.4s`** incl. `InitStarterParty` `100G` wake fix, real overworld menu battle victory `100G -> 135G`, Gatrea `$06`, Canoe auto-boarding into Paloom `$07`; **hard blocker:** Semitt Falls `$2F` `ent 11` `(171,52)` sits inside an 11-tile pocket enclosed by `prop0=$0F` mountain tiles in verbatim NES overworld, unreachable on foot/canoe/ship/snowcraft/chocobo before Airship unlock at Mysidia `$0B`)
+- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat (partial in `tools/verify_joypad_bot.py`, PR #78 merged `b631606`, extended in open PR #79: **13/13 beats `00..12` verified zero-injection in `1.4s`** incl. `InitStarterParty` `100G` wake fix, `wait_interior_ready` Beat 10 Gatrea `$90` settle fix, real overworld menu battle victory `100G -> 135G`, Gatrea `$06`, Canoe auto-boarding into Paloom `$07`; **hard blocker proven in NES `42095C30`:** Semitt Falls `$2F` `ent 11` `(171,52)` (`$80BC/$B48B`, Bank 1 RLE `y=55` `$9194`: `[168..172]=$08 x5`) is enclosed by `prop0=$0F` mountains (`foot=None, canoe=None, ship=None`); earlier PR #2 `(69,88)` is `ent 9` -> `$0D` Track 17 in `58` foot steps, NOT Semitt Falls `$2F`)
 - [ ] Eric playthrough (final gate) + audio ear check
 - [ ] Remove README WIP note only at tag; tag only with Eric approval
 
