@@ -767,17 +767,92 @@ def run_bot(rom_path, save_png=True):
         assert (s18["p7_ki"] & 0x02) == 0x02, f"Expected Mythril key item (bit 1), got ${s18['p7_ki']:02X}"
         assert s18["p7_guest"] == 4 and slot3_maxhp == 235, f"Expected Josef (guest=4, MaxHP=235), got guest={s18['p7_guest']} MaxHP={slot3_maxhp}"
         assert_alive(s18, "sergeant_victory_mythril")
+        # Beat 20: Exit Semitt Falls B1F ($2F) -> $2E -> Salamand ($09) -> Overworld
+        # On $2F, (13, 28) has prop0=$81 prop1=$2E; walk to (13, 27) and step down onto it.
+        ok_2e = follow_interior_to_xy(pb, syms, nes_prg, 0x2F, (13, 27), max_steps=160)
+        assert ok_2e, f"Failed to walk back to $2F pre-exit (13,27) from ({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
+        for d in ("down", "left", "right", "up"):
+            if pb.memory[syms["wIntMapId"]] != 0x2F or pb.memory[syms["wGameState"]] != 9:
+                break
+            tap(pb, d, hold=4, wait=16)
+        wait_interior_ready(pb, syms)
+        print(f"    [EXIT TRACE 1] After $2F exit: st={pb.memory[syms['wGameState']]} map=${pb.memory[syms['wIntMapId']]:02X} xy=({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})")
+        if pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x2E:
+            # $2E (29, 22) has prop0=$81 prop1=$09 (Salamand)
+            hit_09 = follow_interior_bfs(pb, syms, nes_prg, 0x2E, (29, 22), 0x09, max_steps=160)
+            assert hit_09, f"Failed to warp from $2E (29,22) to Salamand ($09), at ({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
+            wait_interior_ready(pb, syms)
+            print(f"    [EXIT TRACE 2] After $2E exit: st={pb.memory[syms['wGameState']]} map=${pb.memory[syms['wIntMapId']]:02X} xy=({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})")
+        if pb.memory[syms["wGameState"]] == 9 and pb.memory[syms["wIntMapId"]] == 0x09:
+            ok_ow_sal = follow_interior_to_xy(pb, syms, nes_prg, 0x09, (19, 2), max_steps=160)
+            if ok_ow_sal:
+                for d in ("up", "left", "right", "down"):
+                    if pb.memory[syms["wGameState"]] == 1:
+                        break
+                    tap(pb, d, hold=4, wait=16)
+            print(f"    [EXIT TRACE 3] After $09 exit: st={pb.memory[syms['wGameState']]} map=${pb.memory[syms['wIntMapId']]:02X} xy=({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]}) ow=({pb.memory[syms['wPlayerX']]},{pb.memory[syms['wPlayerY']]})")
+        s20 = save_shot(pb, beats, syms, 20, "semitt_exit_to_ow", save_png)
+        print(f"    [EXIT TRACE] After Semitt exit: state={s20['state']} map=${s20['imap']:02X} int=({s20['ix']},{s20['iy']}) ow=({s20['ox']},{s20['oy']})")
+        assert s20["state"] == 1, f"Expected return to STATE_OVERWORLD (1) after Semitt Falls, got st={s20['state']} map=${s20['imap']:02X} int=({s20['ix']},{s20['iy']})"
+        assert_alive(s20, "semitt_exit_to_ow")
+
+        # Beat 21: Walk from Salamand area to Bafsk ($0A, Dreadnought Engine) on Foot!
+        bafsk_tiles = owm.find_entrance_tiles(6)
+        ok_bafsk, _, _ = follow_ow_path(pb, syms, owm, bafsk_tiles, allow_canoe=False, max_moves=180)
+        assert ok_bafsk, f"Failed to reach Bafsk ($0A) from ({pb.memory[syms['wPlayerX']]},{pb.memory[syms['wPlayerY']]})"
+        wait_interior_ready(pb, syms)
+        s21 = save_shot(pb, beats, syms, 21, "bafsk_town_entry", save_png)
+        assert s21["state"] == 9 and s21["imap"] == 0x0A, f"Expected Bafsk ($0A), got st={s21['state']} map=${s21['imap']:02X}"
+        assert s21["bgm"] == (0x80 | 16), f"Expected Bafsk Track 16 ($90), got ${s21['bgm']:02X}"
+        assert_alive(s21, "bafsk_town_entry")
+
+        # Beat 22: Walk to Dreadnought NPC (npc_id=36 at 15,24) -> verify Sunfire gate refuses cleanly
+        at_baf = follow_interior_to_xy(pb, syms, nes_prg, 0x0A, (15, 25), max_steps=160)
+        assert at_baf, f"Failed to reach Bafsk NPC 36 south tile (15,25) from ({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
+        tap(pb, "up", hold=2, wait=10)
+        tap(pb, "a", hold=3, wait=15)
+        s22 = save_shot(pb, beats, syms, 22, "bafsk_dreadnought_gated", save_png)
+        fl_hi_baf = read_wram3(pb, 0xD201)
+        assert s22["state"] == 9 and (s22["p7_ki"] & 0x10) == 0, f"Expected Sunfire not owned yet, got ki=${s22['p7_ki']:02X}"
+        assert (fl_hi_baf & 0x01) == 0, f"Expected Ship still locked without Sunfire, got P7_FLAGS_HI=${fl_hi_baf:02X}"
+        assert_alive(s22, "bafsk_dreadnought_gated")
+
+        # Beat 23: Exit Bafsk ($0A) -> walk Foot+Canoe to Kashuan Keep ($40)
+        ok_exit_baf = follow_interior_to_xy(pb, syms, nes_prg, 0x0A, (19, 2), max_steps=160)
+        assert ok_exit_baf, "Failed to reach Bafsk exit (19,2)"
+        for d in ("up", "down", "left", "right"):
+            if pb.memory[syms["wGameState"]] == 1:
+                break
+            tap(pb, d, hold=4, wait=14)
+        assert pb.memory[syms["wGameState"]] == 1, f"Expected OW exit from Bafsk, got st={pb.memory[syms['wGameState']]}"
+        kash_tiles = owm.find_entrance_tiles(13)
+        ok_kash, _, _ = follow_ow_path(pb, syms, owm, kash_tiles, allow_canoe=True, max_moves=320)
+        assert ok_kash, f"Failed to reach Kashuan Keep ($40) from ({pb.memory[syms['wPlayerX']]},{pb.memory[syms['wPlayerY']]})"
+        wait_interior_ready(pb, syms)
+        s23 = save_shot(pb, beats, syms, 23, "kashuan_keep_entry", save_png)
+        assert s23["state"] == 9 and s23["imap"] == 0x40, f"Expected Kashuan Keep ($40), got st={s23['state']} map=${s23['imap']:02X}"
+        assert_alive(s23, "kashuan_keep_entry")
+
+        # Beat 24: Walk to Sunfire Brazier (npc_id=35 at 17,24) -> verify Goddess's Bell gate refuses cleanly
+        at_kash = follow_interior_to_xy(pb, syms, nes_prg, 0x40, (17, 25), max_steps=160)
+        assert at_kash, f"Failed to reach Kashuan NPC 35 south tile (17,25) from ({pb.memory[syms['wIntX']]},{pb.memory[syms['wIntY']]})"
+        tap(pb, "up", hold=2, wait=10)
+        tap(pb, "a", hold=3, wait=15)
+        s24 = save_shot(pb, beats, syms, 24, "kashuan_sunfire_gated", save_png)
+        assert s24["state"] == 9 and (s24["p7_ki"] & 0x08) == 0, f"Expected Goddess's Bell not owned (Snow Cavern island blocked), got ki=${s24['p7_ki']:02X}"
+        assert (s24["p7_fl"] & 0x3F) == 0x3F, f"Expected fl=$3F unchanged, got ${s24['p7_fl']:02X}"
+        assert_alive(s24, "kashuan_sunfire_gated")
     finally:
         pb.stop(save=False)
 
     elapsed = time.monotonic() - t0
-    print(f"\nCompleted {len(beats)}/20 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
+    print(f"\nCompleted {len(beats)}/25 zero-injection beats in {elapsed:.1f}s (screenshots in {OUT_DIR}/)")
     if errors:
         print("ERRORS FOUND:")
         for e in errors:
             print(f"  - {e}")
         return 1
-    print("ALL 20/20 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
+    print("ALL 25/25 ZERO-INJECTION JOYPAD-ONLY BEATS PASSED (0 ERRORS)!")
     return 0
 
 
