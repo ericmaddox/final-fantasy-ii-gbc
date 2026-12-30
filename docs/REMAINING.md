@@ -23,7 +23,7 @@ Base `main` SHA: `71bfa947e7291130784cb8be4409b5ab9afecbd3` (after merging PR #7
 
 ## Remaining Work (Open)
 - [ ] Inventory stacking deviation decision (`32×99` QoL vs NES non-stackable) — Eric's call, do not change unasked
-- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat
+- [ ] Joypad-only bot New Game to ending, no state injection, screenshots + invariants per beat (partial in `tools/verify_joypad_bot.py`, open PR: Beats 00–11 verified zero-injection from power-on -> Naming -> Black Knights -> Rebel HQ -> Hilda `Wild Rose` -> Guard `Scott's Ring` -> Minwu/Canoe -> Altair -> Overworld -> North Bridge -> Gatrea; Semitt Falls through Emperor 2/Ending still open — requires real RPG grinding for the 8 story bosses without state injection)
 - [ ] Eric playthrough (final gate) + audio ear check
 - [ ] Remove README WIP note only at tag; tag only with Eric approval
 
