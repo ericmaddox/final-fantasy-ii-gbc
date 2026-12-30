@@ -141,16 +141,60 @@ EndingInit::
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_BGON
     ldh [rLCDC], a
 
-    ; Play authentic NES Finale / Ending theme (Track 27)!
-    ld a, BGM_ENDING
+    ; Multi-part NES Ending sequence (Bank 13 $9E0D indices $1B/$1C/$1D = Tracks 27->28->29).
+    ; Track 27 (638 frames, $B8A0) -> Track 28 (128 frames, $B980) -> Track 29 (loops, $B9E1).
+    ; Note: no direct LDA #$5B/$5C/$5D; STA $E0 trigger exists in NES PRG; durations come
+    ; from max(ch_frames) in build/assets/p6_music_manifest.json.
+    xor a
+    ld [wEndingMusicPhase], a
+    ld a, LOW(END_TRACK1_FRAMES)
+    ld [wEndingMusicTimer], a
+    ld a, HIGH(END_TRACK1_FRAMES)
+    ld [wEndingMusicTimer + 1], a
+    ld a, $80 | 27
     jp PlayBGM
 
 EndingUpdate::
     ld a, [wJoypadPressed]
     and PADF_START | PADF_A
-    ret z
+    jr z, .tickMusic
     ; Return cleanly to Title Screen via Bank 0 trampoline!
     jp ReturnToTitleScreen
+.tickMusic:
+    ld a, [wEndingMusicPhase]
+    cp 2
+    ret nc ; Track 29 (Credits / Epilogue) loops indefinitely
+    ; Decrement 16-bit wEndingMusicTimer
+    ld a, [wEndingMusicTimer]
+    ld l, a
+    ld a, [wEndingMusicTimer + 1]
+    ld h, a
+    dec hl
+    ld a, l
+    ld [wEndingMusicTimer], a
+    ld a, h
+    ld [wEndingMusicTimer + 1], a
+    or l
+    ret nz
+    ; Timer hit zero: advance to next ending track
+    ld a, [wEndingMusicPhase]
+    or a
+    jr nz, .toTrack29
+    ; Phase 0 -> 1: Track 28 (Finale / Ending 2)
+    ld a, 1
+    ld [wEndingMusicPhase], a
+    ld a, LOW(END_TRACK2_FRAMES)
+    ld [wEndingMusicTimer], a
+    ld a, HIGH(END_TRACK2_FRAMES)
+    ld [wEndingMusicTimer + 1], a
+    ld a, $80 | 28
+    jp PlayBGM
+.toTrack29:
+    ; Phase 1 -> 2: Track 29 (Credits / Epilogue)
+    ld a, 2
+    ld [wEndingMusicPhase], a
+    ld a, $80 | 29
+    jp PlayBGM
 
 ; DrawEndStr: HL = _SCRN0 dest, DE = $FF-terminated string, B = CGB BG palette
 DrawEndStr:

@@ -160,37 +160,19 @@ InteriorInit::
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BG9800 | LCDCF_OBJ8 | LCDCF_OBJON | LCDCF_BGON
     ldh [rLCDC], a
 
-    ; Play per-map NES music using existing BGM_* constants in src/audio.asm
-    ; Verified map IDs from docs/PROGRESSION.md:
-    ;   $5E (Rebel HQ), $40 (Kashuan Keep)  -> BGM_CASTLE (10, Track 7)
-    ;   $2F (Semitt Falls), $32 (Snow Cav.) -> BGM_CAVE   (11, Track 14)
-    ;   $E0 (Pandaemonium)                  -> BGM_PANDA  (12, Track 19)
+InteriorPlayMapMusic::
+    ; Exact NES per-map music lookup for all 128 interior maps (0..127).
+    ; NES Bank 15 $D0CE..$D0D4 reads byte $0F of Bank 0 $A000..$A7FF header, ORs $40, writes $E0;
+    ; NES Bank 13 $981A..$9876 masks AND #$3F and indexes $9E0D song header table.
+    ; Passed to PlayBGM with bit 7 set ($80 | tid). No silent default for unmapped IDs.
     ld a, [wIntMapId]
-    cp $5E
-    jr z, .playCastle
-    cp $40
-    jr z, .playCastle
-    cp $2F
-    jr z, .playCave
-    cp $32
-    jr z, .playCave
-    cp $E0
-    jr z, .playPanda
-    ld a, [wIntTFlags]
-    bit 0, a
-    ld a, BGM_TOWN
-    jr z, .playM
-    ld a, BGM_DUNGEON
-    jr .playM
-.playCastle:
-    ld a, BGM_CASTLE
-    jr .playM
-.playCave:
-    ld a, BGM_CAVE
-    jr .playM
-.playPanda:
-    ld a, BGM_PANDA
-.playM:
+    and $7F
+    ld e, a
+    ld d, 0
+    ld hl, IntMapMusic
+    add hl, de
+    ld a, [hl]
+    or $80
     jp PlayBGM
 
 ; ---------------------------------------------------------------------------
@@ -2365,6 +2347,7 @@ DrawInteriorNPCs:
 ; Authentic NES Bank 0 Interior Tables (Extracted 1:1 from Source ROM)
 ; ---------------------------------------------------------------------------
 IntHeaders::    INCBIN "int_headers.bin"     ; 2,048 B ($A000: 128 x 16 B)
+IntMapMusic::   INCBIN "int_map_music.bin"   ; 128 B ($A000+15: per-map NES Track ID 1..30)
 IntMapB0::      INCBIN "int_map_b0.bin"      ; 256 B ($B000: wflags + spawnX)
 IntMapB1::      INCBIN "int_map_b1.bin"      ; 256 B ($B100: spawnY)
 IntMapB2::      INCBIN "int_map_b2.bin"      ; 256 B ($B200: room_byte)

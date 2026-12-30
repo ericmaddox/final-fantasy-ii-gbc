@@ -77,6 +77,8 @@ wDungeonY::        db ; 0..15 player Y in dungeon
 wChestsOpened::    db ; bitfield of opened dungeon chests (persisted in SRAM)
 wBattleReturnState:: db ; STATE_OVERWORLD (1) or STATE_DUNGEON (7)
 wEndingNeedInit::  db ; 1 = init ending/credits on next loop
+wEndingMusicPhase:: db ; 0=Track 27, 1=Track 28, 2=Track 29
+wEndingMusicTimer:: dw ; 16-bit VBlank frame countdown to next ending track
 wIntNeedInit::     db ; 1 = init real NES interior room on next loop
 wIntMapId::        db ; NES Map ID (0..127) to load into WRAM Bank 2
 wIntRoomByte::     db ; Bank0[$B200 + map_id] (bit7=Bank5, bits0..6=room idx)
