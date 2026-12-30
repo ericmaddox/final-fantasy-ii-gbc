@@ -398,10 +398,10 @@ def main():
     open(os.path.join(OUT_DIR, "int_chr_s3_tbl.bin"), "wb").write(b15[0x25F8:0x2608])
     open(os.path.join(OUT_DIR, "int_chr_s4_tbl.bin"), "wb").write(b15[0x2602:0x260A])
 
-    # Bank 0 $A000: 128 x 16-byte Interior Map Headers (2,048 B)
-    open(os.path.join(OUT_DIR, "int_headers.bin"), "wb").write(b0[0x2000:0x2800])
-    # Bank 0 $A000..$A7FF byte $0F: NES per-map music track ID (Bank 15 $D0CE..$D0D4 -> $E0 -> Bank 13 $9E0D)
-    int_map_music = bytes(b0[0x2000 + m * 16 + 15] for m in range(128))
+    # Bank 0 $A000..$AFFF: ALL 256 x 16-byte Interior Map Headers (4,096 B, incl. $80..$FF e.g. Pandaemonium $E0)
+    open(os.path.join(OUT_DIR, "int_headers.bin"), "wb").write(b0[0x2000:0x3000])
+    # Bank 0 $A000..$AFFF byte $0F: NES per-map music track ID (Bank 15 $D0BB..$D0D4 -> $E0 -> Bank 13 $9E0D)
+    int_map_music = bytes(b0[0x2000 + m * 16 + 15] for m in range(256))
     for m, tid in enumerate(int_map_music):
         if not (1 <= tid <= 30):
             raise RuntimeError(f"Interior map 0x{m:02X} has invalid NES music track ID {tid}")

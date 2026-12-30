@@ -44,7 +44,7 @@ def main():
     assert int_b1 == b0[0x3100:0x3200], "int_map_b1 mismatch vs NES Bank 0 $B100"
     assert int_b2 == b0[0x3200:0x3300], "int_map_b2 mismatch vs NES Bank 0 $B200"
     assert int_b3 == b0[0x3300:0x3400], "int_map_b3 mismatch vs NES Bank 0 $B300"
-    assert int_hdrs == b0[0x2000:0x2800], "int_headers mismatch vs NES Bank 0 $A000"
+    assert int_hdrs == b0[0x2000:0x3000], "int_headers mismatch vs NES Bank 0 $A000..$AFFF"
     assert bank4 == prg[0x10000:0x14000], "interior_bank4 mismatch vs NES Bank 4"
     assert bank5 == prg[0x14000:0x18000], "interior_bank5 mismatch vs NES Bank 5"
 
